@@ -87,7 +87,8 @@ def _viewed(run):
     from molbuilder.spectra.raman import raman_view_of
     path = on_label_at(run.attempt("freq"), ROLE_SPECTRA)
     return (parse_spectra_json(path),
-            raman_view_of(path, laser_nm=LASER_NM).to_wire())
+            raman_view_of(path, laser_nm=LASER_NM, states={},
+                          run_state=None).to_wire())
 
 
 def _modes_by_motion(result):

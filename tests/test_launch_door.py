@@ -317,6 +317,38 @@ def test_from_naming_a_run_of_a_stage_taken_out_is_refused_saying_so(
             "holds.") in words, words
 
 
+def test_a_warm_launch_again_from_its_run_still_going_is_refused_naming_it(
+        tmp_path, monkeypatch):
+    """A warm launch again from a run of one still going that holds none of
+    its stage's files yet must be refused naming that run as still going,
+    its state as `status` says it, with the cold launch in a line to type
+    -- or it is said to have left nothing and a cold run starts beside it
+    (`execution/job-system.md` § 5.4, R-L47; *Every refusal*: "names the
+    way on in lines you can type")."""
+    from support.real_runs import stage_status
+    from support.road import (each_is_taken, left_in_the_background,
+                              prepared_here, printed_commands, until)
+    calc, run, names = prepared_here(tmp_path, monkeypatch, "sleep 60;")
+    with left_in_the_background("task", "--stage", "coarse", "--bundle",
+                                calc):
+        until(lambda: (run / names.name(".runwrap.log")).is_file(),
+              within=15, what="its start")
+        st = stage_status(calc, "coarse")
+        r = jobset("launch", "task", "--stage", "coarse", "--bundle", calc,
+                   "--mode", "direct", "--dry-run", "--yes")
+        words = " ".join(r.output.split())
+        assert r.exit_code != 0, words
+        assert st.state == "running", st
+        assert ("01_coarse/run-0) is still going "
+                f"({st.state} -- {st.detail}) and holds none") in words, words
+        typed = list(printed_commands(r.output))
+        assert typed and all(w[:4] == ["launch", "task", "--stage", "coarse"]
+                             and "--cold" in w for w in typed), r.output
+        assert each_is_taken(r.output) == len(typed), r.output
+    assert "Did it run?" not in words, words
+    assert "left nothing to go on from" not in words, words
+
+
 def test_from_on_a_pyscf_stage_set_clean_is_refused_in_no_other_engines_words(
         tmp_path, monkeypatch):
     """`job-system.md` § 5.4: a stage whose description says `restart: clean`

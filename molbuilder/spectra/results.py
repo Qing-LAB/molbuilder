@@ -53,7 +53,9 @@ with the one rule the geometry's forces are judged by
 carries (:func:`not_stationary_words`), and the one decider of what the
 Hessian covered (:func:`hessian_scope_of`).  What each returns is handed to
 the route that called it, which writes it under the record's own keys
-(§ 6.2).
+(§ 6.2).  And where each phase stands, from what the result holds and its
+run's state -- the one door every reader of the phase underway asks
+(:func:`phases_of` -> :class:`Phases`, `engines/vibration.md` § 4.9).
 
 Schema version: :data:`SCHEMA_VERSION`; every version from the floor read
 by key (:data:`FAMILY`, `execution/job-contracts.md` § 6.1b).
@@ -81,7 +83,8 @@ try:                                        # inside molbuilder
                                frequencies_cm1,
                                mode_temperatures, signs_fixed,
                                vibrational_modes)
-    from .result_keys import (CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS,
+    from .result_keys import (CALL_STATES_RETIRED, CHARGE_STEP_KEYS,
+                              EQUILIBRIUM_KEYS, ES_KEYS,
                               FORCE_CONSTANTS_KEY, MODE_KEYS, OPTICAL_KEYS,
                               OPTICAL_MODE_KEYS, OPTICAL_STEP_KEYS,
                               PARTIAL_CHARGES_KEYS, REFUSED_WAY, RESULT_KEYS,
@@ -91,14 +94,14 @@ try:                                        # inside molbuilder
                              raman_step_fraction)
     from ..atom_permutation import (MAP_KEY, AtomIndexMap, Permutation,
                                     free_atoms, map_rows_to_user_order)
-    from ..persist import (KEPT, RESULT_WRITTEN_BY, Family, KeyChange,
+    from ..persist import (RESULT_WRITTEN_BY, Family, KeyChange, Retired,
                            check_keys)
+    from ..parse.contract import ending_unstated_row
     from ..structure import Structure as _Structure
     from ..parse.engines.siesta_grammar import (CHARGE_PARTITIONS,
                                                 FC_STEP_PATTERN,
                                                 fc_step_count)
-    from ..parse.engines._run_ending import (DONE, ENDED_WORDS, FAILED,
-                                             LEFT_OUT)
+    from ..parse.engines._run_ending import FAILED, LEFT_OUT, NOT_RUN
     from ..runfiles import ROLE_SPECTRA
 except ImportError:                         # beside a job, in a bundle
     from derived import (  # type: ignore[no-redef]
@@ -111,7 +114,8 @@ except ImportError:                         # beside a job, in a bundle
         display_form, free_block,
         frequencies_cm1, mode_temperatures, signs_fixed, vibrational_modes)
     from result_keys import (  # type: ignore[no-redef]
-        CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS, FORCE_CONSTANTS_KEY,
+        CALL_STATES_RETIRED, CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS,
+        FORCE_CONSTANTS_KEY,
         MODE_KEYS, OPTICAL_KEYS, OPTICAL_MODE_KEYS,
         OPTICAL_STEP_KEYS, PARTIAL_CHARGES_KEYS, REFUSED_WAY, RESULT_KEYS,
         STATED_WHERE_KNOWN)
@@ -121,13 +125,14 @@ except ImportError:                         # beside a job, in a bundle
     from atom_permutation import (  # type: ignore[no-redef]
         MAP_KEY, AtomIndexMap, Permutation, free_atoms,
         map_rows_to_user_order)
-    from persist import (KEPT,  # type: ignore[no-redef]
-                         RESULT_WRITTEN_BY, Family, KeyChange, check_keys)
+    from persist import (  # type: ignore[no-redef]
+        RESULT_WRITTEN_BY, Family, KeyChange, Retired, check_keys)
+    from contract import ending_unstated_row  # type: ignore[no-redef]
     from structure import Structure as _Structure  # type: ignore[no-redef]
     from siesta_grammar import (  # type: ignore[no-redef]
         CHARGE_PARTITIONS, FC_STEP_PATTERN, fc_step_count)
     from _run_ending import (  # type: ignore[no-redef]
-        DONE, ENDED_WORDS, FAILED, LEFT_OUT)
+        FAILED, LEFT_OUT, NOT_RUN)
     from runfiles import ROLE_SPECTRA  # type: ignore[no-redef]
 
 
@@ -171,18 +176,6 @@ def _listed_by_user_index(_absent, payload):
         int(payload["n_atoms_total"]),
         said=("written before 2.32.0: its engine index is its stages' "
               "deck's")).to_dict()
-
-
-def _an_optical_call_failed(payload) -> bool:
-    """Whether a result's optical calls state a frame ``failed`` -- before
-    version 14 the word for every call that ended without its spectrum."""
-    block = payload.get("optical")
-    if not isinstance(block, Mapping):
-        return False
-    states = [block.get("reference")] + [
-        m.get(side) for m in block.get("modes") or ()
-        if isinstance(m, Mapping) for side in ("plus", "minus")]
-    return FAILED in states
 
 
 def _holds_modes(payload) -> bool:
@@ -230,17 +223,10 @@ OLDEST_VERSION = 9
 #: WHAT THE RESULT'S READER DECLARES OF ITS FILE (`execution/
 #: job-contracts.md` § 6.1b), read by the one door, `persist.by_key`, at
 #: each of its file's doors (`sidecars.spectra.parse_spectra_json`,
-#: `spectra.datafile.read_spectra_data`): its floor
-#: (:data:`OLDEST_VERSION`); its atom index map (version 10), read as 2.32.0
-#: read one before it; an optical call's ``failed`` before 14, read as
-#: written; its charges (11), a mode's dipole change (12) and its optical
-#: calls (13), measured, said missing before; a PySCF probe measured at a fixed push, said
-#: and not read; the Raman step's rule, dated; the values a mode's row
-#: derives, worked out by today's rules where it holds modes; the modes of
-#: one frequency, worked out from its modes; the modes' thermal block
-#: (version 15), derived, worked out from its modes; the force constants
-#: (17) and a mode's polarizability change (19), measured, said missing
-#: where an older result states none.
+#: `spectra.datafile.read_spectra_data`): its floor, each key added since
+#: with the version it came in, each key a version changed as a row -- how
+#: an older result is read, each row saying it -- and the keys retired,
+#: said and not read.
 FAMILY = Family(
     name=ROLE_SPECTRA, current=SCHEMA_VERSION, whole_number=True,
     written_by_key=RESULT_WRITTEN_BY, oldest=OLDEST_VERSION,
@@ -256,11 +242,6 @@ FAMILY = Family(
                   read=_listed_by_user_index,
                   read_words="read as listed by user index, as 2.32.0's "
                              "reader made it"),
-        KeyChange(path="optical", since=14, when=_an_optical_call_failed,
-                  held="an optical call's 'failed' said every call that "
-                       "ended without its spectrum, not only one that ended "
-                       "in an error",
-                  read=KEPT, read_words="read as written"),
         KeyChange(path="modes[].electronic_structure", since=16,
                   held="a PySCF mode's probe was measured at a fixed push, "
                        "not at the nodes of its thermal state",
@@ -280,7 +261,13 @@ FAMILY = Family(
                   held="it stated no degenerate sets",
                   read=_sets_of_its_modes,
                   read_words="worked out from its modes and structure"),
-    ))
+        ending_unstated_row("relaxation.record",
+                            held="the relax call's output file's own "
+                                 "ending"),
+    ),
+    retired={path: Retired(CALL_STATES_RETIRED)
+             for path in ("optical.reference", "optical.modes[].plus",
+                          "optical.modes[].minus")})
 
 
 #: THE KEYS A MODE'S ROW AND ITS PROBE'S BLOCK STATE, each read by its name
@@ -295,19 +282,115 @@ _MODE_NEEDED = [k for k in _MODE_STATED
 _PROBE_STATED = sorted(ES_KEYS - set(PROBE_DERIVED_KEYS))
 
 
-# Phase status vocabulary -- each phase's flag, carried on
+# WHAT THE RESULT HOLDS OF EACH PHASE -- each phase's flag, carried on
 # :class:`SpectraResults` and written in the JSON (`engines/vibration.md`
-# § 4.9): one home the writers, the reader and the page read.
+# § 4.9): one home the writers, the reader and the page read.  Which phase
+# is underway is never a flag: it is the run's state.
 
-PHASE_EMPTY    = "empty"     # not yet computed
-PHASE_RUNNING  = "running"   # script is mid-way through this phase
-                             # (live-watch / atomic-replace JSON updates)
-PHASE_COMPLETE = "complete"  # phase done, data is final for this run
+PHASE_EMPTY    = "empty"     # asked, not held whole yet
+PHASE_COMPLETE = "complete"  # held whole
 #: A phase the description never asked for -- written from the first
 #: write and never changed, so *nothing was asked* cannot be read as
 #: *nothing yet* (empty) or *done with nothing behind it* (complete).
 #: Terminal: the viewer counts it finished (`engines/vibration.md` § 4.9).
 PHASE_NOT_REQUESTED = "not requested"
+
+#: THE PHASES IN THE ORDER A RUN TAKES THEM, Phase 3's sweep one step -- its
+#: Raman and the infrared it carries (`engines/vibration.md` § 4.9).
+PHASE_STEPS = (("relaxation",), ("frequencies",), ("raman", "ir"), ("es",))
+
+#: WHERE A PHASE STANDS (:func:`phases_of`): its flag `complete` or `not
+#: requested`; its run running, the first step the result does not hold
+#: yet; its run running, a step after that one; or not held, its run not
+#: running -- stopped or ended short of it, or no run's state handed.
+HELD, UNDERWAY, TO_COME, NOT_HELD = "held", "underway", "to come", "not held"
+
+#: A PHASE UNDERWAY, AS A PAGE SAYS IT -- its dot, its summary row.
+UNDERWAY_SAID = "running"
+
+
+@dataclass(frozen=True)
+class PhaseStanding:
+    """ONE PHASE'S STANDING (:func:`phases_of`): ``phase`` its name,
+    ``standing`` one of :data:`HELD`, :data:`UNDERWAY`, :data:`TO_COME`,
+    :data:`NOT_HELD`, ``flag`` the result's own word for it
+    (``phase_<name>``)."""
+    phase: str
+    standing: str
+    flag: str
+
+    @property
+    def yet(self) -> bool:
+        """Whether it is underway or still to come -- what a sentence says
+        *yet* of."""
+        return self.standing in (UNDERWAY, TO_COME)
+
+    @property
+    def said(self) -> str:
+        """The phase as a page says it: *running* where it is underway,
+        else its flag where held, else *empty*."""
+        if self.standing == UNDERWAY:
+            return UNDERWAY_SAID
+        return self.flag if self.standing == HELD else PHASE_EMPTY
+
+    def to_wire(self) -> Dict[str, Any]:
+        return {"standing": self.standing, "said": self.said,
+                "yet": self.yet}
+
+
+@dataclass(frozen=True)
+class Phases:
+    """WHERE EACH PHASE OF A RESULT STANDS (:func:`phases_of`): ``each``, a
+    :class:`PhaseStanding` per phase in the order a run takes them
+    (:data:`PHASE_STEPS`)."""
+    each: Tuple[PhaseStanding, ...]
+
+    def of(self, phase: str) -> PhaseStanding:
+        return next(p for p in self.each if p.phase == phase)
+
+    @property
+    def underway(self) -> Tuple[str, ...]:
+        """The phases underway, in order -- none where the run is not
+        running."""
+        return tuple(p.phase for p in self.each if p.standing == UNDERWAY)
+
+    @property
+    def whole(self) -> bool:
+        """Whether the result holds every phase."""
+        return all(p.standing == HELD for p in self.each)
+
+    def to_wire(self) -> Dict[str, Any]:
+        """As the Spectra load serves it (`web/web-api.md` § 5a)."""
+        return {"each": {p.phase: p.to_wire() for p in self.each},
+                "underway": list(self.underway), "whole": self.whole}
+
+
+def phases_of(result, run_state: Optional[str]) -> Phases:
+    """WHERE EACH PHASE OF ``result`` STANDS (`engines/vibration.md` § 4.9;
+    the person, 2026-12-31: *"One shared function"*) -- the one door every
+    reader of the phase underway asks: the Spectra load, which serves it
+    and the page draws, and every sentence that says *yet*.  Never a flag:
+    a phase is held where its flag is `complete` or `not requested`, any
+    other word not held; while ``run_state`` -- the run's state as its door
+    answers it, ``None`` none handed -- is `running`, the first step of
+    :data:`PHASE_STEPS` the result does not hold is underway and the
+    unheld phases after it still to come; a run in any other state has none
+    underway, each phase it does not hold *not held*."""
+    running = run_state == "running"
+    each, open_step = [], None
+    for n, step in enumerate(PHASE_STEPS):
+        for phase in step:
+            flag = str(getattr(result, f"phase_{phase}"))
+            if flag in (PHASE_COMPLETE, PHASE_NOT_REQUESTED):
+                standing = HELD
+            elif not running:
+                standing = NOT_HELD
+            else:
+                open_step = n if open_step is None else open_step
+                standing = UNDERWAY if open_step == n else TO_COME
+            each.append(PhaseStanding(phase, standing, flag))
+    return Phases(tuple(each))
+
 
 #: HOW A RESULT'S STRENGTHS WERE OBTAINED, for the run as a whole
 #: (`engines/vibration.md` § 4.6): each route word the engine's own road
@@ -323,9 +406,6 @@ ROUTE_NONE = "none"
 IR_ROUTES = (ROUTE_ANALYTIC, ROUTE_FINITE_DIFFERENCE, ROUTE_CHARGES,
              ROUTE_NONE)
 RAMAN_ROUTES = (ROUTE_FINITE_DIFFERENCE, ROUTE_OPTICAL, ROUTE_NONE)
-
-_VALID_PHASE_STATES = (PHASE_EMPTY, PHASE_RUNNING, PHASE_COMPLETE,
-                       PHASE_NOT_REQUESTED)
 
 
 def finite_or_none(values):
@@ -381,34 +461,52 @@ def _no_equality(self, other):  # noqa: ARG001
 # --------------------------------------------------------------------- #
 
 
-#: A FRAME'S STATE as the optical citation states it
-#: (`engines/vibration-siesta-run.md` § 6 and § 7): its point's own word once
-#: it has ended (`runpoints.state_word`, from the one list,
-#: `_run_ending.ENDED_WORDS` -- *left out* among them, a call of a mode the
-#: stage's weights left off, `engines/vibration-raman.md` § 3) -- but
-#: *finished* for done, and *pending* for a call not yet ended (queued,
-#: running), the file's own two words.
-OPTICAL_FINISHED, OPTICAL_PENDING = "finished", "pending"
-OPTICAL_STATES = (OPTICAL_FINISHED,
-                  *(w for w in ENDED_WORDS if w != DONE), OPTICAL_PENDING)
+#: THE WORDS THAT TAKE A MODE OUT OF THE MODES COMPUTED, a side's call's
+#: (`engines/vibration-raman.md` § 3.2, *the modes computed*): *left out*,
+#: *failed*, *not run* -- a side that has no result and will have none in
+#: its run; a side *not done* stays computed, computing while its run
+#: goes.
+_NOT_COMPUTED = (LEFT_OUT, FAILED, NOT_RUN)
 
-def modes_computed(optical: Mapping[str, Any]) -> List[int]:
+
+def _side_words(optical: Mapping[str, Any], states) -> List[tuple]:
+    """Each mode an optical citation cites, with its two sides' words as the
+    run's calls answer them -- ``states``, `siesta.vibration_phases.
+    side_states`' ``{(mode, side): word}`` -- ``[(mode, (plus, minus))]``, a
+    side no call answers ``None``."""
+    return [(int(r["mode"]), (states.get((int(r["mode"]), +1)),
+                              states.get((int(r["mode"]), -1))))
+            for r in optical.get("modes") or []]
+
+
+def modes_computed(optical: Mapping[str, Any], states) -> List[int]:
     """THE MODES AN OPTICAL CITATION COMPUTED -- or computes, while its run
-    goes: each mode it cites neither side of which is *left out*
-    (`engines/vibration-raman.md` § 3) -- a mode with a side left out has no
-    strength, and reads *left out* wherever it is shown.  Every word about the
-    modes pushed names these, never a mode left out: the step's words, the
-    Methods sentence."""
-    return [int(r["mode"]) for r in optical.get("modes") or []
-            if LEFT_OUT not in (r.get("plus"), r.get("minus"))]
+    goes: each mode it cites none of whose sides is *left out*, *failed* or
+    *not run* as the run's calls answer them (``states``,
+    `siesta.vibration_phases.side_states`; `engines/vibration-raman.md`
+    § 3.2) -- a mode with a side never run has no strength.  Every word about
+    the modes pushed names these, never a mode left out or never run: the
+    step's words, the Methods sentence."""
+    return [m for m, sides in _side_words(optical, states)
+            if not any(w in _NOT_COMPUTED for w in sides)]
 
 
-def none_on(optical: Mapping[str, Any]) -> bool:
+def modes_left_out(optical: Mapping[str, Any], states) -> List[int]:
+    """THE MODES AN OPTICAL CITATION'S RUN LEFT OUT -- a side of each *left
+    out* as the run's calls answer it (``states``), its weight 0
+    (`engines/vibration-raman.md` § 3): the modes the Methods sentence names
+    left out."""
+    return [m for m, sides in _side_words(optical, states)
+            if LEFT_OUT in sides]
+
+
+def none_on(optical: Mapping[str, Any], states) -> bool:
     """WHETHER AN OPTICAL CITATION'S EVERY CALL WAS LEFT OUT -- the
-    equilibrium and every mode's both sides, its run ended with no mode on
+    equilibrium and every mode's both sides, as the run's calls answer them
+    (``states``), its run ended with no mode on
     (`engines/vibration-raman.md` § 3): no optical calculation ran."""
-    return (optical.get("reference") == LEFT_OUT
-            and not modes_computed(optical))
+    return (states.get((None, 0)) == LEFT_OUT
+            and not modes_computed(optical, states))
 
 
 #: THE PARTITIONS a result's charges may state (`engines/vibration.md`
@@ -489,13 +587,13 @@ def checked_optical(block: Mapping[str, Any], *,
     ``direction`` the light's three components, ``displacement_ang`` ``δ``,
     ``step`` the Raman step ``{rule, zero_point_fraction}`` (the rule
     each mode's ``δQ`` was taken by, and ``f`` under the zero-point one),
-    ``selection`` as asked and as applied, ``reference`` frame 0's state,
-    and ``modes`` -- one row per mode the selection applied, ``{mode,
-    frequency_cm1, dq_amu12_ang, plus, minus}``, each side's state.  A key
-    not here, or one missing -- in the block or a mode row -- a direction
-    not three numbers, no ``δ`` or a state not one of
-    :data:`OPTICAL_STATES` is refused by name -- ``where`` naming the file
-    where one was read (`persist.file_label`)."""
+    ``selection`` as asked and as applied, and ``modes`` -- one row per mode
+    the selection applied, ``{mode, frequency_cm1, dq_amu12_ang}``; each
+    call's state is its run's, never the citation's (`engines/
+    vibration-siesta-run.md` § 8).  A key not here, or one missing -- in the
+    block or a mode row -- a direction not three numbers or no ``δ`` is
+    refused by name -- ``where`` naming the file where one was read
+    (`persist.file_label`)."""
     check_keys(where, block, sorted(OPTICAL_KEYS))
     for m in block.get("modes") or ():
         check_keys(f"{where}.modes", m, sorted(OPTICAL_MODE_KEYS))
@@ -524,13 +622,6 @@ def checked_optical(block: Mapping[str, Any], *,
     if len(direction) != 3:
         raise ValueError(f"{where}.direction is three components, not "
                          f"{block.get('direction')!r}")
-    states = [block.get("reference")] + [
-        m.get(side) for m in block.get("modes") or ()
-        for side in ("plus", "minus")]
-    bad = sorted({str(s) for s in states if s not in OPTICAL_STATES})
-    if bad:
-        raise ValueError(f"{where}: frame state(s) {bad}; a frame is "
-                         f"{', '.join(OPTICAL_STATES)}")
     return {"data_file": str(block["data_file"]),
             "data_sha256": (None if block.get("data_sha256") is None
                             else str(block["data_sha256"])),
@@ -540,11 +631,9 @@ def checked_optical(block: Mapping[str, Any], *,
                      "zero_point_fraction": fraction},
             "selection": (None if block.get("selection") is None
                           else dict(block["selection"])),
-            "reference": str(block["reference"]),
             "modes": [{"mode": int(m["mode"]),
                        "frequency_cm1": float(m["frequency_cm1"]),
-                       "dq_amu12_ang": float(m["dq_amu12_ang"]),
-                       "plus": str(m["plus"]), "minus": str(m["minus"])}
+                       "dq_amu12_ang": float(m["dq_amu12_ang"])}
                       for m in block.get("modes") or ()]}
 
 
@@ -1163,12 +1252,12 @@ def result_modes(hessian, masses_amu, positions_ang, held, axis_kind,
 class SpectraResults:
     """Engine-agnostic result of a Spectra run.
 
-    Progress is carried by the per-phase ``phase_*`` flags.  While the
-    run is mid-way some modes may have ``electronic_structure = None``
-    not because the user de-selected them but because their displaced
-    SCFs haven't run yet.  The ``selected_mode_idxs_1based`` field tells
-    the UI which modes WILL get ES data so it can show progress
-    ("3 of 10 modes done").
+    Each ``phase_*`` states what the result holds of its phase --
+    *complete*, *empty* or *not requested*; whether a phase is underway is
+    its run's, never the file's (`engines/vibration.md` § 4.9).  A mode
+    with ``electronic_structure = None`` is one the probe's selection left
+    out, or one it has not reached; ``selected_mode_idxs_1based`` names
+    the modes the probe selected.
 
     ``structure`` states the geometry the result was taken from, whole
     (`engines/vibration.md` § 6.10); ``engine`` +
@@ -1247,9 +1336,12 @@ class SpectraResults:
     raman_route:               str = ROUTE_NONE
     #: The step of that difference, in Angstrom, when the route ran.
     raman_fd_step_ang:         Optional[float] = None
-    # EACH PHASE'S STATE -- one of :data:`_VALID_PHASE_STATES`: empty,
-    # running, complete, or not requested, which is terminal
-    # (`engines/vibration.md` § 4.9); checked at ``__post_init__``.
+    # WHAT THE RESULT HOLDS OF EACH PHASE -- the writers write
+    # :data:`PHASE_EMPTY`, :data:`PHASE_COMPLETE` or
+    # :data:`PHASE_NOT_REQUESTED`, which is terminal (`engines/vibration.md`
+    # § 4.9); a reader asks complete and not requested alone and takes any
+    # other word as not held, refusing none -- so a file an older molbuilder
+    # wrote, ``running`` among its words, reads by the same rule.
     phase_frequencies:         str = PHASE_EMPTY
     phase_raman:               str = PHASE_EMPTY
     #: The infrared intensities' own flag (`engines/vibration.md` § 4.9):
@@ -1473,17 +1565,6 @@ class SpectraResults:
                 f"; "
                 f"missing={missing}{more} out-of-range/extra={extra}"
             )
-        # Phase status validation.
-        for name, val in (("phase_frequencies", self.phase_frequencies),
-                          ("phase_raman",       self.phase_raman),
-                          ("phase_ir",          self.phase_ir),
-                          ("phase_es",          self.phase_es),
-                          ("phase_relaxation",  self.phase_relaxation)):
-            if val not in _VALID_PHASE_STATES:
-                raise ValueError(
-                    f"SpectraResults.{name}={val!r} is not a valid "
-                    f"phase status; expected one of {_VALID_PHASE_STATES}"
-                )
         for name, val, routes in (("ir_route", self.ir_route, IR_ROUTES),
                                   ("raman_route", self.raman_route,
                                    RAMAN_ROUTES)):
@@ -2047,8 +2128,10 @@ class SpectraResults:
 
 
 __all__ = [
-    "SCHEMA_VERSION", "FAMILY", "computed_on", "OPTICAL_STATES",
-    "modes_computed", "none_on",
+    "SCHEMA_VERSION", "FAMILY", "computed_on",
+    "PHASE_STEPS", "HELD", "UNDERWAY", "TO_COME", "NOT_HELD",
+    "PhaseStanding", "Phases", "phases_of",
+    "modes_computed", "modes_left_out", "none_on",
     "checked_optical", "equilibrium_block", "relaxation_block",
     "JudgedForce", "judged_force", "NOT_STATIONARY_CONSEQUENCE",
     "not_stationary_words", "hessian_scope_of", "every_atom_held_words",
@@ -2063,6 +2146,7 @@ __all__ = [
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
 TRAVELS_WITH = ("molbuilder.atom_permutation",
+                "molbuilder.parse.contract",
                 "molbuilder.parse.engines.siesta_grammar",
                 "molbuilder.persist",
                 "molbuilder.parse.engines._run_ending",

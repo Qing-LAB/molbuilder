@@ -724,15 +724,21 @@ def create_app(*, config=None) -> Flask:
     def transport_calculation_page():
         # THE ENGINE STRIP, one tab per engine (`engines/transport-tab.md`
         # § 9): the first that runs transport is the panel described on.
-        from molbuilder.kind_table import engine_tabs
+        from molbuilder.kind_table import engine_tabs, kind
         from molbuilder.transport.sort import ELECTRODE_LABELS
         engines = engine_tabs("transport")
         live = next(i for i, e in enumerate(engines) if e["runs"])
         # ITS LEADS, low z first, as the sort places them (the kind table's
         # names) -- the page spells none.
         leads = list(ELECTRODE_LABELS)
+        # THE RUN ITS CITATION IS, and what to cite, in the kind table's
+        # words (`CalculationKind.cited_run`, `citation_said`) -- the page
+        # spells none either.
+        citing = kind("transport")
         return render_template("transport_calculation.html",
-                               engines=engines, live=live, leads=leads)
+                               engines=engines, live=live, leads=leads,
+                               cited_run=citing.cited_run(),
+                               citation_said=citing.citation_said())
 
     @app.route("/documents")
     def documents_page():

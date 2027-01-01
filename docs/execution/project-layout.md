@@ -475,7 +475,9 @@ decision, same `continued_from`, different depth.
 
 ### 1.6 Stages do not chain
 
-**A stage that builds on another is launched only after that one has run.**
+**A stage that builds on another is launched, by default, only after the
+newest run of what it builds on has finished**
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4).
 Nothing links coarse to tight: no scheduler dependency, no queued follow-on, no
 automatic hand-off of files. Prep writes every stage's deck when you prepare its
 group; when coarse finishes you look at what it produced, decide, and launch
@@ -715,7 +717,8 @@ run record reads them as its launch and its exit
 | what the run continues from | copied from the run it names (`materialize.hand_over`) | by the launch, before it sends anything |
 | everything the run writes | made in place — it is the working folder | as it runs |
 
-**The run you continue from has already finished** — that is what you just
+**The run you continue from has, by default, already finished**
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) — that is what you just
 looked at, or, in a sequence of groups, what the job's group before it just
 finished. Its files are on disk when the next stage is launched, so they are
 copied then and there:
@@ -1302,7 +1305,7 @@ a copy of each stage file it reads.
 | `<base>.points.json` *(SIESTA, vibration, transport)* — only: a run of points: a SIESTA vibration, a device or transmission stage over several frames or voltages | the run's index: every point, what it needs and must hold, whether it was taken over, and how each ended as the job saw it -- one per run | launch, for the points it opens; each point's report steps (`mb_monitor.pyz point`); a planner's own step for the points it plans | `runpoints.read_index` | record |
 | `<label>.spectra.json` *(vibration)* | the spectrum this run computed: frequencies, the strengths the engine computes, thermochemistry | the run itself: the PySCF deck, or a SIESTA vibration's job (`mb_vibration.pyz`), after the force constants and at its end | `parse.sidecars.spectra.SpectraSidecarFileParser` | result |
 | `<label>.spectra.nc` *(vibration)* | the spectrum as data on its grids -- the structure, the modes, the thermochemistry, every variable stating itself (NetCDF-4); the JSON's sha256 beside | the run itself, with the JSON | `spectra.datafile.read_spectra_data` | result |
-| `<label>.optical.nc` *(SIESTA, vibration)* — only: Raman asked | the optical calls as data on their grids -- each frame's eps2 over the photon energies, its mode, side and geometry, its SCF facts, and the settings the calls read (NetCDF-4) | the run's own record steps -- the force constants', every frame pending, then each optical call's -- and its finish | `spectra.optical_data.read_optical_data` | result |
+| `<label>.optical.nc` *(SIESTA, vibration)* — only: Raman asked | the optical calls as data on their grids -- each frame's eps2 over the photon energies, its mode, side and geometry, its SCF facts, and the settings the calls read (NetCDF-4) | the run's own record steps -- the force constants', no frame computed yet, then each optical call's -- and its finish | `spectra.optical_data.read_optical_data` | result |
 | `<base>.molwatch.log` | the run as it happens — coordinates, energy and forces, one block per step | prep seeds the first run's, in its folder; PySCF's deck writes each step into its run's own, SIESTA never does | `parse.engines.molwatch.MolwatchLogFileParser` | record |
 | `<base>.out` *(SIESTA)* | the run's output as the engine printed it | the run script, from the engine's stdout | `parse.engines._run_ending.ending_of` | result |
 | `<base>.pyscf.log` *(PySCF)* | the same, for PySCF — it writes here and not to .out | the run script, from the engine's stdout | `parse.engines._run_ending.ending_of` | result |

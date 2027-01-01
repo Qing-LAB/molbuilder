@@ -89,12 +89,30 @@ def _folder_named_by(source) -> Optional[str]:
     return source.rsplit("/", 1)[0]
 
 
+#: A RELAXATION RECORD'S OWN WORDS FOR AN OUTPUT THAT SHOWS NO ENDING --
+#: where the record states no run's state (a file no run of ours holds, a
+#: record written beside a job) and its ``file_ending`` is *running*
+#: (`model/parse.md` § 5b.1) -- joined to what it follows as a run's state
+#: beside it is (`job.its_run_words`), its joiner with it.
+OUTPUT_NO_ENDING = "; its output shows no ending"
+
+
 def relaxation_record_words(rec: Mapping[str, Any]) -> str:
     """WHAT A RELAXATION RECORD SAYS OF ITS RUN, as the clause both its own
     words (:func:`relaxation_record_said`) and the vibration's check say it
     (`engines/vibration.md` § 2.2): *relaxed on SIESTA in P/…/03_fine/run-0
     to 0.0100 eV/Å in 45 geometry step(s)* -- the target said reached, or
-    only aimed at by the record's own ``converged`` and how its run ended."""
+    only aimed at by the record's own ``converged`` and, where its run had
+    not finished, how it stood, in the one wording of a run's state said
+    beside what it holds, its joiner with it (`job.its_run_words`) --
+    *; its run: failed*, *; its run: running* -- or, where it states no
+    run's state (a file no run of ours holds, a record written beside a
+    job), an output showing no ending, by its ``file_ending``, in the
+    record's own words, joined the same way (:data:`OUTPUT_NO_ENDING`,
+    `model/parse.md` § 5b.1).  A record is read as it stands: an older one, whose ``run_state`` was
+    its file's ending, is read so by its file's own row
+    (`execution/job-contracts.md` § 6.1b) -- the pair's, the steps file's,
+    the vibration result's."""
     engine = rec.get("engine")
     where = _folder_named_by(rec.get("source"))
     tol = rec.get("force_tolerance_ev_ang")
@@ -102,14 +120,24 @@ def relaxation_record_words(rec: Mapping[str, Any]) -> str:
     target = ("" if tol is None else
               f" to {_words('force')(tol)}" if reached else
               f" against a target of {_words('force')(tol)}")
+    run_state, file_ending = rec.get("run_state"), rec.get("file_ending")
+    how = ""
+    if run_state is not None:
+        # HOW ITS RUN STOOD, where its result is not *complete* -- by the
+        # completeness declared beside the states (`running-a-job.md`
+        # § 4.2).  A record states its run's state only inside molbuilder
+        # (one written beside a job states none), so its home is imported
+        # here, never carried in a bundle.
+        from .dirs.job import COMPLETE, completeness_of, its_run_words
+        if completeness_of(run_state) != COMPLETE:
+            how = its_run_words(run_state, None)
+    elif file_ending == "running":
+        how = OUTPUT_NO_ENDING
     return (f"relaxed on "
             f"{_words('engine')(engine) if engine else 'an engine the record does not name'}"
             + (f" in {where}" if where else "")
             + f"{target} in {rec.get('n_steps', '?')} geometry step(s)"
-            + ("" if reached or tol is None else
-               ", not reaching it" + (" (the run had not ended)"
-                                      if rec.get("run_state") == "running"
-                                      else "")))
+            + ("" if reached or tol is None else ", not reaching it" + how))
 
 
 def relaxation_record_said(rec: Mapping[str, Any]) -> str:
@@ -117,6 +145,70 @@ def relaxation_record_said(rec: Mapping[str, Any]) -> str:
     (`model/parse.md` § 5b.1)."""
     words = relaxation_record_words(rec)
     return words[0].upper() + words[1:] + "."
+
+
+def ending_unstated(rec) -> bool:
+    """WHETHER A RELAXATION RECORD WAS WRITTEN BEFORE ITS RUN'S STATE WAS
+    STATED (`model/parse.md` § 5b.1): ``run_state`` and no ``file_ending``
+    -- its ``run_state`` its output file's own ending.  What
+    :func:`ending_stated` and :func:`ending_unstated_row` both ask."""
+    return (isinstance(rec, Mapping) and "run_state" in rec
+            and "file_ending" not in rec)
+
+
+def ending_stated(rec):
+    """A RELAXATION RECORD IN TODAY'S SHAPE (`model/parse.md` § 5b.1): one
+    written before its run's state was stated (:func:`ending_unstated`)
+    with that ending as its ``file_ending``, the run's state not stated;
+    any other record as it is.  What a writer carrying such a record into a
+    file of today writes (`siesta_vibration`'s finish, a `relax` call taken
+    over from an older run's index: `execution/job-contracts.md` § 6.1b,
+    *Writing stays strict*), as :func:`ending_unstated_row` reads one."""
+    if not ending_unstated(rec):
+        return rec
+    out = {k: v for k, v in rec.items() if k != "run_state"}
+    out["file_ending"] = rec["run_state"]
+    return out
+
+
+def ending_unstated_row(record, *, held: str):
+    """THE ROW OF A RECORD WRITTEN BEFORE ITS RUN'S STATE WAS STATED
+    (`execution/job-contracts.md` § 6.1b) -- the one `persist.KeyChange`
+    a family holding such a record declares, ``record`` the record's key
+    path in its family's form: a vibration result's relaxation record
+    (``relaxation.record``), a steps file's ``/runs`` variables
+    (``("groups", "runs", "variables")``), one record a file.  A record
+    holding ``run_state`` and no ``file_ending`` is an older one -- its
+    ``run_state`` was its output file's own ending, ``held`` in the
+    family's words -- read as its ``file_ending``, the run's state not
+    stated (`model/parse.md` § 5b.1), by :func:`ending_unstated`.  A pair's
+    (``info.relaxation``) is
+    the pair's own row (`sidecars.molstruct.FAMILY`): `parse/` imports that
+    module at load, so it imports nothing of `parse/` there
+    (`architecture.md` § 3a.3)."""
+    try:                                    # inside molbuilder
+        from ..persist import LEFT_OUT, KeyChange, key_places
+    except ImportError:                     # beside a job, in a bundle
+        from persist import (  # type: ignore[no-redef]
+            LEFT_OUT, KeyChange, key_places)
+    path = (record + ("run_state",) if isinstance(record, tuple)
+            else f"{record}.run_state")
+
+    def unstated(file) -> bool:
+        return any(ending_unstated(holder)
+                   for holder, _key, _where in key_places(file, path))
+
+    def as_file_ending(value, file):
+        # WHAT IT HELD, kept under its name now; its key taken out.
+        for holder, key, _where in key_places(file, path):
+            if holder[key] is value and ending_unstated(holder):
+                holder["file_ending"] = value
+        return LEFT_OUT
+
+    return KeyChange(path=path, since=None, when=unstated, held=held,
+                     read=as_file_ending,
+                     read_words="read as its file_ending; the run's state "
+                                "not stated")
 
 
 def calculation_record_said(rec: Mapping[str, Any]) -> str:
@@ -226,7 +318,9 @@ def _force_tolerance_of(targets: Optional[Dict[str, Any]]) -> Optional[float]:
 
 
 def relaxation_of(output, *, source: str, traj: Any = None,
-                  engine: Optional[str] = None) -> Optional[Dict[str, Any]]:
+                  engine: Optional[str] = None,
+                  run_state: Optional[str] = None
+                  ) -> Optional[Dict[str, Any]]:
     """The relaxation record -- what the run did to the geometry it left --
     read from ``output``, the run output a viewer has open, or ``None``
     (`model/parse.md` § 5b.1).
@@ -235,7 +329,14 @@ def relaxation_of(output, *, source: str, traj: Any = None,
 
         {"engine", "source", "n_steps", "force_tolerance_ev_ang",
          "max_force_ev_ang", "max_force_free_ev_ang", "held_atom_keys",
-         "converged", "run_state", "geometry_sha256", "said"}
+         "converged", "run_state", "file_ending", "geometry_sha256",
+         "said"}
+
+    ``run_state`` is how its run stands, in the run door's words, as the
+    caller asked it before the output was read (`runs.state_of`); ``None``
+    -- a file no run of ours holds -- and the record states none.
+    ``file_ending`` is what the output file itself says of its end (§ 2b),
+    never read as the run's state.
 
     ``source`` is the file as the caller names it, so it names its run
     (`model/parse.md` § 5b.1): where molbuilder writes the record with the
@@ -285,7 +386,7 @@ def relaxation_of(output, *, source: str, traj: Any = None,
         return None
     return relaxation_of_output(
         path, traj, source=source, engine=engine if engine is not None
-        else engine_of(path.parent))
+        else engine_of(path.parent), run_state=run_state)
 
 
 def held_atoms_of(struct, rec) -> Optional[List[int]]:
@@ -329,7 +430,8 @@ def force_figures(frame, held) -> "tuple[Optional[float], Optional[float]]":
 
 
 def relaxation_of_output(path, traj, *, source: str,
-                         engine: Optional[str] = None
+                         engine: Optional[str] = None,
+                         run_state: Optional[str] = None
                          ) -> Optional[Dict[str, Any]]:
     """The relaxation record of ONE output already parsed -- ``traj``, the
     parse of ``path`` -- in :func:`relaxation_of`'s shape, or ``None`` for a
@@ -337,7 +439,9 @@ def relaxation_of_output(path, traj, *, source: str,
     viewer has open; a SIESTA vibration's record step asks it of its
     `relax` call's own output (`engines/vibration-siesta-run.md` § 3), so the
     record is of that call and no other, whatever else the directory holds.
-    ``source`` is ``path`` as the caller names it (:func:`relaxation_of`)."""
+    ``source`` is ``path`` as the caller names it, ``run_state`` how its
+    run stands, where the caller asked it (:func:`relaxation_of`): a record
+    written beside a job states none."""
     frames = [fr for fr in getattr(traj, "frames", []) if fr.structure is not None]
     if not frames:
         return None
@@ -365,7 +469,11 @@ def relaxation_of_output(path, traj, *, source: str,
         "max_force_free_ev_ang": max_free,
         "held_atom_keys": sorted(lines[i] for i in held if i < len(lines)),
         "converged": bool(judged <= tol),
-        "run_state": str(getattr(traj, "run_state", "") or ""),
+        # HOW ITS RUN STOOD, the run door's answer its caller asked, and
+        # WHAT ITS FILE SAYS OF ITS END -- one piece of that evidence, never
+        # read as it (`model/parse.md` § 5b.1, § 2b).
+        **({"run_state": run_state} if run_state is not None else {}),
+        "file_ending": str(getattr(traj, "run_state", "") or ""),
         "geometry_sha256": last.structure.geometry_fingerprint(),
     }
     record["said"] = relaxation_record_said(record)
@@ -554,6 +662,7 @@ def _from_cluster(directory: Path) -> set:
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
 TRAVELS_WITH = ("molbuilder.runfiles",
+                "molbuilder.persist",
                 "molbuilder.trajectory_log.keys",
                 "molbuilder.engine_table",
                 "molbuilder.units")

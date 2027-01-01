@@ -8,41 +8,36 @@ one of its cases, read from the file's own record, the same on both engines
 
 * the run asked for none: its infrared not asked -- the load door's one
   reading (`infrared_asked`) -- and `phase_raman` *not requested*;
-* they are still being computed: a run whose Raman or infrared phase is
-  still to finish;
 * the run asked and recorded none -- a SIESTA Raman range that kept no
   mode said as that.
 
-And § 7: the viewer stops watching only when every phase the description asked
-for is done -- infrared's own flag, `phase_ir`, included (`engines/vibration.md`
-§ 4.9).  And the heading over the chart names the picture the chart's own
-rule makes (`strengthsKnown`, `spectrumchart.md` § 6.2): *Mode positions*
-over each of those files, *Spectrum* over a finished run's strengths.
+And the heading over the chart names the picture the chart's own rule makes
+(`strengthsKnown`, `spectrumchart.md` § 6.2): *Mode positions* over each of
+those files, *Spectrum* over a finished run's strengths.  *They are still
+being computed* -- a phase underway, the run's state and what the result
+holds (`engines/vibration.md` § 4.9) -- and the done-rule mid-sweep are asked
+of a run followed while it goes
+(`test_the_viewers_follow_a_real_run_e2e.py`).
 
 Each row is the load door's answer (`POST /api/spectra/load`) for a result a run
 wrote, and both layers are judged: the door's one reading of whether the run
 asked for its infrared and why a result carries none (`infrared.asked`,
-`infrared_absent`), and the page that reads it, never `phase_ir` -- the sentence
-and the run summary (`_irRouteLabel`).  A run part-way through its dipole sweep,
-which writes nothing until it ends, is the version of its file kept while the
-sweep ran (`support.real_runs._result_kept_as_it_grows`).
+`infrared_absent`), and the page that reads it with the run the door serves
+beside it, never `phase_ir` -- the sentence and the run summary
+(`_irRouteLabel`).
 
 What no run writes goes unseen here: the sentence for an infrared asked of the
 charges that could not be given (`infrared_said`) -- a run's charges state both
 partitions.
 
-MUTATIONS THIS MUST FAIL AGAINST: the sentence's running test without
-`phase_ir` (a run mid-sweep is told it recorded none); the done-rule without
-`phase_ir` (the viewer stops watching mid-sweep); the absent words
-entered while the infrared is still running; the range that kept no
-mode said only beside charges (with Compute IR off it is told its log says
-why).
+MUTATIONS THIS MUST FAIL AGAINST: the range that kept no mode said only
+beside charges (with Compute IR off it is told its log says why).
 """
 from __future__ import annotations
 
 import json
 
-from support.pages import spectra_served
+from support.pages import spectra_answered, spectra_served
 from support.real_runs import (CO2_SETTINGS, RealRun, makes_a_real_run,
                                on_the_road, prepped, taken)
 from support.node_esm import run_node
@@ -88,18 +83,18 @@ def siesta_range_kept_no_mode(tmp_path_factory):
                                    optical_mesh=[1, 1, 1])
 
 
-def _judge(files):
-    """What the viewer's own sentence, summary and done-rule, lifted from
-    the shipped core -- its readers of a result whole and its done-rule
-    (`support.spectra_page`) -- say of each of ``files``, run in Node
-    (`support.node_esm.run_node`)."""
-    from support.spectra_page import function_of, readers
-    src = readers() + "\n" + function_of("allPhasesComplete")
-    return run_node([], f"{src}\nconst files = {json.dumps(files)};\n"
-                        "console.log(JSON.stringify(files.map(f => ({"
-                        "sentence: _noSpectrumSentence(f), "
-                        "summary: _irRouteLabel(f), "
-                        "done: allPhasesComplete(f)}))));")
+def _judge(answers, partial):
+    """What the viewer's own sentence, infrared summary line and status
+    line, lifted from the shipped core (`support.spectra_page.page_says`),
+    say of each of the load's ``answers`` -- its results, the run beside
+    them and where each phase stands, as the page holds them -- on the
+    inspector's ``partial``: ``done`` the status line saying the run
+    complete."""
+    from support.spectra_page import page_says
+    said = [page_says(a, partial) for a in answers]
+    return [{"sentence": s["sentence"], "summary": s["infrared"],
+             "done": s["status"][0].startswith("Run complete")}
+            for s in said]
 
 
 def _headings(files):
@@ -131,38 +126,28 @@ def _headings(files):
         "console.log(JSON.stringify(said));"), static_root=static)
 
 
-def test_the_sentence_names_the_case_and_the_viewer_waits_for_infrared(
+def test_the_sentence_names_the_case_and_the_heading_its_picture(
         siesta_asked_nothing, siesta_range_kept_no_mode, real_water_linear,
         real_water_held, web_client, monkeypatch):
-    # ...THE ONE PYSCF RUN ASKING NONE; AND A RUN ASKING ITS INFRARED ALONE:
-    # mid-sweep, and before its first SCF.
+    # ...THE ONE PYSCF RUN ASKING NONE.
     off = on_label_at(real_water_linear.attempt("freq"), ROLE_SPECTRA)
-    mid_sweep = real_water_held.version_where(
-        lambda d: d["phase_ir"] == "running")
-    before_sweep = real_water_held.version_where(
-        lambda d: d["phase_relaxation"] == "running")
-    files = [spectra_served(web_client, monkeypatch, path) for path in (
-        siesta_asked_nothing, off, mid_sweep, before_sweep,
-        siesta_range_kept_no_mode)]
+    answers = [spectra_answered(web_client, monkeypatch, path) for path in (
+        siesta_asked_nothing, off, siesta_range_kept_no_mode)]
+    files = [a["results"] for a in answers]
     # THE ONE READING, as the door answers it: whether the run asked, and
     # why a result carries none -- the page reads these.
-    assert [f["infrared_asked"] for f in files] == [
-        False, False, True, True, False], files
+    assert [f["infrared_asked"] for f in files] == [False, False, False], \
+        files
     assert "Compute IR intensities was off" in files[1]["infrared_absent"]
-    assert "not computed its infrared yet" in files[2]["infrared_absent"]
-    (siesta_off, off, mid_sweep, before_sweep, kept_none) = _judge(files)
+    from support.spectra_page import PARTIAL
+    (siesta_off, off, kept_none) = _judge(
+        answers, web_client.get(PARTIAL).get_data(as_text=True))
     # the run asked for none, whichever engine: the same words
     for asked_none in (siesta_off, off):
         assert "not requested in this run" in asked_none["sentence"], \
             asked_none
-    for mid in (mid_sweep, before_sweep):
-        assert "still being computed" in mid["sentence"], mid
-        assert mid["done"] is False, mid
     for asked_none in (siesta_off, off):
         assert asked_none["summary"] == "not requested", asked_none
-    # mid-sweep the summary says what the sentence says (one reading)
-    for mid in (mid_sweep, before_sweep):
-        assert mid["summary"] == "being computed", mid
     # Compute IR off, Raman with no mode on -- its range keeping none: that,
     # and the Methods paragraph, said -- not the log
     assert "no infrared was requested in this run" in kept_none["sentence"]
@@ -174,7 +159,7 @@ def test_the_sentence_names_the_case_and_the_viewer_waits_for_infrared(
     # infrared.
     done = spectra_served(web_client, monkeypatch, on_label_at(
         real_water_held.attempt("freq"), ROLE_SPECTRA))
-    assert _headings(files + [done]) == ["Mode positions"] * 5 + [
+    assert _headings(files + [done]) == ["Mode positions"] * 3 + [
         "Spectrum"]
 
 

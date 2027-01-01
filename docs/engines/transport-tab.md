@@ -40,8 +40,8 @@ the k-point grids as a person meets them (§ 11).
 
 The picker takes either kind of [`engines/transport.md`](?doc=engines/transport.md) § 3.1 — a run's folder or a structure pair's
 `.xyz` (the shared tree-picker's `any` mode) — and the describe door
-classifies each selection before you confirm. A finished relaxation run of
-molbuilder's own: the meta line says how it ended and what it converged, then
+classifies each selection before you confirm. A finished optimization's run
+of molbuilder's own: the meta line says how it ended and what it converged, then
 what its deck answered; a pair: its frames and the deck its record names, then
 what that record states:
 
@@ -52,8 +52,12 @@ not concluded -- running · last wrote 2m ago
 a structure pair · 3 frames · optimized with P/optimization/J/01_coarse/run-0/J_01_coarse.fdf · SZ · 150 Ry · … · 22 atoms
 ```
 
-A run that ended without finishing is not citable ([`engines/transport.md`](?doc=engines/transport.md) § 3.1): the status line
-says the refusal describe gives, and the citation held stays held.
+A citation the describe door refuses as it classifies it ([`engines/transport.md`](?doc=engines/transport.md)
+§ 3.1, *How the citation is read*) is answered *not citable* on the status line, in describe's words, with
+its way on (the table there). A path that is neither kind names the whole condition and the road to a
+citable run. The citation held stays held. A refusal to compose it is an `error` finding beside the
+junction drawn ([`web/tabs.md`](?doc=web/tabs.md) § 4). A relaxation still going is citable here, its line
+saying it is still going (the third line above), prep refused until it finishes.
 
 The citation is the tab's one structure door; the sidebar's selection and
 commit do not reach it ([`web/tabs.md`](?doc=web/tabs.md) § 1, *Why the tabs
@@ -111,10 +115,6 @@ the `setup` items a citation asks of the person
 brings none; nothing for a run, whose pseudopotentials travel with it) join
 the panel, and the describe door's check (`check_pseudopotentials`) asks the
 same function — so the field shows exactly when the check requires it.
-
-A path that is neither kind — a folder holding a relaxation SIESTA was
-handed by hand, a pair with no `info.calculation` — answers the refusal
-instead, naming the whole condition and the road to a citable run ([`engines/transport.md`](?doc=engines/transport.md) § 3.1).
 
 ## 3. The surface is TWO surfaces, and that is the whole design
 

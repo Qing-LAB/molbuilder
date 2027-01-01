@@ -128,7 +128,7 @@ def transport_inputs(calc, stage: str, *, point=None,
     gather this belongs to reads for all its points (:class:`ReadOnce`).
     """
     from .stages import Point, inputs_of, point_key, run_folder_at
-    from ..jobset.continuation import usable
+    from ..parse.dirs.job import COMPLETE, completeness_of
 
     base, task, jobset = Path(calc.base), calc.task, calc.jobset
     once = once if once is not None else ReadOnce(calc, as_prepared=True)
@@ -162,10 +162,11 @@ def transport_inputs(calc, stage: str, *, point=None,
                 f"and {upstream} has not been prepared -- run it first --\n"
                 + block(_run_first(upstream, calc=calc)) + q2)
         # THE NEWEST RUN, and only it (D5), by the layout's one answer
-        # (`materialize.latest_attempt`): the one status door says it
-        # finished (`continuation.usable`) -- exit code 0 and nothing in its
-        # output saying the engine stopped -- or the refusal is worded by
-        # its state, as a stage's own default is (`state_remedy`).
+        # (`materialize.latest_attempt`): its completeness *complete*
+        # (`parse.dirs.job.COMPLETENESS`) -- it finished: exit code 0 and
+        # nothing in its output saying the engine stopped -- or the refusal
+        # is worded by its state, as a stage's own default is
+        # (`state_remedy`).
         from ..jobset.materialize import latest_attempt
         newest = latest_attempt(up_dir)
         if up_points and newest is not None:
@@ -214,7 +215,7 @@ def transport_inputs(calc, stage: str, *, point=None,
             c, st, _v, d = (read_run(calc, upstream, newest)
                             if newest is not None
                             else (None, "pending", None, None))
-            if not usable(st):
+            if completeness_of(st) != COMPLETE:
                 # A RUN NOT LAUNCHED -- prep's, with its group; one a refused
                 # send opened, alone again (D4) -- and one launched, again
                 # alone.

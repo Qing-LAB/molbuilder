@@ -15,4 +15,5 @@ row builds the older file as that release wrote it*).
 | `pairs/5acbf6869-v4-mol.*` | 5acbf6869 | a version-4 molecule: `"vacuum": null` |
 | `pairs/2802deaec-v4-molvac.*` | 2802deaec (2026-07-04 09:58) | a version-4 molecule padded by 5 Å, the padding's meaning not stated |
 | `pairs/6b5ef6f62-v6-nofrozen.*` | 6b5ef6f62 (2026-07-16) | a version-6 pair holding no atom: `"frozen_atoms": []` |
+| `CO2_2_115_0.optical.nc` | 2.115.0 (commit 9084d9765), the carried CO₂ vibration's run, shipped unchanged to 2.119.0 (`git show 6be8d29c3:molbuilder/data/examples/vibration-frames-run/CO2/01_freq/run-0/CO2.optical.nc`) | the carried CO₂'s optical calls' data file, each frame's state stated (`/frames/state`, every call *finished*) |
 | `calc_2_6_0/H2O-opt/` | 2.6.0 (commit 6dcf93967), `jobset init` | a SIESTA optimization of water as 2.6.0 described it: `task@1` with none of the job request's keys, its `template@2` recording the run settings (`diag_algorithm` `ScaLAPACK`, the default then), its `.source` pair |

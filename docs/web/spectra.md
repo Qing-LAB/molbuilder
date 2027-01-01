@@ -246,11 +246,16 @@ asked for Raman is its `phase_raman`.
      § 3); the bar's words — *type the laser's wavelength — the
      strength depends on it*, or *not given:* and the server's reason — with
      *(in the bar above the chart)*; or, a laser applied, *no mode on has
-     both of its sides done yet*.
-3. **They are still being computed** — a phase still to finish (§ 7); the
-   spectrum is drawn the moment a strength lands.
+     both of its sides done* — *yet* added only while the Raman is underway
+     or still to come (`phases`, § 3.1); or, a Raman the run computes itself
+     (PySCF's) that it does not hold, case 4's words: *the run recorded no
+     Raman (its log says why)*.
+3. **They are still being computed** — the frequencies, the Raman or the
+   infrared underway or still to come, as the load serves it (`phases`,
+   § 3.1, *The phase indicator*); the spectrum is drawn the moment a
+   strength lands.
 4. **The run asked and recorded none, and no reason is stated** — none of
-   case 2's, and no phase running: its log says why.
+   case 2's, and its run not going: its log says why.
 
 ```mermaid
 flowchart TD
@@ -261,7 +266,7 @@ flowchart TD
   Q1 -->|"neither"| C1["1. not requested in this run"]
   Q1 -->|"one or both"| Q2{"A SIESTA view, no mode on, or an infrared ended with its reason?"}
   Q2 -->|"yes"| C2["2. each channel: what to do, or why not, in the bar's words"]
-  Q2 -->|"no"| Q3{"Is a phase still running?"}
+  Q2 -->|"no"| Q3{"A phase underway or still to come, as the load serves it?"}
   Q3 -->|"yes"| C3["3. still being computed"]
   Q3 -->|"no"| C4["4. asked, recorded none, no reason stated: its log says why"]
 ```
@@ -609,9 +614,12 @@ thermochemistry is in the file.
 
 #### The phase indicator
 
-**The phase indicator** has five dots, each its phase's state from the
-result's own record on either engine
-([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9):
+**The phase indicator** has five dots, each drawn as the load serves its
+phase (`phases`, § 7) — *running* where the phase is underway, else what the
+result holds of it, *complete*, *not requested* or *empty* — by the one door
+of [`engines/vibration.md`](?doc=engines/vibration.md) § 4.9
+(`spectra.results.phases_of`, from the result and its run's state); the page
+works none of it out:
 **Relaxation** (`phase_relaxation`) and **Frequencies**
 (`phase_frequencies`), always shown — Relaxation reading *not requested*
 where the structure was stated already relaxed; and **Raman**
@@ -762,10 +770,13 @@ remembered choice refused so is said on the bar's line and its default
 asked instead — the direction or the partition alone, the other kept
 (§ 7). A SIESTA result that
 states no charges shows no infrared choice, and one line in the bar's place
-says why, in the server's words from the result's own facts
-(`infrared_absent`, `spectra.infrared.no_charges_reason`): the run has not
-computed its infrared yet; *Compute IR* was off; or the run recorded none,
-its log saying why. The run summary's infrared line says the same case:
+says why, in the server's words from the result's own facts and its run's
+state (`infrared_absent`, `spectra.infrared.no_charges_reason`): the run has
+not computed its infrared yet — only where its phase is underway or still to
+come, as the one door answers it
+([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9); *Compute
+IR* was off; or the run recorded none, its log saying why — a run stopped
+before its infrared too, as case 4 says it (§ 2). The run summary's infrared line says the same case:
 *not requested* only where the run asked for none.
 
 **A PySCF result's infrared is its own** — the whole system's dipole change,
@@ -906,7 +917,9 @@ and the note's.
 cells, the laser's and the static one — the word the table's filter finds
 it by (§ 3) — the reason on hover (*the +δQ side not ended*) — the state of
 a run of points' call
-([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3):
+([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3) as
+the run's calls, read through `continuation.read_run`, answer it now
+([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2):
 
 | state | the mode's two optical calls |
 |---|---|
@@ -915,7 +928,7 @@ a run of points' call
 | `not run` | a side the run stopped before reaching |
 | `not done` | a side that ran to its end but does not count: its SCF did not converge, or a file it must leave is missing |
 | `left out` | a side of a mode the stage's weights left off, its run ended without picking it ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
-| `not ended` | a side with no result yet (the optical calls' file says `pending`, [`model/datafiles.md`](?doc=model/datafiles.md) § 9.3) |
+| `not ended` | a side with no result yet, its run still going — the page reads a result in its run alone (§ 7) |
 
 — where the sides differ, the first of *left out*, *failed*, *not run*,
 *not done* that either states, else *not ended*: a mode with a side left
@@ -937,7 +950,11 @@ mode computed, pushed by the force-constant displacement, 0.02117 Å for each
 mode's most-moving atom — type the laser's wavelength — the strength depends
 on it*, or *…pushed by half of each mode's zero-point amplitude — …*; with a
 view *…pushed by … ; at 633 nm, broadened to … eV (the run's … eV); ⟨the
-cut's words⟩*. The note's step and cut are the server's words as served, the
+cut's words⟩*. Where the result is not *complete* (`run.completeness`, § 7),
+the line ends with how its run stands, said beside it in the one wording
+the load serves (`run.its_run_words`, `job.its_run_words`): *; its run:
+running* for a run still going, *; its run: failed -- ⟨its detail⟩* for one
+that ended short of complete. The note's step and cut are the server's words as served, the
 page composing the sentence around them. A PySCF result's column stays its
 *Raman activity*, the stored tumbling-molecule number — the two quantities
 never share a name.
@@ -946,11 +963,16 @@ never share a name.
 Raman was asked by `phase_raman` — *not requested* is a run that never asked
 — and which way it was computed by `raman_route`, `optical` SIESTA's, which
 the load route answers as `raman_optical` (`spectra.raman.has_optical_route`;
-the page compares no route word, § 9b.3): the phase dots, *all phases
-complete*, the table's columns, the running phrase.
-A PySCF run still sweeping states `raman_route` `none` until its sweep ends
-and its phase `running`, so it reads as asked ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)
-§ 8). While no view is shown, the chart's Raman lane and the bar's line say
+the page compares no route word, § 9b.3): the table's columns; and, as the
+load serves each phase's standing (`phases`, § 3.1), the phase dots, *all
+phases complete* and the running phrase — a phase underway's. A PySCF run still sweeping states `raman_route` `none` until
+its sweep ends and its phase `empty`, so it reads as asked and not held yet ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)
+§ 8). A view the result cannot give says *yet* only of a Raman underway or
+still to come: *the run has not computed its Raman yet*, *no optical call
+has finished yet*; a run that ended short of it says so instead — *the run
+recorded no Raman (its log says why)*, or its optical call at the equilibrium
+in its state ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md)
+§ 2). While no view is shown, the chart's Raman lane and the bar's line say
 the same words: *type the laser's wavelength — the strength depends on it*,
 or *not given:* and the server's reason where it refused the ask
 ([`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 8.3, `setAbsentWords`). **The Methods paragraph**
@@ -1035,7 +1057,9 @@ then:
   [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
   § 3.1d, *Where the estimate says something*).
 
-A note under the table says the stages in words: each stage's run, what it
+A note under the table says the stages in words: each stage's run — and its
+run's state where not *complete*, *; its run: …* as the server serves it
+(`its_run_words`) — what it
 computed to, its step and its width, a refinement's force constants and the run they
 came from, a stage listed apart and why (its force constants not the first
 stage's shown run's), a molecule's gap, each stage's cuts, and a stage not
@@ -1523,8 +1547,11 @@ alone — `mode6` offered for mode 6 — written as `<name>.xyz` and
 (`chooseSavePath`, [`web/projects.md`](?doc=web/projects.md) § 5). The page
 writes nothing itself: it asks `POST /api/spectra/frameset` (§ 6), which
 writes through the toolkit's one function for a mode's set
-(`vibration_frames.frameset_from_mode`: it reads the run and writes the pair
-by the toolkit's one writer), the state's value beside the mode, the frame
+(`vibration_frames.frameset_from_result`: it reads the result shown in its
+run — through the run's folder for a result at its root, through the file
+for one finished by hand in a call's folder,
+[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1 —
+and writes the pair by the toolkit's one writer), the state's value beside the mode, the frame
 count and the pair. It shows the answer: each frame, named from 1 as every
 message names one (*frame 1 of 3*, [`model/atom-index.md`](?doc=model/atom-index.md) § 1, *Frames*), its
 $q/\sigma$, largest atom move and weight; the bond check's line
@@ -1713,14 +1740,14 @@ catalogue's schema, the live checks, the hand-over — are this chapter's § 5's
 
 | route | asked by | takes | answers |
 |---|---|---|---|
-| `POST /api/spectra/load` | the viewer: opening a result, the 2-second follow (§ 7), *Update* (§ 2.1), the frame-set dialog's note (§ 4.3) | `{path}` — the `.spectra.json` the Results tab's dropdown picked, fenced inside the projects tree — and what the page asks: `temperature_k` (§ 4.1), `infrared` (§ 3.2), `raman` (§ 3.3), `relative_threshold` (§ 2.1), `frameset_state` (§ 4.3) | `{ok, results, run}`: the result whole, the page's constants and every view asked, each key as [`web/web-api.md`](?doc=web/web-api.md) § 5a names it; `run`, how the run the file belongs to is doing. Or a typed error with a `kind` — a missing file 404 (`not_found`); a request with no `path` (400, no `kind`); a file that is not one JSON object (`malformed`), a refused field of the file (`field`), a result older than its version floor or stating no version (`parse_error`), a refused ask (`ask`, each box named by its label, § 2.1) 400 — each refusal, the key it names and the value the page puts back (§ 7): [`web/web-api.md`](?doc=web/web-api.md) § 5a |
+| `POST /api/spectra/load` | the viewer: opening a result, the 2-second follow (§ 7), *Update* (§ 2.1), the frame-set dialog's note (§ 4.3) | `{path}` — the `.spectra.json` the Results tab's dropdown picked, fenced inside the projects tree — and what the page asks: `temperature_k` (§ 4.1), `infrared` (§ 3.2), `raman` (§ 3.3), `relative_threshold` (§ 2.1), `frameset_state` (§ 4.3) | `{ok, results, run, phases}`: the result whole, the page's constants and every view asked, each key as [`web/web-api.md`](?doc=web/web-api.md) § 5a names it; `run`, how the run the file belongs to is doing; `phases`, where each phase stands (§ 3.1). Or a typed error with a `kind` — a missing file 404 (`not_found`); a request with no `path` (400, no `kind`); a file that is not one JSON object (`malformed`), a refused field of the file (`field`), a result older than its version floor or stating no version, or a result file in no run (`parse_error`), a refused ask (`ask`, each box named by its label, § 2.1) 400 — each refusal, the key it names and the value the page puts back (§ 7): [`web/web-api.md`](?doc=web/web-api.md) § 5a |
 | `POST /api/spectra/weights` | *Write weights* (§ 3.4) | `{path, stage, weights}` — the result shown, a stage it shows a column for, the column as shown: `{"<mode>": weight or null}` | `{ok, stage, written, column}` — the file written, by its absolute path, whose folder the page announces ([`web/projects.md`](?doc=web/projects.md) § 2), and the stage's column read back, the shape of one of `raman_weights.stages`; 400, its words said: a stage the result shows no column for — one that lists no mode yet among them — a mode outside the column's modes, a weight not a number from 0 |
 | `POST /api/spectra/raman-stages` | *Write the table* (§ 3.3) | `{path, raman, relative_threshold}` — the result shown, the laser and width applied (`{excitation_nm, broaden_ev?}`), the share applied | `{ok, written}` — `<label>.raman-stages.json` written, by its absolute path, whose folder the page announces ([`web/projects.md`](?doc=web/projects.md) § 2); 400, its words said: a result the table does not merge, an ask its reader refuses, a calculation that does not read |
 | `POST /api/spectra/frameset` | *Write frame set…* (§ 4.3) | `{path, mode, nodes, out}` and the state's value — `temperature_k` or `quanta` as the dialog names the state, or `mean_quanta` — the result shown, whose folder the server takes as its run's; the mode's number and the frame count, one of `constants.frameset_nodes` (`vibration.OFFERED_NODES`), each as sent and refused by its door where it is no whole number; the pair to write, inside the tree, where a file may be written | `{ok, path, written, frames: [{q_sigma, max_atom_displacement_ang, weight}], lines, holds, straight_line_stretch, said}` — each frame's line, what the state holds, the bond check's line (`null` for a vibration with no bond) in the words the command line prints, the pair's address in the tree and its full path, what the writer said — or the toolkit's refusal in its words (400) |
 | `GET /api/export` | the calculation's Export bar (§ 3.3; [`web/results.md`](?doc=web/results.md) § 1.1) | `?path=` the result shown, `format=` `netcdf` or `csv`, and the export's asks by name ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | one zip, its name the server's, and what it holds without in `X-Molbuilder-Said` ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) — or `{ok: false, error}`, 400 naming what is refused, 404 for nothing there |
 | `GET /api/export/offer` | the calculation's Export bar | `?path=` | what the export takes — its forms, its asks, the document that reads it — or `null` for a path in no calculation |
 | `POST /api/export/chart` | each chart's *Export ▾* (§ 3.3; [`web/results.md`](?doc=web/results.md) § 1.2) | `?format=`; `{path, chart, chosen, curves, marks}` | `<label>.<chart>.nc` or its tables ([`model/datafiles.md`](?doc=model/datafiles.md) § 5b) |
-| `GET /api/spectra/sweep` | the sweep page ([`web/presenters.md`](?doc=web/presenters.md) § 1, § 4; its record [`engines/vibration.md`](?doc=engines/vibration.md) § 5.9), not this viewer | `?path=` a SIESTA vibration's `<label>.fc-sweep.json` | `{ok, record}`, read through its reader, the registry's `fc-sweep-json`, each row of a stage without a result (`pending`, `failed`) with its `words`, the record's printed table's (`displacement_sweep.row_words`), which the page shows; a record of any version read by key, its version said in `X-Molbuilder-Said`; one that does not read, a 400 in its reader's words with its way on |
+| `GET /api/spectra/sweep` | the sweep page ([`web/presenters.md`](?doc=web/presenters.md) § 1, § 4; its record [`engines/vibration.md`](?doc=engines/vibration.md) § 5.9), not this viewer | `?path=` a SIESTA vibration's `<label>.fc-sweep.json` | `{ok, record}`, read through its reader, the registry's `fc-sweep-json`, each row of a stage without a result (`pending`, `failed`) with its `words`, the record's printed table's (`displacement_sweep.row_words`), and each of `stages[]` whose run is not *complete* with `its_run_words` (`job.its_run_words`), each of which the page shows; a record of any version read by key, its version said in `X-Molbuilder-Said`; one that does not read, a 400 in its reader's words with its way on |
 
 Each follows the app's `{ok: …}` envelope, the exports' files aside. Held
 atoms travel with the structure, never as a form field (§ 8).
@@ -1735,7 +1762,7 @@ sequenceDiagram
   P->>V: picks a .spectra.json in the Results tab
   V->>S: path, the animation's temperature, the infrared ask, the laser if applied, the share if typed
   S->>S: reads the file and its run, builds the modes once, works out each view asked
-  S-->>V: ok, results, run
+  S-->>V: ok, results, run, phases
   V->>P: the chart's lanes, by each channel's band or a view's
   V->>P: the table: each number in its words, its mark, the notes
   V->>P: the run summary, the Methods paragraph, the phase dots
@@ -1753,7 +1780,7 @@ The reply on the carried methanol (§ 1.1), asked nothing but its path:
 ```python
 >>> reply = load("methanol")
 >>> sorted(reply), reply["run"]["live"]
-(['ok', 'results', 'run'], False)
+(['ok', 'phases', 'results', 'run'], False)
 >>> r = reply["results"]
 >>> r["relative_threshold"], r["constants"]["default_relative_threshold"], r["infrared_asked"]
 (0.0001, 0.0001, True)
@@ -1764,8 +1791,9 @@ The reply on the carried methanol (§ 1.1), asked nothing but its path:
 (338.087056, '124', True, '3.68', True, 'both')
 ```
 
-The carried run was copied, not launched here, so its `run` is not live and
-the viewer does not follow it. Both channels hold a band — their strongest
+The carried run reads as it ended, *finished*
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1), so
+its `run` is not live and the viewer does not follow it. Both channels hold a band — their strongest
 strength above the band floor
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6) — with no gap of
 two decades among the strengths, and every mode is active in both at the
@@ -1775,7 +1803,12 @@ default share — mode 1, the torsion, the strongest in the infrared.
 
 The file is the one picked in the Results tab's dropdown — the only route; a
 second way to name a file would be a second answer to which file is shown
-*(the user, 2026-09-28)*. If you pick a spectrum whose calculation
+*(the user, 2026-09-28)*. It is read in its run, by the one door every
+reader of a result by its file asks
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1): a
+result file in no run — a copy in a folder no calculation claims, one in a
+stage's or the calculation's folder — is refused by name, its way on said
+(`parse_error`). If you pick a spectrum whose calculation
 is still running, the viewer **follows it by itself — it polls
 `/api/spectra/load` every 2 seconds** and redraws as new modes arrive — weights
 typed and not written kept over each redraw, and the follow going on while any
@@ -1790,9 +1823,11 @@ launched, the state the server sends with the file
 (`run`, read by the one run-status reader, [`web/results.md`](?doc=web/results.md)
 § 4.1) — when the file
 goes away or keeps failing to load, and with the viewer — another pick, or
-leaving the tab. The phase dots say how far each phase got (§ 3.1, *The
-phase indicator*), and a run that stopped between phases says so on the
-status line, in the run's own words.
+leaving the tab. Each answer serves where each phase stands (`phases`, from
+the result and its run's state, by the one door of
+[`engines/vibration.md`](?doc=engines/vibration.md) § 4.9), and the page
+draws it: the phase dots, the status line's phase underway (§ 3.1); a run
+that stopped says so on the status line, in the run's own words.
 A phase flag never stops the poll: a run killed mid-phase states no
 completion, and only the run's state says it has ended.
 
@@ -1998,11 +2033,11 @@ compute a channel and for a run that did not ask for one:
 | the chart | **mode positions, not a spectrum**, when no mode carries a strength (§ 2, *Why there are no heights*) *(user, 2026-09-28)*. With some strengths computed — a SIESTA result's infrared of the free atoms among them — a lane whose channel is missing says *not computed* across its panel, its axis naming the quantity alone — SIESTA's Raman, before a laser is applied, the words of § 3.3 ([`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2) |
 | the rug | part of the chart: every mode, its class from the marks shown (§ 2), in the `partial` colour where a channel's mark is none — not computed, or no laser applied yet for SIESTA's Raman — never `silent`, because nobody looked |
 | the modes table | **a column the file's route cannot compute is not shown** — columns follow what the run asked and its route computes (§ 3); the per-mode orbital columns on SIESTA read BY ROLE: the file's own config carries no switch for them. Within a route, a `—` in a cell, not a `0.00`; the CSV export follows the table |
-| the electronic-structure tab | on SIESTA, the page's sentence: *This route computes the modes, not the electrons' response along them. That response is the projected density of states at structures displaced along a mode -- planned, not built yet.* — molbuilder does not compute it; the sentence never names the probe's *Mode selection*, which a SIESTA vibration does not have. On PySCF: *not requested* under `skip`, *not in the selection* for a mode the selector left out |
+| the electronic-structure tab | on SIESTA, the page's sentence: *This route computes the modes, not the electrons' response along them. That response is the projected density of states at structures displaced along a mode -- planned, not built yet.* — molbuilder does not compute it; the sentence never names the probe's *Mode selection*, which a SIESTA vibration does not have. On PySCF: *not requested* under `skip`, *not in the selection* for a mode the selector left out — the selection in the file from the first probed mode on, whole once the probe's phase is held — and for any other mode *the check has not reached this mode*, *yet* only while its phase is underway or still to come, as the load serves it (`phases`, § 3.1) |
 | the run summary: a channel the route lacks | *not computed on this route* — the per-mode orbital energies on SIESTA — by the same rule |
-| the run summary: the relaxation | its phase, then, where the result carries its `relax` call's record (SIESTA, `relaxation.record`), the record's own words — the run it ran in named, so a relaxation taken over from another run names that run: *complete — Relaxed on SIESTA in 01_freq/run-0/relax to 0.0100 eV/Å in 12 geometry step(s).* ([`model/parse.md`](?doc=model/parse.md) § 5b.1; [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) — else its steps; then the force judged at the measured geometry, and a warning only where due |
+| the run summary: the relaxation | its phase as the dots say it (§ 3.1), then, where the result carries its `relax` call's record (SIESTA, `relaxation.record`), the record's own words — the run it ran in named, so a relaxation taken over from another run names that run: *complete — Relaxed on SIESTA in 01_freq/run-0/relax to 0.0100 eV/Å in 12 geometry step(s).* ([`model/parse.md`](?doc=model/parse.md) § 5b.1; [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) — else its steps; then the force judged at the measured geometry, and a warning only where due |
 | the run summary: a channel not asked | *not requested* — the load route's one reading for the infrared (`infrared_asked`), its phase for the rest, on either engine: a run with *Compute IR* or *Compute Raman* off among them |
-| the run summary: how each strength was obtained | its route in the words the load route serves (`ir_route_words`, `raman_route_words`), composed in the route wording's one home beside the Methods paragraph's route sentences (`spectra.methods`): PySCF's infrared *computed — analytic ∂μ/∂R (no extra SCFs)* or *computed — finite-difference dipoles*, its Raman *computed — finite-difference polarizabilities (±0.005 Å)* — the step the result states; SIESTA's, the two rows below; a sweep still running, its phase. The page compares no route word: whether the Raman is SIESTA's optical calls' and whether a Raman asked computed none are the load route's answers (`raman_optical`, `raman_none_computed`, `spectra.raman`), as the infrared's are (`infrared_asked`, `infrared_source`) |
+| the run summary: how each strength was obtained | its route in the words the load route serves (`ir_route_words`, `raman_route_words`), composed in the route wording's one home beside the Methods paragraph's route sentences (`spectra.methods`): PySCF's infrared *computed — analytic ∂μ/∂R (no extra SCFs)* or *computed — finite-difference dipoles*, its Raman *computed — finite-difference polarizabilities (±0.005 Å)* — the step the result states; SIESTA's, the two rows below; a sweep its run still runs, the phase underway (§ 3.1). The page compares no route word: whether the Raman is SIESTA's optical calls' and whether a Raman asked computed none are the load route's answers (`raman_optical`, `raman_none_computed`, `spectra.raman`), as the infrared's are (`infrared_asked`, `infrared_source`) |
 | the run summary: SIESTA's Raman | where its optical calls ran, the route and the step its calls were pushed by (`raman_step_words`), then the view at the laser and its cut, *not given:* and the server's reason, or the laser asked for (§ 3.3); where Raman was asked over a range that kept no mode, *none computed — the Methods paragraph says why* |
 | the run summary: SIESTA's infrared | where the result states its charges, *from the run's charges* and the view (*the free atoms (2), along z, Hirshfeld*), or *not given:* and the server's reason; where a result asked for one carries none, *none in this result*, the reason itself said once, in the bar's place (§ 3.2) |
 | the thermochemistry tab | labelled by its regime (§ 3.1, *A third, run-level tab: Thermochemistry*): on SIESTA the vibrational contributions alone, with what they are good for and where they stop ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.7) |
@@ -2154,6 +2189,16 @@ named):
   refused at the load route (a 400 `kind` `ask`, `ask` `frameset_state`)
   and the write route alike, each box named by the label the load serves
   the dialog, nothing written;
+- `tests/spectra/test_blueprint.py::test_a_result_finished_by_hand_says_each_call_as_its_run_answers_it`
+  — § 7, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5 step 3:
+  a result finished by hand in the carried CO₂'s `fc` folder, one optical
+  call short of its spectrum, read as its run's at the load and by a
+  script — that call *not done*, the run *failed*;
+  `::test_a_frame_set_of_a_result_finished_by_hand_is_written_said_so` —
+  § 4.3, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+  § 1: *Write frame set…* on the carried CO₂'s result moved into its `fc`
+  folder, its run's root holding none — the set written from the file,
+  said naming no run, the way on the stage launched again warm;
 - `tests/spectra/test_blueprint.py::test_the_sweep_page_is_served_each_rows_words_as_the_record_prints_them`
   — § 6: the sweep route serves a stage without a result with the words
   the record's printed table gives it, on the carried CO₂ with a second
@@ -2195,8 +2240,14 @@ CO₂ in `test_siesta_vibration_e2e.py`, of the carried CO₂ made again in
   the animation temperature's pause and ask put away with the panel and an
   answer laid starting the poll's failure count again ([`web/results.md`](?doc=web/results.md) § 4.2);
 - `test_the_viewers_follow_a_real_run_e2e.py` — the follow, a poll, an
-  answer under its own file's name, and the phase indicator, the
-  relaxation dot included, on every phase record real runs wrote;
+  answer under its own file's name; and the phase indicator — each of the
+  partial's own dots, the relaxation's included — with the sentence under
+  the mode positions, the infrared line and the status line's *Run
+  complete*, drawn by the page from the load's `phases` on every answer a
+  run followed as it went gave (the held water, its infrared asked) and on
+  each shared PySCF vibration's result at its end, against § 4.9's rule
+  read from the result and its run — the phase underway only while its run
+  runs;
   `::test_a_followed_runs_news_keeps_the_box_and_the_zoom` — § 3.1, § 4:
   the probed water's run followed as it goes, the turned molecule and the
   level diagram's zoom kept through its news;
@@ -2209,10 +2260,9 @@ CO₂ in `test_siesta_vibration_e2e.py`, of the carried CO₂ made again in
   after its panel has gone;
 - `test_spectra_no_spectrum_sentence_e2e.py` — § 2's sentence on real
   results: a SIESTA result that asked for no infrared and one whose range
-  kept no mode, a PySCF result with infrared off and one before and during
-  its dipole sweep; the heading over each, *Mode positions*, and
-  *Spectrum* over the held water's finished infrared; and when the viewer
-  stops waiting, infrared's own flag included (§ 7).
+  kept no mode, a PySCF result with infrared off; the heading over each,
+  *Mode positions*, and *Spectrum* over the held water's finished
+  infrared.
 
 **Describing, and a mode's frame set:**
 

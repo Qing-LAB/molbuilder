@@ -701,6 +701,7 @@ name no refusal.
 | **R-L44** | a job sent to a queue, or asked of it, whose header states no time limit and no `--time` restates one — prep writes one into every header, so this one was edited since | prepared again where nothing of it was launched, or the state saved before the edit; `--time` for this launch alone | `submit._sbatch_request` |
 | **R-L45** | a sequence of groups that cannot go, or a group a sequence still going holds (below) | the group's prep; `molbuilder jobs stop` of the job that holds it; `prep task --group … --one-job`; the stage launched alone | `submit._plan_sequence`; a group launched alone, `submit._planned` (`ready.held_by_sequence`) |
 | **R-L46** | `--in-sequence` or `--in-job` typed otherwise than a sequence's walk types them (below) | the sequence's own launch; the groups left sent again | `_cli.submit_cmd`, `submit.Inside.of` (`sequence.read_record`), `submit._planned` |
+| **R-L47** | a launch again, warm, from its own stage's run still going that holds none of the files the stage takes yet (§ 5.4, *A stage launched again*) — the refusal names that run as still going, in its kind's words | let it end and launch again, or `--cold` | `materialize.continuation_files` |
 
 What the longer rows hold:
 
@@ -806,19 +807,23 @@ cold; `run-0` stays what it was.
 2. **It keeps every run.** A new launch never writes into an earlier run's
    folder: its output, logs, restart files, launch record and conclusion stay
    what they were.
-3. **It launches any stage again, however its last run ended** — finished,
-   failed or stopped — **warm by default, or cold when you say `--cold`**
+3. **It launches any stage again, however its last run stands** — finished,
+   failed, stopped or still going — **warm by default, or cold when you say `--cold`**
    (§ 5.4, *A stage launched again*). Before anything is sent it shows the
-   exact line, which run it follows, how that run ended and what is copied,
+   exact line, which run it follows, how that run stands and what is copied,
    and asks once; warm, it goes on from where the last run stopped — from
    the beginning where that run left nothing, said so — and it refuses only
-   a run of points' warm launch with every point already done (R-L18).
+   a run of points' warm launch with every point already done (R-L18), and a
+   warm launch from a run still going that holds none of the files the stage
+   takes yet (R-L47).
 4. **It tells you where each stage and run stands, from one door.** `jobset
    status`, the Results tab and every reader that needs a run's state ask
    the same doors (*The states*): pending, queued, running, finished or
    failed — with the reason the run gave, or that it stopped before its end —
    and, in a column of its own, whether it converged (`SCF yes` / `NO`,
-   `geometry yes` / `NO`): a run can finish and not converge. It says what
+   `geometry yes` / `NO`): a run can finish and not converge; a run not
+   finished shows what its output has reported so far, beside the state that
+   says so. It says what
    launching again would do; it does not tell you whether to.
 5. **It writes every decision down** — what each prep and launch found, what
    each run continued from, what you were asked and what you answered — in
@@ -1958,7 +1963,9 @@ list the atoms in one order.
 #### What *finished* means, and how a choice is recorded
 
 **By default, a stage takes the newest run of what it builds on, which must
-have finished — one rule for every kind.** An older run never stands in,
+have finished — its completeness *complete*
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2) — one
+rule for every kind.** An older run never stands in,
 because a run launched again to tighten is the one you mean *(the user,
 2026-10-25: "newest, must be finished")*. *Finished* is the run door's answer,
 as `status` gives it: the run ended on its own with exit code 0, and nothing in
@@ -2060,8 +2067,8 @@ flowchart LR
 
 #### A stage launched again
 
-**Any stage may be launched again, however its last run ended** — finished,
-failed or stopped — alone with `--stage`, or its group whole with `--group N`.
+**Any stage may be launched again, however its last run stands** — finished,
+failed, stopped or still going — alone with `--stage`, or its group whole with `--group N`.
 The next `run-<n>` is opened through the one opener; the earlier runs stay as
 they are.
 
@@ -2097,14 +2104,21 @@ they are.
   understand next immediate calculation step"; "if run-0 did not finish
   anything, then say it … what matters is run-1 knows what's next"; "we want
   a consistent system/framework")* — for every kind of run alike, a run of
-  one and a run of points. **A run left nothing to go on from when a launch again takes
-  nothing from it**: a run of one, none of the files the stage takes; a run
+  one and a run of points. **A run that has ended left nothing to go on from when a launch
+  again takes nothing from it**: a run of one, none of the files the stage takes; a run
   of points, no point done there to take over and no point not done that
   goes on from what it left (`continuation.warm_left`) — the one fact that
   also leaves the new run's `run.json` naming no run it continued from, as a
   cold launch's does. Such a run starts from the beginning, and launch,
   `status`, prep and Task setup say so in one sentence: *01_coarse/run-0
-  left nothing to go on from, so it starts from the beginning*. A run of
+  left nothing to go on from, so it starts from the beginning*. A run still
+  going has not left what it will leave: each of the four asks its state
+  first, whether it has ended (`continuation.ended_with_nothing`), and never
+  says a run still going left nothing. A launch again from a run still
+  going goes on from what it has left so far; where it holds none of the
+  files the stage takes yet, the opener refuses, and its refusal names that
+  run as still going, its state as `status` says it (`job.status_words`;
+  R-L47). A run of
   points that left something is launched as it always is: its points done
   there taken over; each point not done whose relaunch is *continue* going
   on from what it left; the rest walked from their start, as a first run
@@ -2195,7 +2209,7 @@ nothing taken over. No other word says any of these.
 | ↳ a call that never began; a run still going | nothing; a run still going is said in its kind's words | `commands.relaunch_words` |
 | a gathered input | `T.DM from 01_seed/run-0` — one spelling | `runrecord.gathered_said` — read by `status`, `status <stage>`, `launch`, the Run panel and the transport record |
 | the count | a call or point taken over counted so: `relax taken over · fc taken over · optical 7 of 11 done (4 taken over)`; `7 of 12 points done, 3 taken over (3 frames × 4 voltages)` | each kind's count (`siesta/vibration_phases.count_words`, `transport/run_words.count_words`), one tally (`runpoints.tally`), the word `runrecord.TAKEN_OVER` |
-| a structure stated relaxed | *Structure is already relaxed*, the catalogue's label — quoted as the catalogue writes it wherever it is said, as a form's other labels are (*Compute IR*, *Raman for*); the relaxation phase's state stays *not requested* ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) | the catalogue |
+| a structure stated relaxed | *Structure is already relaxed*, the catalogue's label — quoted as the catalogue writes it wherever it is said, as a form's other labels are (*Compute IR*, *Raman for*); `phase_relaxation` stays *not requested* ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) | the catalogue |
 
 **One place on each surface**:
 
@@ -2765,10 +2779,9 @@ sequence still going holds a group asks it (`ready.held_by_sequence`); so do
   it asks anew and shows what the act did. A record naming no query command, or a command that does not
   run here, says it cannot ask; a copy that does not read or names no machine
   is said in its own refusal's words.
-- **Each member's own state is its run's**, read through its launch record by
-  the run door — that run, never its stage's newest; a run of points by the
-  one door that answers a run's state whichever kind it is
-  (`continuation.stage_run_state`). A run no longer on disk — a restore went
+- **Each member's own state is its run's** — that run, never its stage's
+  newest — through the one door whichever kind it is
+  (`continuation.read_run`). A run no longer on disk — a restore went
   back past it — is said so.
 - **A job that has ended** — a queue job the scheduler no longer lists, a run
   here whose process is gone with no marker written — is written into its

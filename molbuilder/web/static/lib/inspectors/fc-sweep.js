@@ -11,8 +11,9 @@
  * WHAT THIS IS AND IS NOT.  It is the comparison the record carries.  It is
  * NOT a stage's spectrum -- each stage's full result stays in its own attempt,
  * and the table names where, so a person opens it there with the spectrum
- * viewer.  Nothing here is recomputed; a stage still running reads as
- * pending, never as a failure.
+ * viewer.  Nothing here is recomputed; a stage still running with no
+ * result yet reads as pending, never as a failure, and one holding its
+ * result says its run's state beside its files.
  *
  * Reads the record through the server's reader (`/api/spectra/sweep`, the
  * registry's `fc-sweep-json`), as each presenter loads its own data through
@@ -87,7 +88,8 @@
                 : "; flagged when the spread exceeds " + tol + " cm⁻¹")));
 
         /* THE STAGES: what each varied, the displacement SIESTA used, its own
-         * numerics, and where its files are -- the raw data stays there. */
+         * numerics, and where its files are -- the raw data stays there --
+         * with its run's state where that run is not complete. */
         const st = _el("table", "fcsweep-table");
         st.appendChild(_row(["Stage", "δ used (Å)", "Varies",
             "Stationary (largest free-atom force / criterion, eV/Å)",
@@ -106,9 +108,19 @@
                         || s.removed_motions === null ? "—"
                         : s.removed_motions) + ")",
                 s.engine_version || "—",
-                (s.attempt || "—") + ": " + _base(s.spectrum)
+                // ITS RUN'S STATE where that run is not complete -- still
+                // going, or failed, holding its result -- in the words the
+                // server serves by the one wording, its joiner with it
+                // (`job.its_run_words`), as the record's printed table says it
+                // (engines/vibration.md § 5.9), drawn as the server's
+                // (ui-contract.md § 12.1).
+                root.molbuilder.dom.node("td", null,
+                    (s.attempt || "—") + ": " + _base(s.spectrum)
                     + (s.fc_file ? ", " + _base(s.fc_file)
                                  : ", no force-constant file"),
+                    s.its_run_words
+                        ? root.molbuilder.dom.codeWords(s.its_run_words)
+                        : null),
             ]));
         });
         wrap.appendChild(_scroller(st));

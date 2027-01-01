@@ -116,8 +116,8 @@ def api_transport_describe_attempt() -> Any:
     the junction slot (user ruling: the condition is what the path holds,
     never where it sits).
 
-    ``?path=`` is tree-relative: a finished relaxation run's folder, or a
-    structure pair's ``.xyz`` (§ 3.1).  A path that is neither answers
+    ``?path=`` is tree-relative: the folder of a finished optimization's run,
+    or a structure pair's ``.xyz`` (§ 3.1).  A path that is neither answers
     ``citation: null`` with the refusal as the summary, naming what is
     missing (the condition stated), and so does a relaxation that ended
     without finishing, in the refusal describe gives.  A citation's

@@ -26,8 +26,8 @@ background as a launch leaves a run, and followed while they go:
 * :func:`stopped` -- the shared stopped H2's `coarse` (``real_h2_stopped``,
   its SCF unable to converge in its cap) launched again, cold: SIESTA stops
   it, and the run is failed;
-* :func:`vibration_followed` -- the shared straight water's `freq` launched
-  again, cold;
+* :func:`vibration_followed` -- the shared held water's `freq`, its
+  infrared asked, launched again, cold;
 * :func:`probed_going` -- the shared probed water's `freq` launched again,
   cold, and left going for the Results tab to follow it in a browser;
 
@@ -85,7 +85,7 @@ import pytest
 from support.real_runs import (copy_of, left_to_end, makes_a_real_run, pyscf,
                                road_at, stage_status, taken)
 from support.node_esm import LIB, lifted, run_node
-from support.spectra_page import function_of
+from support.spectra_page import PARTIAL, page_says
 
 
 TRAJECTORY = LIB / "trajectory" / "core.js"
@@ -240,12 +240,13 @@ def stopped(real_h2_stopped, tmp_path_factory):
 
 
 @makes_a_real_run("module", "molbuilder-pySCF")
-def vibration_followed(real_water_linear, tmp_path_factory):
-    """THE SHARED STRAIGHT WATER'S `freq`, LAUNCHED AGAIN COLD IN A COPY and
-    followed as the spectra viewer follows it (`web/spectra.md` § 7): its
-    result asked of ``/api/spectra/load`` from its first write until an
-    answer says the run is no longer live -- ``answers``, each that differs
-    from the one before."""
+def vibration_followed(real_water_held, tmp_path_factory):
+    """THE SHARED HELD WATER'S `freq` -- relaxed, its infrared asked, so a
+    dipole sweep -- LAUNCHED AGAIN COLD IN A COPY and followed as the spectra
+    viewer follows it (`web/spectra.md` § 7): its result asked of
+    ``/api/spectra/load`` from its first write until an answer says the run
+    is no longer live -- ``answers``, each that differs from the one
+    before."""
     from molbuilder.runfiles import ROLE_SPECTRA
     from molbuilder.runs import on_label_at
     from molbuilder.task import of as task_of
@@ -278,7 +279,7 @@ def vibration_followed(real_water_linear, tmp_path_factory):
             print(f"\n[the followed vibration: {c.took:.1f} s]")
             _caught(c, {"its result with the run live":
                         [a for a in c.answers if a["run"]["live"]]})
-    return copy_of(real_water_linear, "followed", follow)
+    return copy_of(real_water_held, "followed", follow)
 
 
 @makes_a_real_run("module", "molbuilder-pySCF")
@@ -789,25 +790,13 @@ def test_a_run_the_server_says_is_live_is_followed(vibration_followed):
     assert out["machine"] == "WATCHING" and out["polling"] is True, out
 
 
-@pytest.mark.parametrize("which", ["finished", "of no run"])
-def test_a_run_no_longer_live_is_not_followed(which, vibration_followed,
-                                              real_water_linear, monkeypatch):
+def test_a_run_no_longer_live_is_not_followed(vibration_followed):
     """...and not once it is over -- the vibration's last answer, its run
-    finished -- or for a file that belongs to no run: a version of the
-    shared water's result kept as its run wrote it, in a tree of its own
-    (`RealRun.versions`), which the route answers with no run."""
-    from conftest import point_the_one_door_at
-    from molbuilder.projects import find_projects_root
-    if which == "finished":
-        answer = vibration_followed.answers[-1]
-        assert answer["run"]["state"] == "finished", answer["run"]
-    else:
-        kept = real_water_linear.versions[-1]
-        point_the_one_door_at(find_projects_root(kept).parent,
-                              monkeypatch.setenv)
-        answer = _web().post("/api/spectra/load",
-                             json={"path": str(kept)}).get_json()
-        assert answer["ok"] and answer["run"] is None, answer
+    finished.  A result file in no run the load refuses
+    (`engines/vibration-frames.md` § 1), so none is followed
+    (`tests/spectra/test_script_doors.py::test_a_result_file_in_no_run_is_refused_and_read_as_a_record`)."""
+    answer = vibration_followed.answers[-1]
+    assert answer["run"]["state"] == "finished", answer["run"]
     out = _spectra_viewer("_settlePostLoad();", machine="LOADING",
                           path="the result", results=answer["results"],
                           run=answer["run"])
@@ -872,92 +861,117 @@ def test_a_poll_answered_after_the_same_file_was_opened_again_draws_nothing(
 
 
 # --------------------------------------------------------------------- #
-#  The phase dots read the result's own record (`web/spectra.md` § 3)    #
+#  The phases: what the result holds, and the one underway while its run  #
+#  runs (`engines/vibration.md` § 4.9; `web/spectra.md` § 2, § 3.1)       #
 # --------------------------------------------------------------------- #
 
-_PHASES = ["relaxation", "frequencies", "raman", "ir", "es"]
+#: THE ORDER A RUN TAKES ITS PHASES IN, Phase 3's sweep one step
+#: (`engines/vibration.md` § 4.9).
+_STEPS = (("relaxation",), ("frequencies",), ("raman", "ir"), ("es",))
+_PHASES = tuple(p for step in _STEPS for p in step)
 
 
-def _dots(results) -> dict:
-    """The REAL `updatePhaseIndicator(results)` -- with what it asks of the
-    record, `_routeHas` and `_asked` -- on the partial's phase indicator: a
-    dot per phase, each in its own `.spectra-phase` label, the indicator
-    hidden as the partial ships it.  Whether it then shows, and each dot's
-    class, title and whether its label shows."""
-    return run_node([], f"""
-        const dots = {json.dumps(_PHASES)}.map((phase) => {{
-            const wrap = {{ hidden: false }};
-            return {{ dataset: {{ phase }}, className: "spectra-phase-dot",
-                     title: "", _wrap: wrap,
-                     closest: (sel) => (sel === ".spectra-phase" ? wrap : null) }};
-        }});
-        const els = {{ phaseIndicator: {{
-            hidden: true,
-            querySelectorAll: (sel) => (sel === ".spectra-phase-dot" ? dots : []),
-        }} }};
-        {function_of("_routeHas")}
-        {function_of("_asked")}
-        {function_of("updatePhaseIndicator")}
-        updatePhaseIndicator({json.dumps(results)});
-        console.log(JSON.stringify({{
-            hidden: els.phaseIndicator.hidden,
-            dots: Object.fromEntries(dots.map((d) => [d.dataset.phase,
-                {{ className: d.className, title: d.title,
-                   shown: !d._wrap.hidden }}])),
-        }}));
-    """)
+def _holds(results, phase) -> bool:
+    """Whether the result holds ``phase`` -- its record `complete` or `not
+    requested`, any other word not held (§ 4.9): a relaxation the run did
+    not run is `not requested` on either engine."""
+    return results[f"phase_{phase}"] in ("complete", "not requested")
 
 
-def _every_state(runs):
-    """Each distinct phase record the shared vibrations' results passed
-    through, as the load door serves it: every version kept as each run
-    wrote it, and each run's own file at its end."""
-    from molbuilder.runfiles import ROLE_SPECTRA
-    from molbuilder.runs import on_label_at
-    seen = {}
-    for run in runs:
-        for path in [*run.versions, on_label_at(run.attempt("freq"),
-                                                ROLE_SPECTRA)]:
-            d = json.loads(path.read_text(encoding="utf-8"))
-            key = json.dumps({p: d.get(f"phase_{p}") for p in _PHASES},
-                             sort_keys=True)
-            seen.setdefault(key, path)
-    return list(seen.values())
+def _underway(results, run) -> tuple:
+    """THE PHASE UNDERWAY as § 4.9 reads it: while ``run`` is `running`, the
+    first step whose phases the result does not hold yet, those phases;
+    else none."""
+    if not run or run["state"] != "running":
+        return ()
+    for step in _STEPS:
+        still = tuple(p for p in step if not _holds(results, p))
+        if still:
+            return still
+    return ()
 
 
-def test_each_dot_says_its_phase_as_the_result_records_it(
-        real_water_vibration, real_water_held, real_water_probed,
-        real_water_linear, monkeypatch):
-    """`web/spectra.md` § 3, on every phase record a real run's result
-    passed through: the indicator shows on the first answer; each dot's
-    class is its phase's state as one token, `spectra-phase-<state>`, and
-    its title `<phase>: <state>`; a dot shows for each phase the run asked
-    for -- its record's `not requested` none -- and the relaxation and the
-    frequencies always.
+def test_each_phase_says_what_the_result_holds_and_the_one_underway_only_while_its_run_runs(
+        vibration_followed, real_water_vibration, real_water_held,
+        real_water_probed, real_water_linear, monkeypatch):
+    """`engines/vibration.md` § 4.9; `web/spectra.md` § 3.1, § 2 (case 3):
+    which phase is underway is never a flag -- it is the run's state and
+    what the result holds: while the run is `running`, the first step
+    whose asked phases the result does not hold yet, Phase 3's sweep one
+    step; none for a run in any other state.  On the held water followed
+    while it went (its infrared asked, so a dipole sweep) and on each
+    shared vibration's own result at its end, each as the load door serves
+    it -- a version kept as a run wrote it lies in no run, which the load
+    refuses (`engines/vibration-frames.md` § 1): the indicator shows on the
+    first answer; each dot's class is its
+    phase as the page says it, `spectra-phase-<word>`, and its title
+    `<phase>: <word>` -- `running` for a phase underway, else what the
+    result holds, `complete` or `not requested`, or `empty`; a dot shows for
+    each phase the run asked for and the relaxation and the frequencies
+    always; the sentence under the mode positions says the intensities are
+    *still being computed*, and the summary's infrared line *being
+    computed*, only while such a phase is still to come in a running run;
+    and the viewer counts the run whole -- its status line *Run complete*
+    -- only when every phase is held.  The page draws where each phase
+    stands as the load serves it (`phases`, `spectra.results.phases_of`);
+    this oracle is § 4.9's rule, read from the result and its run.
 
-    THE SILENT FAILURES: the dots left hidden; a phase drawn in another's
-    state; a dot for a phase the run never asked for, read from the
-    switch's presence in the file's config instead of its record."""
+    THE SILENT FAILURES: a phase drawn running for a run stopped or
+    finished -- an ended run told its intensities are coming; a phase
+    held drawn as another's state; the dots left hidden; a dot for a phase
+    the run never asked for; a run mid-sweep told it recorded none, or
+    counted whole (the viewer stops watching mid-sweep)."""
     from conftest import point_the_one_door_at
     from molbuilder.projects import find_projects_root
+    from molbuilder.runfiles import ROLE_SPECTRA
+    from molbuilder.runs import on_label_at
     web = _web()
-    for path in _every_state([real_water_vibration, real_water_held,
-                              real_water_probed, real_water_linear]):
+    partial = web.get(PARTIAL).get_data(as_text=True)
+    answers = list(vibration_followed.answers)
+    for run in (real_water_vibration, real_water_held, real_water_probed,
+                real_water_linear):
+        path = on_label_at(run.attempt("freq"), ROLE_SPECTRA)
         point_the_one_door_at(find_projects_root(path).parent,
                               monkeypatch.setenv)
-        results = web.post("/api/spectra/load",
-                           json={"path": str(path)}).get_json()["results"]
-        out = _dots(results)
-        assert out["hidden"] is False, path
+        answers.append(web.post("/api/spectra/load",
+                                json={"path": str(path)}).get_json())
+    # THE PREMISE: the follow caught the relaxation and the dipole sweep
+    # each underway -- the frequencies' Hessian, a second on water, it may
+    # not catch.
+    caught = {p for a in vibration_followed.answers
+              for p in _underway(a["results"], a["run"])}
+    assert {"relaxation", "ir"} <= caught, caught
+    for answer in answers:
+        results, run = answer["results"], answer["run"]
+        out = page_says(answer, partial)
+        where = (run, {p: results[f"phase_{p}"] for p in _PHASES})
+        assert out["hidden"] is False, where
+        assert set(out["dots"]) == set(_PHASES), out["dots"]
+        underway = _underway(results, run)
         for phase in _PHASES:
-            said = results[f"phase_{phase}"]
+            record = results[f"phase_{phase}"]
+            word = ("running" if phase in underway
+                    else record if _holds(results, phase) else "empty")
             dot = out["dots"][phase]
             assert dot["className"] == ("spectra-phase-dot spectra-phase-"
-                                        + said.replace(" ", "-")), (path, phase)
-            assert dot["title"] == f"{phase}: {said}", (path, phase)
+                                        + word.replace(" ", "-")), (
+                where, phase, dot)
+            assert dot["title"] == f"{phase}: {word}", (where, phase, dot)
             always = phase in ("relaxation", "frequencies")
-            assert dot["shown"] is (always or said != "not requested"), (
-                path, phase, said)
+            assert dot["shown"] is (always or record != "not requested"), (
+                where, phase, record)
+        to_come = bool(run) and run["state"] == "running"
+        if results["infrared_asked"]:
+            coming = to_come and any(not _holds(results, p)
+                                     for p in ("frequencies", "raman", "ir"))
+            assert ("still being computed" in out["sentence"]) is coming, (
+                where, out["sentence"])
+            if results.get("infrared_absent"):
+                assert (out["infrared"] == "being computed") is (
+                    to_come and not _holds(results, "ir")), (
+                    where, out["infrared"])
+        assert out["status"][0].startswith("Run complete") is all(
+            _holds(results, p) for p in _PHASES), (where, out["status"])
 
 
 # --------------------------------------------------------------------- #

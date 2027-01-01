@@ -2,7 +2,8 @@
 directories (docs/execution/job-system.md; naming: job-contracts § 6.3).
 
 It writes folders and files, and decides nothing about schedulers or
-engines (a run's state it asks of `runs.state_of`).  For each
+engines (a run's state comes from its caller, ``state`` and ``detail``,
+and from a run handle's, `runs.state_of`).  For each
 job it creates the folder `naming.job_dir_names` assigns -- a stage's
 ``<NN>_<name>/``; a trial's run, ``<NN>_<name>/bench/bench-<point>/run-0/``,
 by the one opener (:func:`open_run`) -- and copies in, as real files, the
@@ -186,19 +187,6 @@ def latest_attempt(stage_dir: Path) -> Optional[Path]:
     """
     ns = attempts_in(stage_dir)
     return attempt_dir(stage_dir, ns[-1]) if ns else None
-
-
-def newest_on_label(stage_dir: Path, role: str
-                    ) -> Tuple[Optional[Path], Optional[Path]]:
-    """THE STAGE'S NEWEST ATTEMPT AND ITS FILE IN ``role`` on the label
-    (`runs.on_label_at`: a run's own folder, or a run of points' root) --
-    ``(None, None)`` before its first attempt, ``(attempt, None)`` where it
-    holds none yet.  The one answer to *this stage's result*."""
-    attempt = latest_attempt(stage_dir)
-    if attempt is None:
-        return None, None
-    from ..runs import on_label_at
-    return attempt, on_label_at(attempt, role)
 
 
 def newest_launched(container: Path) -> Optional[Path]:
@@ -750,7 +738,9 @@ def prepare_attempt(calc, stage_name: str, *,
                     continue_from: Optional[str] = None,
                     cold: bool = False,
                     carry: Optional[List[str]] = None,
-                    named: bool = True, plan=None) -> "Attempt":
+                    named: bool = True, plan=None,
+                    state: Optional[str] = None,
+                    detail: Optional[str] = None) -> "Attempt":
     """Set ONE stage up to run, and report what was done.
 
     ``plan`` receives the attempt's folder and everything put in it, and is
@@ -763,7 +753,10 @@ def prepare_attempt(calc, stage_name: str, *,
 
     ``named`` says who chose ``continue_from``: the person, by ``--from``, or
     the launch, by default (`job-system.md` § 5.4) -- so a refusal quotes
-    what was typed, never a ``--from`` nobody typed.
+    what was typed, never a ``--from`` nobody typed.  ``state`` and
+    ``detail``, that run's state where the caller read it -- a launch
+    again's (`submit._launch_again`) -- handed to the check
+    (:func:`continuation_files`), so the state is asked once.
 
     The five steps § 1.6 names: **resolve** the next ``run-<n>``, **create**
     it, **copy** the deck / monitor / shared package in, **copy** whatever this
@@ -800,7 +793,8 @@ def prepare_attempt(calc, stage_name: str, *,
     # refusal leaves no attempt opened or stripped.
     names: List[str] = (
         continuation_files(calc, stage_name, continue_from,
-                           named=named, carry=carry)
+                           named=named, carry=carry, state=state,
+                           detail=detail)
         if continue_from and not cold else [])
 
     from .planned import Plan
@@ -859,14 +853,18 @@ def prepare_attempt(calc, stage_name: str, *,
 
 def continuation_files(calc, stage_name: str, continue_from: str, *,
                        named: bool,
-                       carry: Optional[List[str]] = None) -> List[str]:
+                       carry: Optional[List[str]] = None,
+                       state: Optional[str] = None,
+                       detail: Optional[str] = None) -> List[str]:
     """The files ``stage_name`` would carry from ``continue_from`` --
     CHECKED, never copied: that attempt exists, the stage declares warm
     files for this pair (:func:`warm_carry`), and the attempt holds at least
     one of them.  Raises ``ValueError`` otherwise, worded for who chose the
     run: the person, by ``--from`` (``named``), or the door that chose it --
     a first launch's default, or a launch again's own latest run
-    (`job-system.md` § 5.4).
+    (`job-system.md` § 5.4).  A run the door chose that holds none of them
+    and is still going is refused naming it so, with the cold launch to
+    type (R-L47), ``state`` and ``detail`` the caller's reading of it.
 
     ONE CHECK, asked by :func:`prepare_attempt` before it writes anything
     and by `launch` before it shows what it will send -- so a run named by
@@ -903,6 +901,20 @@ def continuation_files(calc, stage_name: str, continue_from: str, *,
             f"`continue` in {runfiles.TASK_FILE} at its prep; or start it "
             f"cold.")
     if not any((src / name).is_file() for name in names):
+        if not named:
+            from ..identity import TASK
+            from ..parse.dirs.job import LIVE_STATES, status_words
+            from .commands import block, launch_lines
+            if state in LIVE_STATES:
+                # STILL GOING (R-L47): it has left none of them yet.
+                raise ValueError(
+                    f"{said} is still going "
+                    f"({status_words(state, detail)}) and holds none of "
+                    f"the files this stage would continue from yet "
+                    f"({', '.join(names)}).  Let it end and launch again, "
+                    f"or launch it again cold, from the beginning:\n"
+                    + block(launch_lines(TASK, stage_name, base=base,
+                                         typed=(("--cold", True),))))
         raise ValueError(
             f"{said}: that attempt holds none "
             f"of the files this stage would continue from "

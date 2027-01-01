@@ -16,7 +16,7 @@ ROLE    :func:`infrared_view` -- the ONE derivation of what a person asks of
         to a script's ask too; :func:`asked` -- whether the run asked for
         its infrared, the one reading every surface reads;
         :func:`no_charges_reason` -- why a result carries no infrared, in
-        its own facts; :func:`infrared_view_of` --
+        its own facts and its run's state; :func:`infrared_view_of` --
         the one answer to an ask, by where the result's infrared comes from;
         :func:`direction_name`, :func:`direction_words` -- a light's
         direction by its axis, and in the words every view names it by
@@ -57,8 +57,8 @@ from .activity import (CHANNEL_PRESENT_FLOOR_IR_KM_MOL, channel_cut,
                        ir_strength_km_mol, read_share, words_beside)
 from ..units import UNIT_ON_A_PAGE, finite_number, given_words
 from ..structure import Structure
-from .results import (PARTITIONS, PHASE_EMPTY, PHASE_NOT_REQUESTED,
-                      PHASE_RUNNING, SpectraResults)
+from .results import (PARTITIONS, PHASE_NOT_REQUESTED, SpectraResults,
+                      phases_of)
 from ..vibration import (DegenerateSet, degenerate_set_totals,
                          projected_on_mode)
 
@@ -279,17 +279,21 @@ def _setting(result: SpectraResults) -> Optional[bool]:
     return None if setting is None else bool(setting)
 
 
-def no_charges_reason(result: SpectraResults) -> str:
+def no_charges_reason(result: SpectraResults,
+                      run_state: Optional[str]) -> str:
     """Why ``result`` carries no infrared, from its own facts -- where its
     infrared comes from and its `phase_ir` (`engines/vibration.md` § 5.10
-    ②): a result whose infrared is the engine's own (:data:`SOURCE_DIPOLE`)
-    needs none; a run whose infrared is not computed yet has none yet; one
-    whose run asked for no infrared (:func:`asked`) -- Compute IR off --
-    computed none; any other run recorded none, its log saying why."""
+    ②) -- and its run's state, ``run_state`` (``None``, none handed).  A
+    result whose infrared is the engine's own (:data:`SOURCE_DIPOLE`) needs
+    none; one whose infrared is underway or still to come, as the one door
+    answers it (`results.phases_of`, `engines/vibration.md` § 4.9), has none
+    yet; one whose run asked for no infrared (:func:`asked`) -- Compute IR
+    off -- computed none; any other run, stopped before it or ended,
+    recorded none, its log saying why."""
     if source_of(result) == SOURCE_DIPOLE:
         return (f"a {result.engine} result: its infrared is its own -- the "
                 f"IR column, from its dipole derivatives")
-    if result.phase_ir in (PHASE_EMPTY, PHASE_RUNNING):
+    if phases_of(result, run_state).of("ir").yet:
         return "the run has not computed its infrared yet"
     if not asked(result):
         from ..template import setting_label
@@ -298,22 +302,25 @@ def no_charges_reason(result: SpectraResults) -> str:
     return "the run recorded none -- its log says why"
 
 
-def _carries_none(result: SpectraResults) -> str:
+def _carries_none(result: SpectraResults, run_state: Optional[str]) -> str:
     """THAT ``result`` CARRIES NO INFRARED, AND WHY -- the one sentence a
     page shows in the bar's place (:func:`infrared_absent`) and a view
     asked of it refuses in (:func:`infrared_view_of`), the reason its own
-    facts' (:func:`no_charges_reason`)."""
-    return f"the result carries no infrared: {no_charges_reason(result)}"
+    facts' and its run's (:func:`no_charges_reason`)."""
+    return ("the result carries no infrared: "
+            f"{no_charges_reason(result, run_state)}")
 
 
-def infrared_absent(result: SpectraResults) -> Optional[str]:
+def infrared_absent(result: SpectraResults, *,
+                    run_state: Optional[str]) -> Optional[str]:
     """What a result that carries no infrared is shown with (`web/spectra.md`
-    § 3.2): why, once, from its own facts (:func:`_carries_none`), as a
-    sentence; ``None`` for a result with an infrared source
-    (:func:`source_of`)."""
+    § 3.2): why, once, from its own facts and its run's state,
+    ``run_state`` as :func:`no_charges_reason` takes it
+    (:func:`_carries_none`), as a sentence; ``None`` for a result with an
+    infrared source (:func:`source_of`)."""
     if source_of(result) is not None:
         return None
-    said = _carries_none(result)
+    said = _carries_none(result, run_state)
     return f"{said[0].upper()}{said[1:]}."
 
 
@@ -440,7 +447,7 @@ def infrared_view(result: SpectraResults, *,
     pc = result.partial_charges
     if pc is None:
         raise InfraredError(f"the result states no charges: "
-                            f"{no_charges_reason(result)}")
+                            f"{no_charges_reason(result, None)}")
     if _partition_named(partition) not in pc["charges_e"]:
         raise InfraredError(f"the result states {sorted(pc['charges_e'])} "
                             f"charges, not {given_words(partition)}")
@@ -595,7 +602,8 @@ def dipole_view(result: SpectraResults, *,
 def infrared_view_of(result: SpectraResults, *,
                      direction: Union[str, Sequence[float]] = DEFAULT_DIRECTION,
                      partition: str = DEFAULT_PARTITION,
-                     activity_share: Optional[float] = None) -> InfraredView:
+                     activity_share: Optional[float] = None,
+                     run_state: Optional[str]) -> InfraredView:
     """THE INFRARED A RESULT ANSWERS FOR AN ASK -- the one door the load
     door and a person's script ask (`engines/vibration.md` § 6.6), by where
     the result's infrared comes from (:func:`source_of`): the charges' --
@@ -606,7 +614,8 @@ def infrared_view_of(result: SpectraResults, *,
     Refused, by name: a partition that is none of :data:`PARTITIONS`,
     whichever the result's source -- a dipole view takes none, so a valid
     one goes unused there (`engines/vibration-postprocessing.md` § 3) --
-    and a result that carries neither, saying why in its own facts
+    and a result that carries neither, saying why in its own facts and its
+    run's state, ``run_state`` as :func:`no_charges_reason` takes it
     (:func:`_carries_none`)."""
     _partition_named(partition)
     source = source_of(result)
@@ -616,7 +625,7 @@ def infrared_view_of(result: SpectraResults, *,
     if source == SOURCE_DIPOLE:
         return dipole_view(result, direction=direction,
                            activity_share=activity_share)
-    raise InfraredError(_carries_none(result))
+    raise InfraredError(_carries_none(result, run_state))
 
 
 __all__ = ["ASK_KEYS", "DEFAULT_DIRECTION",

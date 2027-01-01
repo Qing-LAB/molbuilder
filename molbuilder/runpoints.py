@@ -15,7 +15,9 @@ ROLE    the run's index -- one per run, at its root
         point's entry says what it needs, what it must hold and whether its
         verdict counts, so the job judges every point with no molbuilder
         installed; the kind's pick stamps it (:func:`pick`,
-        :func:`pick_empty`, :func:`pick_failed`).  This machine reads every
+        :func:`pick_empty`, :func:`pick_failed`), and what is to come is
+        composed each time it is asked, never stored
+        (:func:`rows_and_queue`).  This machine reads every
         point from its own files and asks the index only what the job
         decided about it (`runs-of-points.md` § 2.3).  The
         rules -- :func:`rows_of`, :func:`still_to_run`, :func:`close`,
@@ -120,8 +122,8 @@ def index_of(run_dir, names) -> Optional[Path]:
 #: writes these, and the reader checks a file against them, a key it does
 #: not know, a later molbuilder's, said reading and refused acting
 #: (`job-contracts.md` § 6.1b).
-_INDEX_BODY = ("stage", "unit", "finished", "count", "outcome", "facts",
-               "points", "finish", "pick_ended")
+_INDEX_BODY = ("stage", "unit", "finished", "count", "outcome", "queue",
+               "facts", "points", "finish", "pick_ended")
 #: WHAT THE INDEX'S READER DECLARES OF IT (`job-contracts.md` § 6.1b): one
 #: version, its writer stated where launch wrote it.
 _FAMILY = _persist.Family.of(SCHEMA, written_by_key=_persist.WRITTEN_BY)
@@ -199,7 +201,9 @@ def taken_from_folder(base, taken: str) -> Optional[Path]:
     projects tree, which the record holds as it is.  Asked by every reader
     that follows a point taken over: `transport.reuse.origin`,
     `runs.Run.record_name`, `spectra.siesta_vibration.call_parts` (a
-    force-constant call's runs)."""
+    force-constant call's runs), `spectra.vibration_points._modes_taken`
+    (the result whose modes a *refine Raman* stage not planned yet will
+    run)."""
     here = Path(base) / taken
     return here if here.exists() else None
 
@@ -212,11 +216,13 @@ def empty_index(*, stage: str, record, facts=None) -> Dict[str, Any]:
     """An index with no point yet -- what launch starts from: the stage, the
     kind table's record of the pair's run of points (``record``, a
     `kind_table.RunOfPoints`: what one point is called, when the run is
-    finished, its words), copied since the job has no kind table, and the
-    kind's facts about the run (`PointsOf.run_facts`)."""
+    finished, its words and, where its kind picks, its composer of what is
+    to come -- ``None`` for one that does not), copied since the job has no
+    kind table, and the kind's facts about the run (`PointsOf.run_facts`)."""
     body = {"stage": stage, "unit": record.unit,
             "finished": record.finished, "count": record.count,
-            "outcome": record.outcome, "facts": dict(facts or {}),
+            "outcome": record.outcome, "queue": record.queue,
+            "facts": dict(facts or {}),
             "points": [], "finish": None, "pick_ended": None}
     return {"schema": SCHEMA, **_persist.written_by(),
             **{key: body[key] for key in _INDEX_BODY}}
@@ -252,7 +258,7 @@ def add_point(index: Dict[str, Any], *, rel: str, words: str, phase: str,
            "planned_by": planned_by, "taken_from": taken_from,
            "started": None, "ended": None, "exit": None, "verdict": None,
            "step_error": None, "not_run": None, "outcome": outcome,
-           "picked": None, "turn": None, "left_out": None,
+           "picked": None, "left_out": None,
            "facts": dict(facts or {})}
     index["points"].append(row)
     return row
@@ -361,8 +367,9 @@ PICK_EMPTY, PICK_FAILED = "empty", "failed"
 @dataclass(frozen=True)
 class Queue:
     """WHAT IS TO COME in a picking container (§ 1.2, rule 4) -- the
-    kind's composer's answer, on the job (its pick step) and on this
-    machine (the declaration's ``queue`` part) alike: ``turns``, the
+    answer of the kind's composer, the kind table's record's ``queue`` part,
+    on the job (:func:`rows_and_queue`) and on this machine
+    (`continuation.points_state`) alike, never stored: ``turns``, the
     folders of the points the pick would run, in the order it would run
     them, the first the one it names now; ``why_left_out``, the kind's
     reason for a point it would not run, said where the run ends on an
@@ -391,27 +398,45 @@ def with_queue(rows, queue: Queue) -> List[Dict[str, Any]]:
     """``rows`` with what is to come (§ 1.2, *The kind's pick*, rule 4):
     each its ``turn`` in ``queue`` -- ``None`` for one it would not run --
     and what the kind says beside it.  The one way the turns reach rows:
-    this machine's (`continuation.points_state`) and a stage's not
-    launched yet, or launched taking its planners over and not planned
-    yet (`points.PointsOf.to_come`)."""
+    the job's (:func:`rows_and_queue`), this machine's
+    (`continuation.points_state`) and a stage's not launched yet, or
+    launched taking its planners over and not planned yet
+    (`points.PointsOf.to_come`)."""
     turns = queue.turn_of()
     return [dict(r, turn=turns.get(r["rel"]),
                  **(queue.beside.get(r["rel"]) or {})) for r in rows]
 
 
+def rows_and_queue(index: Dict[str, Any], run_dir
+                   ) -> Tuple[List[Dict[str, Any]], Optional[Queue]]:
+    """A RUN'S ROWS WITH WHAT IS TO COME, ON THE JOB (§ 1.2, *The kind's
+    pick*, rule 4) -- ``(rows, queue)``: the rows :func:`rows_of` judges,
+    with the turns and the kind's words laid on them (:func:`with_queue`)
+    by the ``queue`` part the index names (§ 2.3), resolved here
+    (:func:`part`) and asked now, over those rows, the index's facts and
+    the stage's folder -- so a file the person changes while the run goes,
+    a vibration's ``raman-order``, counts the next time it is asked -- and
+    that queue; for a kind that does not pick, its rows as they are and
+    ``None``.  The one door every reader of a turn on the job asks: the
+    pick, the monitor's count -- a member's line and every event's -- the
+    pace and the time-limit warning (`run-reports.md` § 2.8)."""
+    rows = rows_of(index, run_dir)
+    ref = index.get("queue")
+    if not ref:
+        return rows, None
+    queue = part(ref)(rows, index.get("facts") or {},
+                      RunPlace.of(run_dir).stage_dir)
+    return with_queue(rows, queue), queue
+
+
 def pick(index: Dict[str, Any], queue: Queue, at: str) -> Optional[str]:
-    """THE PICK, STAMPED (§ 1.2 rules 3, 4, 5): each point's ``turn``, its
-    place in ``queue`` -- ``None`` for one not in it -- and what the kind
-    says beside it, into its facts; the first of the turns stamped
+    """THE PICK, STAMPED (§ 1.2 rules 3, 5): the first of ``queue``'s
+    turns -- what is to come, composed as it is asked
+    (:func:`rows_and_queue`), never written into the index -- stamped
     ``picked`` at ``at`` and returned, its folder; an empty queue recorded
     as how the pick ended (``pick_ended``: :data:`PICK_EMPTY`, with the
     kind's reason) and ``None`` returned.  A point is picked at most once
     a run: naming one picked, ended or taken over is refused."""
-    turns = queue.turn_of()
-    for e in index.get("points") or []:
-        e["turn"] = turns.get(e["rel"])
-        if e["rel"] in queue.beside:
-            e.setdefault("facts", {}).update(queue.beside[e["rel"]])
     if not queue.turns:
         pick_empty(index, queue.why_left_out)
         return None
@@ -494,8 +519,9 @@ def rows_of(index: Dict[str, Any], run_dir) -> List[Dict[str, Any]]:
     ended walk never started it, :data:`NOT_RUN`), ``left out`` (the run
     ended on a pick that never chose it, :data:`LEFT_OUT`: never done,
     never short of done), ``running`` (started), ``queued``; ``why`` it is
-    short of done; ``turn``, ``picked`` and ``left_out`` as the pick
-    stamped them (`runs-of-points.md` § 1.2, *The kind's pick*)."""
+    short of done; ``picked`` and ``left_out`` as the job stamped them
+    (`runs-of-points.md` § 1.2, *The kind's pick*) -- what is to come laid
+    on them by :func:`rows_and_queue`, never read from the index."""
     place = RunPlace.of(run_dir)
     rows = []
     for e in index.get("points") or []:
@@ -545,8 +571,7 @@ def rows_of(index: Dict[str, Any], run_dir) -> List[Dict[str, Any]]:
                                LEFT_OUT if left is not None else
                                "finished" if ran else "failed"),
                      "why": why, "not_run": never,
-                     "turn": e.get("turn"), "picked": e.get("picked"),
-                     "left_out": left})
+                     "picked": e.get("picked"), "left_out": left})
     return rows
 
 
@@ -585,13 +610,14 @@ def left_to_run(rows) -> List[Dict[str, Any]]:
     """THE POINTS THE WALK WILL STILL RUN, as the pace and the time-limit
     warning count them (`runs-of-points.md` § 4.7): still to run
     (:func:`still_to_run`) -- in a run whose kind picks (a point of it
-    picked), a planned point only where it has a turn: the points with a
-    place in what is to come (§ 1.2, *The kind's pick*, rule 4)."""
+    picked), a planned point only where its pick named it or it has a
+    turn: the one underway and those to come (§ 1.2, *The kind's pick*,
+    rule 4), ``rows`` as :func:`rows_and_queue` gives them."""
     rows = list(rows)
     picking = any(r.get("picked") is not None for r in rows)
     return [r for r in still_to_run(rows)
             if not picking or not r.get("planned_by")
-            or r.get("turn") is not None]
+            or r.get("picked") is not None or r.get("turn") is not None]
 
 
 def why_not_run(rows, rel: str) -> str:
@@ -628,9 +654,6 @@ def close(index: Dict[str, Any], rows) -> Dict[str, Any]:
         if r["ended"]:
             continue
         e = _entry(index, r["rel"])
-        # ITS TURN GONE: none for a point ended (rule 4) -- so a failed
-        # pick's last turns never reach the run's words.
-        e["turn"] = None
         if (ended.get("how") == PICK_EMPTY and e.get("planned_by")
                 and e.get("picked") is None):
             e["left_out"] = ended.get("why") or LEFT_OUT
@@ -823,7 +846,8 @@ def part(ref: str) -> Any:
 __all__ = ["SCHEMA", "DONE", "RAN", "FAILED", "NOT_DONE", "ENDED_WORDS",
            "AGAIN", "CONTINUE", "NOT_RUN", "LEFT_OUT", "tally",
            "PICK_EMPTY", "PICK_FAILED", "Queue", "COMING", "with_queue",
-           "pick", "pick_empty", "pick_failed", "write_next_point",
+           "rows_and_queue", "pick", "pick_empty", "pick_failed",
+           "write_next_point",
            "NEVER_REACHED", "NOT_STARTED", "NOT_ENDED", "TAKEN_OVER", "walk_began",
            "index_path", "taken_from_folder",
            "index_of", "read_index", "index_at", "write_index",

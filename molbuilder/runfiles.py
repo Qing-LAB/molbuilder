@@ -1351,15 +1351,15 @@ WRITTEN: "tuple[Artifact, ...]" = (
              listed_by="user_index"),
     # A SIESTA VIBRATION'S OPTICAL CALLS AS DATA, rewritten by the run's own
     # record step after each optical call and by its finish
-    # (`engines/vibration-siesta-run.md` § 8): the record of the Raman phase so
-    # far -- none where the run planned no optical call.
+    # (`engines/vibration-siesta-run.md` § 8): every call computed so far --
+    # none where the run planned no optical call.
     Artifact(ROLE_OPTICAL, "the optical calls as data on their grids -- each "
                            "frame's eps2 over the photon energies, its mode, "
                            "side and geometry, its SCF facts, and the "
                            "settings the calls read (NetCDF-4)",
              staged=False, engine="siesta", calculation="vibration",
              kind="result",
-             writer="the run's own record steps -- the force constants', every frame pending, then each optical call's -- and its finish",
+             writer="the run's own record steps -- the force constants', no frame computed yet, then each optical call's -- and its finish",
              door="spectra.optical_data.read_optical_data",
              only="Raman asked",
              listed_by="user_index"),

@@ -130,14 +130,20 @@ def test_h2s_bond_moves_by_the_textbooks_zero_point_amplitude(
                                                   abs=1e-300)
 
 
-def _rewritten(run, tmp_path, change, name="h2"):
-    """The run's own result, its payload changed by ``change``, written by
-    the one writer into ``tmp_path`` -- both files, as a writer writes them."""
+def _rewritten(run, tmp_path, change):
+    """The run's own result, its payload changed by ``change`` and written
+    by the one writer -- both files, as a writer writes them -- over the
+    result of a copy of its calculation made whole in ``tmp_path``: a
+    result is read in its run, and a calculation copied whole reads
+    wherever it lies (`engines/vibration-frames.md` § 1)."""
+    import shutil
     from molbuilder.sidecars.spectra import write_spectra_payload
     result, _ = _files(run)
+    copy = tmp_path / run.bundle.name
+    shutil.copytree(run.bundle, copy)
+    out = copy / result.relative_to(run.bundle)
     payload = json.loads(result.read_text())
     change(payload)
-    out = tmp_path / compose(name, ROLE_SPECTRA)
     write_spectra_payload(payload, out)
     return out
 
@@ -255,7 +261,8 @@ def test_the_modes_temperatures_are_the_files_own(real_h2_vibration,
     def state_own(payload):
         payload["modes_thermal"] = {"temperature_k": own}
     out = _rewritten(real_h2_vibration, tmp_path, state_own)
-    for read in (out, out.with_name(compose("h2", ROLE_SPECTRA_DATA))):
+    for read in (out, out.with_name(compose(
+            stem_before(out.name, ROLE_SPECTRA), ROLE_SPECTRA_DATA))):
         assert vibration(read).modes[0].thermal["temperature_k"] == own
     # READ AND WRITTEN AGAIN, the file keeps its list.
     assert parse_spectra_json(out).to_dict()["modes_thermal"][

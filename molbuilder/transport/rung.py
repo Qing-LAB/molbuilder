@@ -48,6 +48,7 @@ def provide_pseudos(struct, base: Path, citation: str, *,
     from ..projects import OutsideRoot, at, find_projects_root
     from ..pseudos import copy_pseudopotentials, psml_sources
     from ..chemistry import species_order
+    from ..kind_table import kind
 
     species = species_order(struct.elements)
     if not species:
@@ -77,8 +78,8 @@ def provide_pseudos(struct, base: Path, citation: str, *,
                 f" and there is none in {base.name}/{PSEUDO_DIR}/ or in "
                 f"the cited "
                 f"directory ({citation}).  The pseudopotentials travel "
-                f"with the citation: a "
-                f"relaxation run of molbuilder's own holds the .psml it "
+                f"with the citation: {kind('transport').cited_run()} of "
+                f"molbuilder's own holds the .psml it "
                 f"ran with, so relax the junction through {RELAX_THROUGH} "
                 f"and cite that run.")
 

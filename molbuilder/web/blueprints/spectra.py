@@ -279,12 +279,12 @@ def _swing_of(m, row) -> Dict[str, Any]:
                              else "nearest contact")}
 
 
-def _loaded(results, run: Optional[Dict[str, Any]] = None,
+def _loaded(results, run: Dict[str, Any],
             temperature_k: Optional[float] = None,
             infrared: Optional[Dict[str, Any]] = None,
             framesets=None,
             raman: Optional[Dict[str, Any]] = None, *, path, vibration=None,
-            activity_share: float, reading=None):
+            activity_share: float, run_of_points=None):
     """The one success reply for /api/spectra/load — the typed results as a
     dict, plus what only the server can work out.
 
@@ -331,9 +331,12 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     (`spectra.raman_stages.weights_of`; `web/spectra.md` § 3.4) -- absent
     for a result in no calculation or whose stages plan no optical call;
     weights that cannot be composed, ``results.raman_weights_said``, the
-    result still loading.  ``reading`` the shown run's
+    result still loading.  ``run_of_points`` the shown run's
     (`runstatus.run_reading`), handed on with the calculation it opened, so
-    the run is read and the calculation opened once (A16).
+    the run is read and the calculation opened once (A16) -- each optical
+    call's state, which the Raman step's words and the view say a call by,
+    read from its rows (`siesta.vibration_phases.side_states`), never from
+    the result's files (`execution/running-a-job.md` § 4.2).
 
     ``activity_share`` is the share of the strongest real mode's strength
     the tab asks its verdicts at (`engines/vibration.md` § 6.6, read by
@@ -367,7 +370,17 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     (`vibration.Mode.motion_shares`, `by="element"`).  ``swing`` is what the
     line under the mode box says of the mode's size (:func:`_swing_of`,
     `web/spectra.md` § 4.2).
+
+    WHERE EACH PHASE STANDS, from the result and its run's state --
+    ``run``, the run's answer (`runstatus.run_answer`), never none: a result
+    is read only in its run (`engines/vibration-frames.md` § 1) --
+    (`spectra.results.phases_of`, `engines/vibration.md` § 4.9): served
+    beside ``run`` as ``phases``, which the page draws -- its dots, status
+    line and every *yet* -- and asked by every sentence here that says
+    *yet* (the infrared's, the Raman's), each handed the run's state.
     """
+    from molbuilder.spectra.results import phases_of
+    run_state = run["state"]
     payload = results.to_dict()
     # THE PAGE'S CONSTANTS RIDE WITH THE RESULTS: the reply the page already
     # fetches, so serving them costs no round trip (`_page_constants`).
@@ -482,10 +495,10 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     if source is not None:
         payload["infrared_source"] = source
         payload["infrared_orientation"] = orientation_of(results)
-    # ...A RESULT THAT CARRIES NONE says why, once, from its own facts
-    # (`infrared.infrared_absent`): not computed yet, Compute IR off, or
-    # recorded none.
-    absent = infrared_absent(results)
+    # ...A RESULT THAT CARRIES NONE says why, once, from its own facts and
+    # its run's state (`infrared.infrared_absent`): not computed yet -- its
+    # phase underway or still to come -- Compute IR off, or recorded none.
+    absent = infrared_absent(results, run_state=run_state)
     if absent is not None:
         payload["infrared_absent"] = absent
     # WHAT IS ASKED -- the defaults when nothing is -- answered by the one
@@ -499,7 +512,8 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
             and payload["infrared_orientation"] == ORIENTATION_FREE):
         try:
             view = infrared_view_of(results, **asked,
-                                    activity_share=activity_share)
+                                    activity_share=activity_share,
+                                    run_state=run_state)
         except InfraredError as exc:
             payload["infrared_said"] = str(exc)
     if view is not None:
@@ -524,8 +538,8 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     from molbuilder.spectra.raman_stages import weights_of
     calc = calc_said = None
     try:
-        calc = (reading.calc if reading is not None
-                and reading.calc is not None else at(path))
+        calc = (run_of_points.calc if run_of_points is not None
+                and run_of_points.calc is not None else at(path))
     except NotACalculation:
         pass
     except (ValueError, OSError, LaunchRecordError) as exc:
@@ -534,7 +548,7 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     # § 3.4): the weight columns' one door; one that cannot be composed is
     # said, the result still loading.
     try:
-        weights = (weights_of(calc, path, reading=reading)
+        weights = (weights_of(calc, path, run_of_points=run_of_points)
                    if calc is not None else None)
     except (ValueError, OSError, LaunchRecordError) as exc:
         payload["raman_weights_said"] = str(exc)
@@ -543,11 +557,17 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
             payload["raman_weights_said"] = calc_said
         elif weights is not None:
             payload["raman_weights"] = weights
+    # EACH OPTICAL CALL'S STATE AS THE RUN'S CALLS ANSWER IT, from the
+    # run's one reading the load holds -- none for a result in no run of
+    # points (`siesta.vibration_phases.side_states`).
+    from molbuilder.siesta.vibration_phases import side_states
+    states = side_states(run_of_points.reading.rows
+                         if run_of_points is not None else ())
     # THE RAMAN STEP THE OPTICAL CALLS WERE PUSHED BY, in its one wording,
     # with or without a view (`spectra.raman.step_words_of`,
     # `web/spectra.md` § 3.3): the run summary says it before any laser.
     if payload["raman_optical"]:
-        payload["raman_step_words"] = step_words_of(results)
+        payload["raman_step_words"] = step_words_of(results, states)
     # THE RAMAN AT THE LASER ASKED, from the optical calls' data file beside
     # the result -- one opened from its folder (`engines/vibration-raman.md`
     # § 2).
@@ -561,7 +581,7 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
             # the optical route (`raman.optical_data_of`), naming the file.
             payload["raman"] = raman_view_of(
                 path, result=results, activity_share=activity_share,
-                **raman).to_wire()
+                states=states, run_state=run_state, **raman).to_wire()
         except (ValueError, OSError) as exc:
             payload["raman_said"] = str(exc)
         else:
@@ -626,9 +646,10 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     from molbuilder.spectra.derived import channel_bands
     payload["bands"] = channel_bands(payload.get("modes") or [])
     # HOW THE RUN THE FILE BELONGS TO IS DOING -- the one door's answer, which
-    # the viewer follows; ``None`` for a file no run of ours holds
-    # (`web/results.md` § 4.1).
-    return jsonify({"ok": True, "results": payload, "run": run})
+    # the viewer follows (`web/results.md` § 4.1) -- and where each phase
+    # stands by it, which the page draws.
+    return jsonify({"ok": True, "results": payload, "run": run,
+                    "phases": phases_of(results, run_state).to_wire()})
 
 
 @bp.route("/api/spectra/load", methods=["POST"])
@@ -641,7 +662,10 @@ def api_spectra_load():
     Returns on success::
 
         {"ok": True, "results": <SpectraResults.to_dict() and what only
-         the server works out>, "run": <runstatus.run_answer(path), or None>}
+         the server works out>, "run": <runstatus.run_answer: the run the
+         result belongs to, its run of points' wherever it was written>,
+         "phases": <spectra.results.phases_of(results, run's state)
+         .to_wire()>}
 
     On failure the response carries a structured error that maps
     1-to-1 to the parser's exception hierarchy so the UI can
@@ -723,14 +747,22 @@ def api_spectra_load():
     # read, and when it is no longer live the file is read again if it
     # changed in between -- so the viewer stops on the file's last state.
     # THE FILE'S VERSION by the ending reader's rule (`_run_ending.version_of`).
-    from molbuilder.jobset.runstatus import run_answer, run_reading
+    # THE RESULT IN ITS RUN, by the one door every reader of a result by
+    # its file asks (`vibration_frames.result_in_its_run`): one in no run
+    # refused by name (`engines/vibration-frames.md` § 1) -- a file not
+    # there, or not one result, refused first in the result's reader's
+    # words, as the page has them -- and how its run is doing, asked there
+    # once (``named.run_answer``).
+    from molbuilder.jobset.runstatus import run_reading
     from molbuilder.parse.engines._run_ending import version_of
+    from molbuilder.vibration_frames import result_in_its_run
     try:
         before = version_of(path)
         results = parse_spectra_json(path)
-        reading = run_reading(path)
-        run = run_answer(path, reading=reading)
-        if not (run and run["live"]) and version_of(path) != before:
+        run_of_points = run_reading(path)
+        named = result_in_its_run(path, run_of_points=run_of_points)
+        run = named.run_answer
+        if not run["live"] and version_of(path) != before:
             results = parse_spectra_json(path)
     except SpectraJsonError as exc:
         return _err_load(exc)
@@ -749,7 +781,8 @@ def api_spectra_load():
     return _loaded(results, run=run, temperature_k=temperature_k,
                    infrared=infrared, raman=raman, path=path,
                    framesets=framesets, vibration=v,
-                   activity_share=activity_share, reading=reading)
+                   activity_share=activity_share,
+                   run_of_points=run_of_points)
 
 
 # ===================================================================== #
@@ -763,14 +796,16 @@ _WRITE_KEYS = ("path", "mode", "nodes", "out")
 
 @bp.route("/api/spectra/frameset", methods=["POST"])
 def api_spectra_frameset():
-    """A MODE'S FRAME SET, written by the doors' frame set
-    (`vibration_frames.frameset_from_mode`: the run door, the state's own
-    rule and the motion toolkit's one writer; `engines/vibration-frames.md`
-    § 4, § 5, § 6; `web/spectra.md` § 4.3): ``{path, mode, nodes, out}``
-    and the state's choice (``temperature_k``, ``quanta``,
-    ``mean_quanta``, as the dialog asks them; made a chain by
-    `vibration_frames.doors_chain`) -- the
-    vibration result the page shows, whose folder is its run's, the mode's
+    """A MODE'S FRAME SET, written by the page's door to the doors' frame
+    set (`vibration_frames.frameset_from_result`: the result read in its
+    run, the state's own rule and the motion toolkit's one writer;
+    `engines/vibration-frames.md` § 1, § 4, § 5, § 6; `web/spectra.md`
+    § 4.3): ``{path, mode, nodes, out}`` and the state's choice
+    (``temperature_k``, ``quanta``, ``mean_quanta``, as the dialog asks
+    them; made a chain by `vibration_frames.doors_chain`) -- the vibration
+    result the page shows, read in its run (through its run's folder at
+    the run's root; through itself in a call's folder, a result finished
+    by hand), the mode's
     number and the frame count (the doors' default when unsaid) as sent --
     each read by its door, a number that is no whole one refused there, in
     its words -- and the pair's ``.xyz``, each path inside the tree (the
@@ -780,7 +815,8 @@ def api_spectra_frameset():
     or the doors' refusal in their words (400)."""
     from molbuilder.persist import unknown_keys
     from molbuilder.vibration_frames import (STATE_ASK_KEYS, FrameSetError,
-                                             doors_chain, frameset_from_mode)
+                                             doors_chain,
+                                             frameset_from_result)
     from molbuilder.projects import projects_root
     from .files import _resolve_within_roots, _writable
     body = request.get_json(silent=True) or {}
@@ -789,23 +825,23 @@ def api_spectra_frameset():
     said = unknown_keys(body, _WRITE_KEYS + STATE_ASK_KEYS)
     if said:
         return err(said, 400)
-    # THE RUN IS THE RESULT'S FOLDER, derived here as the one export
-    # route's is (`GET /api/export`).
-    run = _resolve_within_roots(str(body.get("path") or "")).parent
+    # THE RESULT THE PAGE SHOWS, read in its run by the page's door
+    # (`vibration_frames.frameset_from_result`).
+    shown = _resolve_within_roots(str(body.get("path") or ""))
     # THE PAIR'S .xyz, WHERE A FILE MAY BE WRITTEN (the files layer's one
     # write-path check).
     out = _writable(_resolve_within_roots(str(body.get("out") or "")))
     # THE MODE AND THE FRAME COUNT AS SENT, each its door's to read -- a
     # number that is no whole one, 1.7 or a truth value, is refused there,
-    # never cut to one (`vibration_frames.frameset_from_mode`).
+    # never cut to one (`vibration_frames.frameset_from_result`).
     rule = {} if body.get("nodes") is None else {"nodes": body["nodes"]}
     root = projects_root()
     try:
         # THE DIALOG'S STATE, each of its boxes named by its label.
         chain = doors_chain(**{k: body.get(k) for k in STATE_ASK_KEYS},
                             spell=_as_the_dialog_names_it())
-        got = frameset_from_mode(run, mode=body.get("mode"), out=out,
-                                 chain=chain, **rule)
+        got = frameset_from_result(shown, mode=body.get("mode"), out=out,
+                                   chain=chain, **rule)
     except FrameSetError as exc:
         return err(str(exc), 400)
     return jsonify({"ok": True, **got.to_wire(root)})
@@ -949,12 +985,15 @@ def api_spectra_sweep():
     draws (`web/results.md` § 0.2): ``{ok, record}``, each row of a stage
     without a result -- ``pending``, ``failed`` -- served with its
     ``words``, the record's printed table's (`displacement_sweep.row_words`,
-    `engines/vibration.md` § 5.9), which the page shows.  A record of any
+    `engines/vibration.md` § 5.9), and each stage whose run is not
+    *complete* with its run's state said beside it, ``its_run_words``, by
+    the one wording (`job.its_run_words`) -- each the page shows.  A record of any
     version is read by key, what its reader says of it on the answer
     (`job-contracts.md` § 6.1b); one that does not read is its reader's
     refusal, said at the edge as every file's is -- a 400 in its words,
     its way on among them (§ 6.1); a file that is no sweep's record, 400;
     a path outside the tree, 400; nothing there, 404."""
+    from molbuilder.parse.dirs.job import its_run_words
     from molbuilder.parse.sidecars.fc_sweep import FcSweepRecordFileParser
     from molbuilder.spectra.displacement_sweep import row_words
     from .files import _existing, _resolve_within_roots
@@ -965,6 +1004,10 @@ def api_spectra_sweep():
     record = FcSweepRecordFileParser.parse(path).payload
     for row in record["pending"] + record["failed"]:
         row["words"] = row_words(row)
+    for row in record["stages"]:
+        if row.get("state") is not None:
+            row["its_run_words"] = its_run_words(row["state"],
+                                                 row.get("detail"))
     return jsonify({"ok": True, "record": record})
 
 

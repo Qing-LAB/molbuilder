@@ -28,13 +28,14 @@ import numpy as np
 
 from ..identity import JOBSET_PROG, TASK, as_typed, words_for
 from ..frameset import FEWEST_FRAMES
+from ..parse.dirs.job import COMPLETE, PARTIAL_FINAL, completeness_of
 from ..parse.fdf import read_deck
 from ..persist import (LEFT_OUT, WRITTEN_BY, Family, FileRefused, KeyChange,
                        sha256_of, written_by)
 from ..structure import (ACROSS_TRANSPORT, AXIS_KIND_PERIODIC,
                          AXIS_KIND_TRANSPORT, SAME_PLACE_ANG,
                          Structure, farthest_apart, frame_words)
-from ..kind_table import atom_order
+from ..kind_table import atom_order, kind as _kind
 from .sort import REGION_LEFT_ELECTRODE, REGION_RIGHT_ELECTRODE, sort_by
 from .wizard import ElectrodeModel, extract_electrode_model
 
@@ -194,7 +195,7 @@ class ComposedJunction:
 
 @dataclass(frozen=True)
 class CitedRun:
-    """The cited relaxation run (`engines/transport.md` § 3.1): the folder
+    """The cited optimization's run (`engines/transport.md` § 3.1): the folder
     and the run it speaks for (`runs.run_of`), and how that run ended.
     Layout, names and tree position play no part (user ruling 2026-08-29);
     being a run of ours -- launched by `jobset`, with the wrapper's record
@@ -265,25 +266,25 @@ RELAX_THROUGH = " -> ".join(
 #: not just the half they tripped on; a frame set refused for its weights
 #: is told its own way on (`_classify_pair`).
 CITATION_CONDITION = (
-    "a citation is a relaxation run of molbuilder's own that has finished "
-    "-- its folder, launched by `jobset launch` so its run record says how "
-    "it ended, its region labels in its deck's block -- or a structure pair "
-    "that records the optimization it came from -- its .xyz, its "
-    ".molstruct.json carrying info.calculation: one geometry, as the "
-    "Results tab or `" + as_typed("xv2xyz", "--from-run") + "` saves a "
-    "finished "
-    "relaxation, or a frame set: several geometries of the junction in one "
-    "pair, its first frame the relaxed one, every frame stating its weight, "
-    "their sum 1.  Relax the junction through "
-    + RELAX_THROUGH + ", then cite that run or a pair holding it -- a "
-    "vibration's own folder is not cited")
+    "a citation is " + _kind("transport").cited_run() + " of molbuilder's "
+    "own that has finished -- its folder, launched by `jobset launch` so "
+    "its run record says how it ended, its region labels in its deck's "
+    "block -- or a structure pair that records the optimization it came "
+    "from -- its .xyz, its .molstruct.json carrying info.calculation: one "
+    "geometry, as the Results tab or `"
+    + as_typed("xv2xyz", "--from-run") + "` saves a finished relaxation, "
+    "or a frame set: several geometries of the junction in one pair, its "
+    "first frame the relaxed one, every frame stating its weight, their "
+    "sum 1.  Relax the junction through " + RELAX_THROUGH + ", then cite "
+    "that run or a pair holding it")
 
 
 def classify_citation(cited: Path) -> "CitedRun | CitedPair":
     """Classify a citation against § 3.1's condition by what the path is: a
-    folder is a relaxation run of molbuilder's own (:func:`_classify_run`), a
-    file a structure pair (:func:`_classify_pair`).  Raises
-    :class:`ComposeError` naming what is missing.
+    folder is an optimization's run of molbuilder's own
+    (:func:`_classify_run`), a file a structure pair
+    (:func:`_classify_pair`).  Raises :class:`ComposeError` naming what is
+    missing.
 
     CLASSIFYING IS NOT COMPOSING: a run still going, or one that ended
     without finishing, is RECORDED here -- describing a transport
@@ -298,15 +299,32 @@ def classify_citation(cited: Path) -> "CitedRun | CitedPair":
 
 
 def _classify_run(cite_dir: Path) -> CitedRun:
-    """A cited folder, read through the run door (`runs.run_of`,
-    `execution/architecture.md` § 3.2): the run in it, its one stage; its
-    launch record and how it ended, the run record's doors."""
+    """A cited folder, read in one order (`engines/transport.md` § 3.1, *How
+    the citation is read*): WHAT IT IS -- the kind of the calculation that
+    claims it, from its description (`runs.place_of`), for any folder a
+    calculation claims, a run or not, against the kind a transport
+    calculation cites (the kind table's ``cited_kind``), then the run in it
+    through the run door (`runs.run_of`, `execution/architecture.md` § 3.2);
+    HOW IT STANDS -- its state (`runs.state_of`), its launch record and how
+    it ended, the run record's doors; WHAT IT LEFT -- a finished run's
+    verdict, read last."""
     from molbuilder.runrecord import LaunchRecordError, ending, launch_record
     from .. import calcdirs
     from ..runs import place_of, run_of, state_of
     place = place_of(cite_dir)
     if place.problem:
         raise ComposeFileUnreadable(place.problem)
+    # WHAT IT IS, first: a folder of a calculation of another kind -- a
+    # vibration's stage, run or call, its `relax` call among them, a
+    # transport stage's -- is not cited, however it stands (the person,
+    # 2026-12-30: "Refuse it").
+    citing = _kind("transport")
+    if place.ours and place.task.calculation != citing.description.cited_kind:
+        wanted = citing.cited_run()
+        raise ComposeError(
+            f"{cite_dir} is not {wanted}: it is a folder of "
+            f"{_kind(place.task.calculation).with_article}.  "
+            f"{CITATION_CONDITION}.")
     run = run_of(cite_dir)
     if run is None:
         where = ("no calculation claims this folder"
@@ -320,8 +338,8 @@ def _classify_run(cite_dir: Path) -> CitedRun:
         raise ComposeError(
             f"{cite_dir} holds no run of molbuilder's: {where}.  "
             f"{CITATION_CONDITION}.")
-    # HOW THE RUN STANDS, asked of the run door (`runs.state_of`, over
-    # `runs.concluded`, its job asked once where this machine holds it):
+    # HOW THE RUN STANDS, second, asked of the run door (`runs.state_of`,
+    # over `runs.concluded`, its job asked once where this machine holds it):
     # `unreadable` -- a run an older molbuilder named (`runs.older_run`), a
     # launch record that does not read -- is refused in the door's words.
     st = state_of(run)
@@ -344,10 +362,12 @@ def _classify_run(cite_dir: Path) -> CitedRun:
         raise ComposeError(
             f"{cite_dir} holds the run {run.names.stem}, but nothing launched "
             f"it and nothing recorded how it ended.  {CITATION_CONDITION}.")
-    # A RUN THAT RELAXED NO GEOMETRY is not what transport cites (§ 3.1): a
-    # vibration run, whose last geometry is a displacement, or a transport
-    # rung -- its output reports an SCF alone.
-    if st.verdict is not None and st.verdict[0] != "geometry":
+    # WHAT IT LEFT, last: a finished run that relaxed no geometry -- its
+    # output reports an SCF alone -- is not what transport cites (§ 3.1).  A
+    # run not finished is recorded by its state, never judged by a verdict
+    # its output gives mid-way.
+    if (st.completeness == COMPLETE and st.verdict is not None
+            and st.verdict[0] != "geometry"):
         raise ComposeError(
             f"{cite_dir} holds the run {run.names.stem}, which relaxed no "
             f"geometry -- its output reports a self-consistent field alone, "
@@ -508,16 +528,15 @@ def refuse_failed_citation(cited, citation: str) -> None:
     ended without finishing, as the run door reads it (`runs.state_of`):
     neither *finished* nor still going.  One that ended with an error (the
     user, 2026-10-25); one whose job ended without concluding -- killed,
-    cancelled, its process gone, a point its walk never started (the user,
-    2026-11-11: *refuse at describe too*).  THE ONE RULE, which describe
-    asks before anything is written and prep before it composes
+    cancelled, its process gone (the user, 2026-11-11: *refuse at describe
+    too*).  THE ONE RULE, which describe asks before anything is written
+    and prep before it composes
     (`engines/transport.md` § 3.1): the run left no relaxed junction, and a
     folder citing it could not be pointed at another run -- one calculation
     is one structure.  A run still going is legal here: a person may plan
     against a run in flight, and prep refuses it until it concludes."""
-    from molbuilder.parse.dirs.job import LIVE_STATES
-    if (not isinstance(cited, CitedRun) or cited.state == "finished"
-            or cited.state in LIVE_STATES):
+    if (not isinstance(cited, CitedRun)
+            or completeness_of(cited.state) != PARTIAL_FINAL):
         return
     if cited.concluded is None:
         how = f"ended without concluding -- {cited.detail.rstrip('.')}"
@@ -532,7 +551,7 @@ def refuse_failed_citation(cited, citation: str) -> None:
         f"junction, and a calculation citing it could never be prepared.  "
         f"Launch the relaxation again and cite the run that finishes -- "
         f"from a new transport calculation where one already cites this "
-        f"run -- or cite another relaxation.")
+        f"run -- or cite {_kind('transport').cited_run('another')}.")
 
 
 def _with_transport(across, where: str) -> Tuple[str, str, str]:
@@ -630,11 +649,12 @@ def _run_geometry(cited: CitedRun, kinds):
     # (`runs.steps_of`): the relaxed junction and where it started, each
     # restored through the run's own order record -- and the composer sorts
     # it for TranSIESTA from there (`model/atom-index.md` § 4.2, I3, I4).  A
-    # run whose order nothing states is refused by name (I9).
+    # run whose order nothing states is refused by name (I9).  How it stands
+    # is the state the citation read (`CitedRun.state`), asked once.
     from ..atom_permutation import PermutationError
     from ..deck_record import DeckRecordUnreadable
     try:
-        steps = steps_of(cited.run, output)
+        steps = steps_of(cited.run, output, run_state=cited.state)
     except (RunStepsError, OrderUnstated, DeckRecordUnreadable,
             PermutationError) as exc:
         raise ComposeFileUnreadable(str(exc)) from exc
@@ -862,7 +882,7 @@ def _run_parts(cited: CitedRun, citation: str, swap_electrodes: bool):
     # A RUN THAT ENDED WITHOUT FINISHING, by the one rule describe asks
     # too; one still going is composed once it concludes (§ 3.1).
     refuse_failed_citation(cited, citation)
-    if cited.state != "finished":
+    if completeness_of(cited.state) != COMPLETE:
         raise ComposeError(
             f"the cited relaxation {citation!r} has not concluded -- "
             f"{cited.detail.rstrip('.')}.  A deck is built from a run that "

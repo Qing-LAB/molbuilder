@@ -1344,17 +1344,23 @@ def test_a_vibration_result_that_does_not_read_is_named_once(
     (*the floor*): a vibration result written before its floor, version 9
     -- by 2.13.0, at its version 8 -- is refused in its reader's words,
     the file named once, at `frameset from-mode`, `/api/spectra/frameset`
-    and `jobset export`.  THE SILENT FAILURE: *V.spectra.json:
-    V.spectra.json: …* (2.86.0)."""
+    and `jobset export`.  The road: the H2 vibration launched here, its run
+    writing that file and then failing at its activation -- a run that
+    ended, so its result is read (`running-a-job.md` § 4.2; a run that
+    finished is not reachable without its engine).  THE SILENT FAILURE:
+    *V.spectra.json: V.spectra.json: …* (2.86.0)."""
     from molbuilder.runfiles import ROLE_SPECTRA, compose
-    from molbuilder.runs import run_of
-    calc = described(road_tree(tmp_path, monkeypatch, engine="pyscf"),
-                     calculation="vibration", engine="pyscf")
-    prep_groups(calc, 1)
-    run = calc / "01_freq" / "run-0"
-    result = run / compose(run_of(run).label, ROLE_SPECTRA)
-    result.write_text(json.dumps({"schema_version": 8,
-                                  "molbuilder_version": "2.13.0"}))
+    name = compose("H2", ROLE_SPECTRA)
+    held = tmp_path / "written-by-2.13.0.json"
+    held.write_text(json.dumps({"schema_version": 8,
+                                "molbuilder_version": "2.13.0"}))
+    calc, run, _names = prepared_here(
+        tmp_path, monkeypatch, f"cp {held} {name}; false;", name="H2",
+        calculation="vibration", stage="freq", engine="pyscf")
+    r = jobset("launch", "task", "--stage", "freq", "--bundle", calc,
+               "--mode", "direct", "--foreground", "--yes")
+    assert r.exit_code == 1, r.output
+    result = run / name
     out = calc.parent / "mode1.xyz"
     sentences = []
     r = molbuilder("frameset", "from-mode", run, "--mode", "1",

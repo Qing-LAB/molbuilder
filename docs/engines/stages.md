@@ -806,7 +806,7 @@ because each of its trials is rendered at its own point.
 the catalogue narrows by the `calculations` key ([`engines/template.md`](?doc=engines/template.md) § 6.3) and whose
 warm files each engine's `warm-files.toml` declares in its `[vibration]`
 section; and **`transport`**, the composite
-with its own codec rules (`task.py`): exactly one `junction` slot, cited by its tree-relative path — a finished relaxation run's folder, or a structure pair's `.xyz` — which satisfies
+with its own codec rules (`task.py`): exactly one `junction` slot, cited by its tree-relative path — the folder of a finished optimization's run, or a structure pair's `.xyz` — which satisfies
 [`engines/transport.md`](?doc=engines/transport.md) § 3.1, no `structure`; a `bias`
 object — `voltages_v`, a list starting at 0.0, and `low_bias_approximation`
 (true or false) when it holds several voltages; optionally
@@ -1323,7 +1323,8 @@ one. Two of its properties are the reason:
   `<label>.XV` itself; a link would send that write straight through into stage 1's
   directory and destroy the result it started from. A real copy closes it, and
   the stage's **first launch** makes it *then and there* (prep copies nothing
-  from another stage's run), because the run it takes has already finished —
+  from another stage's run), because the run it takes has, by default,
+  already finished ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) —
   which is the whole payoff of stages not being chained
   ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6). The read-only
   files — the deck, the run script, the monitor, the pseudopotentials — are real
@@ -1416,12 +1417,19 @@ a stage does not change the id, so the state is still there to continue from.
 
 Two rules make growth safe, and both follow from one observation.
 
-> **A stage has run when the folder holds output keyed to its deck** — the run's
-> stdout and its trajectory log ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.6). That is a fact on
-> disk, not a flag anybody maintains.
+> **A stage has run when a run of it was launched** — its launch record
+> (`run.json`) is in one of its run folders, a run copied in whole carrying
+> its own, written as the copy's last act (`materialize.ever_launched`,
+> [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3). That is a fact on
+> disk, written once, not a flag anybody maintains —
+> never read from the output, which a run still going has not finished writing.
 >
-> *Keyed to* is the load-bearing part: the output sits in the stage's run
-> folder ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1), and that is what ties it to the deck.
+> *A run of it* is the load-bearing part: the run sits in the stage's folder
+> ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1), its deck beside it, and that is what ties
+> what it computed to the deck. Where a stage must have *finished* — a hand-over
+> builds on it by default ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4)
+> — that is the run's state
+> ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2).
 
 **R4 — a stage that has run is a record, and the record is a checkpoint.** The
 outputs beside a deck were made by that deck as it was, so replacing it without
@@ -1459,8 +1467,8 @@ trying something else).
 
 **R5 — a stage's name is its identity, and renaming is rewriting.** The name is
 in the deck's filename, in every output beside it, in the notes on the states
-that recorded it, and in the has-run test above (output keyed to its deck,
-§ 7.3). Renaming a stage that has run moves all four at once, so it is an R4
+that recorded it, and in the has-run test above (a run of it launched, in the
+stage's folder). Renaming a stage that has run moves all four at once, so it is an R4
 event and takes an R4 saved state.
 This is also why the stage's **position in the list** must never appear in a
 filename: insert a stage at the front, or reorder two, and every positional

@@ -140,7 +140,7 @@ def test_a_finished_relaxation_answers_its_record(relaxed):
     assert rec["held_atom_keys"] == [lines[i] for i in deck.label(FROZEN_LABEL)]
     # JUDGED ON THE ATOMS THE RUN MOVED: the held carbon still feels more than
     # the tolerance, and the run is converged all the same.
-    assert rec["converged"] is True and rec["run_state"] == "ended"
+    assert rec["converged"] is True and rec["file_ending"] == "ended"
     assert rec["max_force_free_ev_ang"] <= tol < rec["max_force_ev_ang"], rec
     final = _final_geometry(relaxed)
     assert rec["geometry_sha256"] == final.geometry_fingerprint()
@@ -265,8 +265,9 @@ def test_a_relaxation_cut_short_is_said_as_it_stands(relaxed, tmp_path):
     """`engines/vibration.md` § 2.2: what a page says of a structure's record is
     the record's own verdict and how its run ended.  THE SILENT FAILURE: a
     structure called *relaxed to 0.0400 eV/Å* from a record that says it never
-    got there, its run still going -- so a person takes the geometry as relaxed.
-    The input: this relaxation's own output as it stood early in the run."""
+    got there, its output showing no ending -- so a person takes the geometry
+    as relaxed.  The input: this relaxation's own output as it stood early in
+    the run, a file no run of ours holds."""
     from molbuilder.parse.contract import relaxation_of_output
     from molbuilder.parse.registry import parse
     from molbuilder.validation.sidecar import check_relaxation_record
@@ -278,13 +279,14 @@ def test_a_relaxation_cut_short_is_said_as_it_stands(relaxed, tmp_path):
     cut.write_text(text[:moves[2]])
     traj = parse(cut)
     rec = relaxation_of_output(cut, traj, source=cut.name, engine="siesta")
-    assert rec["converged"] is False and rec["run_state"] == "running", rec
+    assert rec["converged"] is False and rec.get("run_state") is None, rec
+    assert rec["file_ending"] == "running", rec
     struct = [fr for fr in traj.frames if fr.structure is not None][-1].structure
     struct.apply_info_dict({"relaxation": rec})
     said = " ".join(i.message for i in check_relaxation_record(
         struct, calculation="vibration", engine="siesta",
         already_relaxed=False, force_tolerance_ev_ang=None))
-    assert "not reaching it (the run had not ended)" in said, said
+    assert "not reaching it; its output shows no ending" in said, said
     assert "relaxed on SIESTA to" not in said, said
 
 

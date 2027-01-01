@@ -131,6 +131,7 @@ def export(calc, fmt: str, *, folder=None, spell=str,
     from .raman import (RAMAN_FILE, RamanError, has_optical_route,
                         optical_data_of, raman_data_bytes, raman_view_of,
                         read_ask, require_optical_route)
+    from ..siesta.vibration_phases import side_states
     run_read = result_path(calc, folder)
     path = Path(run_read.path)
     # EVERY REFUSAL OF THE RUN READ SAYS WHICH RUN IT WAS, first, where
@@ -173,7 +174,7 @@ def export(calc, fmt: str, *, folder=None, spell=str,
             share_box = next(r.box for r in export_asks()
                              if r.name == "activity_share")
             try:
-                require_optical_route(result)
+                require_optical_route(result, run_state=run_read.run_state)
             except RamanError as exc:
                 raise ExportError(
                     f"{named}, and {exc}" + (
@@ -195,8 +196,10 @@ def export(calc, fmt: str, *, folder=None, spell=str,
         # are what is copied, what its reader reads, and what the view hashes.
         spectra_nc = path.with_name(compose(label, ROLE_SPECTRA_DATA))
         try:
-            sources = [spectra_nc] + ([optical_data_of(path, result)]
-                                      if optical else [])
+            sources = [spectra_nc] + (
+                [optical_data_of(path, result,
+                                 run_state=run_read.run_state)]
+                if optical else [])
         except ValueError as exc:
             raise ExportError(str(exc)) from exc
         files: Dict[str, bytes] = {}
@@ -232,9 +235,16 @@ def export(calc, fmt: str, *, folder=None, spell=str,
                         f"written")
         if asked is not None:
             try:
+                # EACH SIDE WITH NO SPECTRUM AS THE RUN'S CALLS ANSWER IT
+                # NOW, from the run's one reading -- the file a copy of that
+                # answer (`execution/running-a-job.md` § 4.2).
                 view = raman_view_of(
                     path, result=result, result_bytes=result_bytes, **asked,
-                    optical_bytes=files[sources[1].name] if optical else None)
+                    optical_bytes=files[sources[1].name] if optical else None,
+                    states=side_states(
+                        run_read.reading.rows
+                        if run_read.reading is not None else ()),
+                    run_state=run_read.run_state)
             except (ValueError, OSError) as exc:
                 raise ExportError(str(exc)) from exc
             name, data = raman_data_bytes(view, label=label)

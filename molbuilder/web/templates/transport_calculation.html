@@ -53,9 +53,8 @@
     <div id="transport-extend-out" class="action-row" hidden></div>
     <div id="transport-junction-intro" data-new-only>
     <p class="hint">
-      Cite a finished relaxation run's folder or a structure pair saved from
-      one &mdash; or a transport calculation's folder to reuse it.  The line
-      under the button says what you picked.
+      Cite {{ citation_said }} &mdash; or a transport calculation's folder
+      to reuse it.  The line under the button says what you picked.
     </p>
     <details class="hint">
     <summary>What can be cited, and what happens to it</summary>
@@ -67,8 +66,8 @@
     </p>
     <p class="hint">
       It is one of two things, told apart by what it holds, not its name
-      or location.  <strong>A relaxation run of molbuilder's own that
-      finished</strong> — its folder: its deck and its result, launched
+      or location.  <strong>{{ cited_run | capitalize }} of molbuilder's own
+      that finished</strong> — its folder: its deck and its result, launched
       through <em>jobset</em> so its run record says how it ended, its
       region labels in the deck.  Or <strong>a structure pair that
       records the optimization its geometry came from</strong> — its
@@ -125,7 +124,8 @@
     <div class="action-row">
       <button id="transport-junction-btn" type="button"
               data-extending="Choose another junction — leaves the extension…"
-              title="Walk the projects tree and pick the junction: a finished relaxation run of molbuilder's own (its folder), or a structure pair saved from one, or a frame set written onto such a pair (its {{ paired_suffix }}) -- or a transport calculation's folder, to reuse it.">
+              data-citation-said="{{ citation_said }}"
+              title="Walk the projects tree and pick the junction: {{ citation_said }} -- a frame set written onto such a pair included -- or a transport calculation's folder, to reuse it.">
         Choose junction…
       </button>
       <span id="transport-junction-readout" class="muted">

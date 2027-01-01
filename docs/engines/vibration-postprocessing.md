@@ -180,9 +180,9 @@ here touches your own projects:
 >>> methanol = structure_dir("P", "spectrum", "methanol") / "01_freq" / "run-0"
 >>> co2 = structure_dir("P", "spectrum", "CO2") / "01_freq" / "run-0"
 >>> sorted(p.name for p in methanol.iterdir())
-['calcdir.json', 'methanol.spectra.json', 'methanol.spectra.nc']
+['calcdir.json', 'methanol.spectra.json', 'methanol.spectra.nc', 'methanol_01_freq.concluded', 'run.json']
 >>> sorted(p.name for p in co2.iterdir())
-['CO2.optical.nc', 'CO2.spectra.json', 'CO2.spectra.nc', 'CO2_01_freq.points.json', 'calcdir.json', 'fc', 'relax']
+['CO2.optical.nc', 'CO2.spectra.json', 'CO2.spectra.nc', 'CO2_01_freq.points.json', 'calcdir.json', 'fc', 'optical', 'relax', 'run.json']
 ```
 
 The examples below run in this one session, in order. A run of your own is
@@ -195,9 +195,9 @@ launch again a new run, `run-1`, `run-2`, …
 
 | call | what you hand it | what it answers |
 |---|---|---|
-| `vibration(path)` | the run's folder — or a folder inside it (a call's), its stage's or its calculation's, read as the run it names, said in `v.said` and first in what reading that run refuses — or its `.spectra.json` or `.spectra.nc` | the modes to compute with (§ 2a): each mode's frequency, shape and mechanics, its states and frames, the modes at other masses, PySCF's probe |
+| `vibration(path)` | the run's folder — or a folder inside it (a call's), its stage's or its calculation's, read as the run it names, said in `v.said` and first in what reading that run refuses — or its `.spectra.json` or `.spectra.nc` in its run; a copy in no run refused, read as a record by `read_spectra_data` or `parse` ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1) | the modes to compute with (§ 2a): each mode's frequency, shape and mechanics, its states and frames, the modes at other masses, PySCF's probe |
 | `read_spectra_data(path)` | `<label>.spectra.nc` | the whole result as data, with its atom index map (§ 2) |
-| `infrared_view(path, direction=, partition=, relative_threshold=)` | the run's folder (another folder of the calculation read as the run it names, said first in its `said` and in what it refuses) or either result file | the infrared the Results tab draws, each mode marked at the share asked (§ 3) |
+| `infrared_view(path, direction=, partition=, relative_threshold=)` | the run's folder (another folder of the calculation read as the run it names, said first in its `said` and in what it refuses) or either result file in its run | the infrared the Results tab draws, each mode marked at the share asked (§ 3) |
 | `raman_view(path, excitation_nm=, broaden_ev=, relative_threshold=, cut_ev=)` | the same, of a SIESTA run with optical calls | the Raman at a laser, each mode marked at the share asked; with `cut_ev`, the run's spectra cut there — what a lower cutoff would have given, read from the run itself (§ 3; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
 | `raman_stages(calculation, excitation_nm=, broaden_ev=, relative_threshold=)` | a SIESTA vibration's calculation folder, or any folder or file inside it — the calculation it lies in (`calculation.at`, as `export`) | the Raman across its stages, as the Results tab shows it: each mode's strength from the merged stage — the first, or a *Refine Raman* stage taking its force constants — with the finest cutoff that computed it, the others beside, the column's shares and marks judged once; each stage's run, cutoff, a molecule's HOMO–LUMO gap and its three cuts lower; `.to_wire()` as data ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 5) |
 | `write_raman_stages(calculation, excitation_nm=, broaden_ev=, relative_threshold=)` | the same | the same table written as `<label>.raman-stages.json` in the calculation's folder, from the runs as they are now, and the file's path — the file `jobset summarize task --excitation-nm` and the Results tab's *Write the table* write; written again to bring it up to date, read back by `parse(path).payload`; a calculation with no *Refine Raman* stage refused in one sentence (`ValueError`, in `why_no_refinement`'s words; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7) |
@@ -205,7 +205,7 @@ launch again a new run, `run-1`, `run-2`, …
 | `activity_classes(modes, relative_threshold=)` | a result's rows of modes (its JSON's `modes`) | each mode's infrared and Raman marks and its class at another share (§ 3) |
 | `degenerate_set_totals(values, sets)` | `{mode number: a number}` and a vibration's `degenerate_sets` | each degenerate set's total of that number, the same in every turn of the set (§ 3) |
 | `RAMAN_STEPS`, `raman_step_q(...)`, `raman_step_words(...)` | a rule and a mode | SIESTA's Raman step: its two rules, a mode's push by a rule, the step in words (§ 3) |
-| `m.assign_state(state)`, `v.motion(state)`, `outermost_move(path, mode=, chain_or_distribution=, nodes=None)` | a mode and a state — `outermost_move`'s path the run's own folder or a result file, since a number cannot say which run it read | frames, draws and snapshots; how far a set moves its most-moving atom (§ 2b) |
+| `m.assign_state(state)`, `v.motion(state)`, `outermost_move(path, mode=, chain_or_distribution=, nodes=None)` | a mode and a state — `outermost_move`'s path the run's own folder or a result file in it, since a number cannot say which run it read | frames, draws and snapshots; how far a set moves its most-moving atom (§ 2b) |
 | `write_frame_set(path, frames)`, `read_frame_set(path)`, `weights_for_set(rows, state)` | a set and a file name | a frame set written and read back; its weights for another state (§ 2b) |
 | `read_optical_data(path)` | `<label>.optical.nc` | the optical calls, each frame's ε₂ and its Kohn–Sham HOMO–LUMO gap beside its Fermi level (§ 6) |
 | `read_steps(path)` | a run's folder (`relax`, `fc`, or a PySCF run) | its steps, in your atoms' order — a force-constant call continued over runs, the whole call (§ 7) |

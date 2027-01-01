@@ -685,8 +685,11 @@ def _(C, O, hydroxyl, math, methyl, np, r0, torsion, warm):
     _moved = _at[hydroxyl] - _at[O]
     _turn = math.degrees(math.atan2(np.cross(u_co, _arm) @ _moved, (_arm - (_arm @ u_co) * u_co) @ _moved))
     _oh0, _oh1 = (float(np.linalg.norm(p[hydroxyl] - p[O])) for p in (r0, _at))
-    print(f"its outer frames (q = ±{f3.q_amu12_ang[1, 0]:.4f} amu½·Å) twist the H-C-O-H dihedral from "
-          f"{_dihedral(r0[_anti], r0[C], r0[O], r0[hydroxyl]):.1f}° to {_dihedral(_at[_anti], _at[C], _at[O], _at[hydroxyl]):+.1f}° "
+    # The dihedral's change from frame 0, wrapped to (-180°, 180°]: a turn across 180° is a small one
+    _d0 = _dihedral(r0[_anti], r0[C], r0[O], r0[hydroxyl])
+    _twist = -((_d0 - _dihedral(_at[_anti], _at[C], _at[O], _at[hydroxyl]) + 180.0) % 360.0 - 180.0)
+    print(f"its outer frames (q = ±{f3.q_amu12_ang[1, 0]:.4f} amu½·Å) twist the H-C-O-H dihedral by "
+          f"{_twist:+.1f}° from its {_d0:.1f}° at frame 0 "
           f"-- the hydroxyl H itself turning {abs(_turn):.1f}° about the C-O axis, at {_radius:.3f} Å from it -- and the "
           f"straight line stretches O-H from {_oh0:.3f} to {_oh1:.3f} Å: a hindered rotation, outside the harmonic picture")
     # One photon on it adds one quantum; the energy the mode then holds on average, its mean quanta (2n + 1, B3)

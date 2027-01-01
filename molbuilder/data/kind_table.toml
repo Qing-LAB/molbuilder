@@ -208,7 +208,9 @@ retired = { stage = "relax", role = "relaxation", since = "2.42.0", why = "a SIE
 # all; its calls share the stage's one wall; its own steps plan a call's
 # coordinates, record what it came to (planning the optical calls after
 # the force constants), pick the optical call to run next by the stage's
-# weights and write the result once no call is left.
+# weights and write the result once no call is left.  What is to come is
+# composed from the stage's raman-order wherever it is said, by its queue
+# (execution/runs-of-points.md 1.2, rule 4).
 [vibration.on.siesta.points]
 declaration = "molbuilder.spectra.vibration_points:POINTS"
 unit = "call"
@@ -216,6 +218,7 @@ finished = "done"
 wall = "one"
 count = "molbuilder.siesta.vibration_phases:count_words"
 outcome = "molbuilder.runpoints:outcomes"
+queue = "molbuilder.siesta.vibration_phases:queue_of"
 steps = { before = "plan", after = "record", finish = "finish-run", pick = "pick" }
 
 [vibration.on.pyscf]

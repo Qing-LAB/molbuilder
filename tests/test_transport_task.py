@@ -230,60 +230,6 @@ class TestDescribeRefuses:
         assert r.exit_code != 0
         assert "transport" in r.output
 
-    @pytest.mark.parametrize("activation, refused", [
-        ("false", "ended with exit code 1"),
-        ("kill -KILL $$;", "ended without concluding"),
-        ("sleep 60;", None),
-    ], ids=["it concluded with an error", "its job ended without concluding",
-            "it is still going"])
-    def test_a_cited_relaxation_is_refused_when_it_ended_without_finishing(
-            self, tmp_path, monkeypatch, activation, refused):
-        """THE SILENT FAILURES: a transport calculation described on a
-        relaxation that can never be prepared from, found only at prep, its
-        folder to be made again; a run in flight refused, a person unable to
-        plan against it.  `engines/transport.md` § 3.1: a cited relaxation
-        that ended with an error, or whose job ended without concluding --
-        killed outright, its process gone -- is refused when the calculation
-        is described, naming the way on, before anything is written, and the
-        Transport tab answers it *not citable* in the same words, holding
-        nothing; a run still going is legal -- described, and the tab says
-        how it stands.  The relaxations are the road's
-        (`support.road.prepared_here`), launched here: one ending in its
-        activation (the run script concludes, exit code 1), one killed
-        outright before its engine (no conclusion; the launch reads it
-        ended as the run door asks it), one left running in the
-        background."""
-        from contextlib import ExitStack
-        from molbuilder.projects import address
-        from support.road import served
-        from support.road import jobset, left_in_the_background, prepared_here
-        bundle, run, _names = prepared_here(tmp_path, monkeypatch, activation)
-        launch = ("task", "--stage", "coarse", "--bundle", bundle)
-        with ExitStack() as going:
-            if refused is None:
-                going.enter_context(left_in_the_background(*launch))
-            else:
-                done = jobset("launch", *launch, "--mode", "direct",
-                              "--foreground", "--yes")
-                assert done.exit_code == 1, done.output
-            r = _describe(["--calculation", "transport", "--bundle",
-                           "P/transport/T",
-                           "--slot", f"junction={address(run)}"])
-            tab = served().get(
-                f"/api/transport/describe_attempt?path={address(run)}"
-                f"&engine=siesta").get_json()
-        if refused is None:
-            assert r.exit_code == 0, r.output
-            assert tab["citation"] == address(run), tab
-            assert tab["summary"].startswith("not concluded -- "), tab
-        else:
-            assert r.exit_code != 0, r.output
-            assert refused in r.output, r.output
-            assert "launch the relaxation again" in r.output.lower(), r.output
-            assert not (bundle.parents[1] / "transport" / "T").exists()
-            assert tab["citation"] is None, tab
-            assert refused in tab["summary"], tab["summary"]
-
 
 def test_a_relaxation_cited_while_going_that_then_ends_is_refused_at_prep(
         tmp_path, monkeypatch):

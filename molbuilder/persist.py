@@ -352,7 +352,7 @@ def _held(value) -> str:
 
 
 def _held_by(found, value=lambda held: held) -> str:
-    """What each place found held (:func:`_places`), for a note on a key
+    """What each place found held (:func:`key_places`), for a note on a key
     not read: ``it held …`` for one, each place by where it is for
     several; ``value`` the value a place's holding stands for."""
     if len(found) == 1:
@@ -665,7 +665,8 @@ def by_key(obj: Mapping[str, Any], family: Family, *, label: str = "",
     out = _copy.deepcopy(dict(obj)) if copy else obj
     prefix = f"{label}: " if label else ""
     for old, new in family.renamed.items():
-        moved = [(h, k, w) for h, k, w in _places(out, old) if new not in h]
+        moved = [(h, k, w) for h, k, w in key_places(out, old)
+                 if new not in h]
         for holder, key, _where in moved:
             holder[new] = holder.pop(key)
         if moved:
@@ -677,7 +678,7 @@ def by_key(obj: Mapping[str, Any], family: Family, *, label: str = "",
         if row.when is not None and not row.when(out):
             continue
         places = (_absent_places(out, row.path) if row.absent
-                  else list(_places(out, row.path)))
+                  else list(key_places(out, row.path)))
         if not places:
             continue
         when = (f"before {_since_words(row.since)}, "
@@ -718,7 +719,7 @@ def by_key(obj: Mapping[str, Any], family: Family, *, label: str = "",
             continue
         if retired.when is not None and not retired.when(out):
             continue
-        found = list(_places(out, key))
+        found = list(key_places(out, key))
         if not found:
             continue
         # A KEY THAT HELD NOTHING loses nothing: taken out, not said
@@ -853,9 +854,10 @@ def _absent_places(obj, path):
             if parts[-1] not in h]
 
 
-def _places(obj, path):
+def key_places(obj, path):
     """Every ``(holder, key, where)`` at ``path`` in ``obj``
-    (:class:`KeyChange`'s path, :func:`_parts`): a key not there, none."""
+    (:class:`KeyChange`'s path, :func:`_parts`): a key not there, none --
+    the one walk of a family's key path, which every reader of one asks."""
     parts = _parts(path)
     if not parts:
         return
@@ -1305,7 +1307,7 @@ __all__ = ["schema_major", "schema_name", "check_schema", "check_keys",
            "said", "notes", "acting", "reading", "is_acting", "acting_verb",
            "WRITTEN_BY", "RESULT_WRITTEN_BY", "release", "written_by",
            "Written", "Family", "KeyChange", "Retired", "LEFT_OUT", "KEPT",
-           "by_key", "file_label", "named_once",
+           "by_key", "key_places", "file_label", "named_once",
            "read_json", "object_of", "read_object", "read_record",
            "unread_words", "unknown_keys", "unknown_said",
            "json_text", "write_json", "stage_bytes", "write_bytes",

@@ -1,7 +1,7 @@
 """Electronic transport — the COMPOSITE calculation's engine layer.
 
 One calculation
-cites a relaxed junction -- a finished relaxation run, or a structure pair
+cites a relaxed junction -- a finished optimization's run, or a structure pair
 saved from one -- and derives five stages.  What lives
 here:
 

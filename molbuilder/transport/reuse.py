@@ -1275,7 +1275,9 @@ def _member(calc, finished, stage: str, once, copied: set
     from ..paths import FIRST_ATTEMPT, attempt_dir, attempts_in
     from ..runrecord import read_copied_from
     from .stages import inputs_of, described_points
-    from ..jobset.continuation import point_done, read_points, read_run, usable
+    from ..jobset.continuation import point_done, read_points, read_run
+    from ..parse.dirs.job import (COMPLETE, LIVE_STATES, completeness_of,
+                                  status_words)
     from .gather import ran_otherwise
     # EVERY STAGE IT TAKES INPUTS FROM COPIED IN -- by this decision, or its
     # newest run here a copy, the run the gather takes (`job-system.md`,
@@ -1316,9 +1318,9 @@ def _member(calc, finished, stage: str, once, copied: set
         launch = got.launch
         if launch is None and got.state != "unreadable":
             return no(f"{stage}: {shown} was never launched")
-        from ..parse.dirs.job import LIVE_STATES
         if got.state in LIVE_STATES or got.state == "unreadable":
-            return no(f"{stage}: {shown} is {got.state} -- {got.detail}")
+            return no(f"{stage}: {shown} is "
+                      f"{status_words(got.state, got.detail)}")
         for pt in (points or [None]):
             src = run_folder_at(theirs, newest, pt, rung=stage,
                                 downstream=False)
@@ -1332,9 +1334,8 @@ def _member(calc, finished, stage: str, once, copied: set
             pairs.append((pt, src))
     else:
         _c, state, _v, detail = read_run(finished, stage, newest)
-        if not usable(state):
-            return no(f"{stage}: {shown} is {state}"
-                      + (f" -- {detail}" if detail else ""))
+        if completeness_of(state) != COMPLETE:
+            return no(f"{stage}: {shown} is {status_words(state, detail)}")
         if stage == window_rung():
             # A TRANSMISSION THAT RAN ONCE IS ITS ONE POINT, whole only with
             # what it holds -- the energies it shared among them -- as the
@@ -1396,7 +1397,7 @@ def _unfinished(finished, stage: str) -> Optional[str]:
     nothing: a stage run once is copied when its run finished (the user,
     2026-10-25)."""
     from ..runrecord import launch_record
-    from ..jobset.continuation import point_done, stage_run_state
+    from ..jobset.continuation import point_done, read_run
     newest = _newest(finished, stage)
     if newest is None:
         return None
@@ -1405,7 +1406,7 @@ def _unfinished(finished, stage: str) -> Optional[str]:
     launch = launch_record(newest)
     if launch is None:
         return None
-    state, _detail = stage_run_state(finished, stage, newest)
+    state = read_run(finished, stage, newest).state
     from ..parse.dirs.job import NOT_ENDED_STATES
     if state in NOT_ENDED_STATES:
         return None
@@ -1475,9 +1476,9 @@ def _relaid_copy(finished, stage: str, newest: Path, run: Path,
     this calculation does not hold is not named."""
     from ..runrecord import carried_gather, read_continued_from
     from ..warmfiles import is_scratch
-    from ..jobset.continuation import stage_run_state
+    from ..jobset.continuation import read_run
     fbase = Path(finished.base)
-    state, _detail = stage_run_state(finished, stage, newest)
+    state = read_run(finished, stage, newest).state
     of_points = any(rel for _src, rel, _made in points)
 
     def here(ref) -> str:
@@ -1532,8 +1533,8 @@ def _copy_of(finished, stage: str, source: Path, run: Path, *,
              unasked: Tuple[str, ...] = ()) -> Copy:
     """One run, as it will be copied: how it ended, what it holds -- its
     size, and the engine's scratch it leaves behind, named."""
-    from ..jobset.continuation import stage_run_state
-    state, _detail = stage_run_state(finished, stage, source)
+    from ..jobset.continuation import read_run
+    state = read_run(finished, stage, source).state
     size, left = _measured(source, named_from=source)
     return Copy(stage=stage, source=source, run=run,
                 shown=(f"{Path(finished.base).name}/"

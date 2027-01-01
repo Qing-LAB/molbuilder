@@ -6,7 +6,10 @@ the load door make of one reads a result a run wrote, here, in this pass
 (`support.real_runs`): every state a real run's file passes through, each a row
 of :data:`_PYSCF` or :data:`_SIESTA` -- a run's own file once it ended, and,
 while it went, the version of it kept as the run wrote it
-(`RealRun.versions`).
+(`RealRun.versions`), which lies in no run and is read by the record readers
+alone; the load door, which reads a result in its run
+(`engines/vibration-frames.md` § 1), is asked of each run's own file
+(:class:`_EachRunsOwn`).
 
 A file of another version -- the result, its data file and the optical
 calls' file, what the writer wrote with its version set -- is read by key,
@@ -125,7 +128,7 @@ def _phases(relaxation, frequencies, raman, ir, es) -> dict:
             "raman": raman, "ir": ir, "es": es}
 
 
-_DONE, _RUNNING, _EMPTY, _NOT = "complete", "running", "empty", "not requested"
+_DONE, _EMPTY, _NOT = "complete", "empty", "not requested"
 
 #: A file before its geometry, as § 6.5 says it reads from its first write:
 #: `null` where a phase has given no value yet, `none` for a route, empty for
@@ -154,22 +157,24 @@ _SIESTA_END = {"geometry": True, "energies": False, "masses": True,
 
 
 #: EVERY STATE A PYSCF RUN'S FILE PASSES THROUGH, a row each: the run, the
-#: version of its file, and what it states there.
+#: version of its file -- the first holding what the row names, by what the
+#: file holds, never a phase underway, which is its run's state (§ 4.9) --
+#: and what it states there.
 _PYSCF = {
     "no geometry yet": (
-        "held", lambda d: d["phase_relaxation"] == _RUNNING,
+        "held", lambda d: "structure" not in d,
         {**_FIRST, "held": [0],
-         "phases": _phases(_RUNNING, _EMPTY, _NOT, _EMPTY, _NOT)}),
+         "phases": _phases(_EMPTY, _EMPTY, _NOT, _EMPTY, _NOT)}),
     "a geometry and no modes yet": (
-        "held", lambda d: d["phase_frequencies"] == _RUNNING,
+        "held", lambda d: "structure" in d and not d["modes"],
         {**_PYSCF_END, "held": [0], "modes": 0, "infrared": None, "raman": None,
          "thermo": None, "removed": None,
-         "phases": _phases(_DONE, _RUNNING, _NOT, _EMPTY, _NOT)}),
-    "modes, and its infrared running": (
-        "held", lambda d: d["phase_ir"] == _RUNNING,
+         "phases": _phases(_DONE, _EMPTY, _NOT, _EMPTY, _NOT)}),
+    "its thermochemistry written, its infrared not held yet": (
+        "held", lambda d: bool(d.get("thermo")) and d["phase_ir"] == _EMPTY,
         {**_PYSCF_END, "held": [0], "thermo": "vibrational-only", "removed": 3,
          "routes": ("finite-difference", "none"),
-         "phases": _phases(_DONE, _DONE, _NOT, _RUNNING, _NOT)}),
+         "phases": _phases(_DONE, _DONE, _NOT, _EMPTY, _NOT)}),
     "ended, atoms held": (
         "held", None,
         {**_PYSCF_END, "held": [0], "infrared": "numbers",
@@ -194,13 +199,13 @@ _PYSCF = {
 }
 
 #: ...AND A SIESTA RUN'S, from the record step on (`engines/vibration-siesta-run.md` § 3, `engines/vibration.md` § 6.2):
-#: nothing is written before its force constants are.
+#: nothing is written before its force constants are -- the shared CO2's.
 _SIESTA = {
     "its optical calls to come": (
-        lambda d: d["phase_raman"] == _RUNNING,
-        {**_SIESTA_END, "phases": _phases(_DONE, _DONE, _RUNNING, _DONE, _NOT)}),
+        "co2", lambda d: d["phase_raman"] == _EMPTY,
+        {**_SIESTA_END, "phases": _phases(_DONE, _DONE, _EMPTY, _DONE, _NOT)}),
     "ended": (
-        None,
+        "co2", None,
         {**_SIESTA_END, "phases": _phases(_DONE, _DONE, _DONE, _DONE, _NOT)}),
 }
 
@@ -332,11 +337,38 @@ class _EveryState:
                 said = ds.getncattr("json_sha256")
             assert said == hashlib.sha256(result.read_bytes()).hexdigest(), nc
 
+    def test_its_timestamp_is_the_clock_its_runs_records_are_stamped_by(
+            self, state):
+        """§ 6.2: a result's `timestamp` by the clock every record of its
+        run is stamped with (`runrecord.stamp`: UTC, to the second, ``Z``),
+        on both engines, at every state its file passes through -- the
+        PySCF script's since 2.89.0 too.  THE SILENT FAILURE: a spelling of
+        its own -- microseconds, an offset -- the run's records do not
+        compare with."""
+        import re
+        path, _states = state
+        stamped = _read(path)["timestamp"]
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z",
+                            stamped), stamped
+
+
+class _EachRunsOwn:
+    """What the load door serves of a result a run's own folder holds at its
+    end -- a row of a table each whose file is its run's own, ``state`` as
+    :class:`_EveryState`'s.  The load reads a result in its run
+    (`engines/vibration-frames.md` § 1): a version kept as the run wrote it
+    lies in no run, and is read by the record reader alone
+    (:class:`_EveryState`); the load at the states a run passes through is
+    asked of the run while it goes
+    (`test_the_viewers_follow_a_real_run_e2e.py`, the followed water) and of
+    a run stopped before its end
+    (`test_siesta_vibration_e2e.py::test_a_stopped_run_says_its_calls_and_its_raman_line_as_its_run_answers`)."""
+
     def test_the_load_door_serves_it_and_adds_what_only_it_can(
             self, state, web_client, monkeypatch):
         """`web/spectra.md` § 2, § 2.1, § 6, `engines/vibration.md` § 6.6:
         `POST /api/spectra/load` answers the file's own fields unchanged -- a
-        `null` a `null` -- at every state of a run, but each mode's marks and
+        `null` a `null` -- of each run's own result, but each mode's marks and
         class, served as the page shows them: a view's mark where one is
         shown (a held result's infrared, by default), else the mode's own --
         the file's, its stored marks the default share's, none asked here --
@@ -390,36 +422,51 @@ class _EveryState:
                     v.mode(mode["index_1based"]),
                     chains.thermal(temperature_k=kelvin))
 
-    def test_its_timestamp_is_the_clock_its_runs_records_are_stamped_by(
-            self, state):
-        """§ 6.2: a result's `timestamp` by the clock every record of its
-        run is stamped with (`runrecord.stamp`: UTC, to the second, ``Z``),
-        on both engines, at every state its file passes through -- the
-        PySCF script's since 2.89.0 too.  THE SILENT FAILURE: a spelling of
-        its own -- microseconds, an offset -- the run's records do not
-        compare with."""
-        import re
-        path, _states = state
-        stamped = _read(path)["timestamp"]
-        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z",
-                            stamped), stamped
+
+def _row_file(table, name, runs):
+    """The file of row ``name`` of ``table`` and what it states: the run's
+    own result once it ended, or the first version kept as it went that
+    holds what the row names (`RealRun.version_where`)."""
+    which, holds, states = table[name]
+    run = runs[which]
+    return (_final(run) if holds is None else run.version_where(holds)), states
+
+
+def _pyscf_runs(water, held, probed, linear):
+    """The shared waters, by the name each row of :data:`_PYSCF` gives its
+    run."""
+    return {"water": water, "held": held, "probed": probed, "linear": linear}
+
+
+def _own(table) -> list:
+    """The rows of ``table`` whose file is its run's own, at its end."""
+    return [name for name, row in table.items() if row[1] is None]
 
 
 @pytest.fixture(scope="module", params=list(_PYSCF))
 def pyscf_state(request, real_water_vibration, real_water_held,
                 real_water_probed, real_water_linear):
-    runs = {"water": real_water_vibration, "held": real_water_held,
-            "probed": real_water_probed, "linear": real_water_linear}
-    which, holds, states = _PYSCF[request.param]
-    run = runs[which]
-    return (_final(run) if holds is None else run.version_where(holds)), states
+    return _row_file(_PYSCF, request.param, _pyscf_runs(
+        real_water_vibration, real_water_held, real_water_probed,
+        real_water_linear))
+
+
+@pytest.fixture(scope="module", params=_own(_PYSCF))
+def pyscf_own(request, real_water_vibration, real_water_held,
+              real_water_probed, real_water_linear):
+    return _row_file(_PYSCF, request.param, _pyscf_runs(
+        real_water_vibration, real_water_held, real_water_probed,
+        real_water_linear))
 
 
 @pytest.fixture(scope="module", params=list(_SIESTA))
 def siesta_state(request, real_co2_vibration):
-    holds, states = _SIESTA[request.param]
-    run = real_co2_vibration
-    return (_final(run) if holds is None else run.version_where(holds)), states
+    return _row_file(_SIESTA, request.param, {"co2": real_co2_vibration})
+
+
+@pytest.fixture(scope="module", params=_own(_SIESTA))
+def siesta_own(request, real_co2_vibration):
+    return _row_file(_SIESTA, request.param, {"co2": real_co2_vibration})
 
 
 class TestOnPySCF(_EveryState):
@@ -434,6 +481,20 @@ class TestOnSIESTA(_EveryState):
     @pytest.fixture
     def state(self, siesta_state):
         return siesta_state
+
+
+class TestEachRunsOwnOnPySCF(_EachRunsOwn):
+
+    @pytest.fixture
+    def state(self, pyscf_own):
+        return pyscf_own
+
+
+class TestEachRunsOwnOnSIESTA(_EachRunsOwn):
+
+    @pytest.fixture
+    def state(self, siesta_own):
+        return siesta_own
 
 
 # --------------------------------------------------------------------- #
@@ -1035,7 +1096,9 @@ def test_a_file_of_another_version_is_read_its_version_said(
     """`engines/vibration.md` § 6.1, § 6.7, § 6.10, part 5, `engines/vibration-siesta-run.md` § 8;
     `execution/job-contracts.md` § 6.1b: each of a vibration's files is read
     at any version from the floor, key by key, its version said beside what
-    was read -- the result through the load door (its notes the answer's
+    was read -- the result, in its run (a copy of the run, its result of
+    that version: `engines/vibration-frames.md` § 1), through the load door
+    (its notes the answer's
     ``X-Molbuilder-Said``), the atom index door and a script's reader (a
     warning under the cell), a result of 2.92.0 its degenerate sets worked
     out from its modes and structure; its data file and the optical calls'
@@ -1050,10 +1113,12 @@ def test_a_file_of_another_version_is_read_its_version_said(
     from conftest import point_the_one_door_at
     from molbuilder.postprocess import atom_index_map, read_optical_data
     from molbuilder.postprocess import read_spectra_data as script_reads
+    from molbuilder.projects import find_projects_root
     from molbuilder.spectra import datafile, optical_data
+    from support.real_runs import copy_of
     which, role, version, words = _ANOTHER_VERSION[row]
-    final = _final({"co2": real_co2_vibration,
-                    "probed": real_water_probed}[which])
+    run = {"co2": real_co2_vibration, "probed": real_water_probed}[which]
+    final = _final(run)
     written = {ROLE_SPECTRA: final, ROLE_SPECTRA_DATA: _data_file(final),
                ROLE_OPTICAL: on_label_at(final.parent, ROLE_OPTICAL)}[role]
     path = point_the_one_door_at(tmp_path, monkeypatch.setenv) / written.name
@@ -1068,7 +1133,13 @@ def test_a_file_of_another_version_is_read_its_version_said(
             payload.pop("degenerate_sets")
             for m in payload["modes"]:
                 m.pop("polarizability_derivative_ang2_per_amu12")
-        path.write_text(json.dumps(payload), encoding="utf-8")
+        # IN ITS RUN, which the load reads a result in: a copy of the run,
+        # its result this version.
+        path = _final(copy_of(run, f"result-version-{version}",
+                              lambda c: _final(c).write_text(
+                                  json.dumps(payload), encoding="utf-8")))
+        point_the_one_door_at(find_projects_root(path).parent,
+                              monkeypatch.setenv)
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             got = parse_spectra_json(path)

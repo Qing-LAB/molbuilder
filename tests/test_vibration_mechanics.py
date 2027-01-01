@@ -411,61 +411,67 @@ def test_a_raman_step_that_is_no_rules_is_refused_by_both_its_doors(row):
     assert (str(pushed.value), str(said.value)) == (words, words)
 
 
-#: A row per step and the modes computed: the rule, its fraction, the
-#: modes computed (1 the imaginary one, 2 H2's stretch), and those of them
-#: the rule could not take.
+#: A row per step and the calls' states: the rule, its fraction, the
+#: imaginary mode's two sides as its run's calls say them (+dQ, -dQ; mode 2,
+#: H2's stretch, done on both), and the modes computed the rule could not
+#: take (1 the imaginary one).
 _STEP_NOT_TAKEN = {
     "the force-constant step, the imaginary mode computed": (
-        "force_constant_step", None, [], []),
+        "force_constant_step", None, ("done", "done"), []),
     "half a zero-point amplitude, the imaginary mode computed": (
-        "zero_point_fraction", 0.5, [], [1]),
+        "zero_point_fraction", 0.5, ("done", "done"), [1]),
     "half a zero-point amplitude, the imaginary mode left out": (
-        "zero_point_fraction", 0.5, [1], []),
+        "zero_point_fraction", 0.5, ("left out", "left out"), []),
+    "half a zero-point amplitude, the imaginary mode with one side left out": (
+        "zero_point_fraction", 0.5, ("done", "left out"), []),
+    "half a zero-point amplitude, a side of the imaginary mode failed at a "
+    "stop": (
+        "zero_point_fraction", 0.5, ("done", "failed"), []),
+    "half a zero-point amplitude, a side of the imaginary mode not run at a "
+    "stop": (
+        "zero_point_fraction", 0.5, ("done", "not run"), []),
+    "half a zero-point amplitude, a side of the imaginary mode not ended "
+    "while its run goes": (
+        "zero_point_fraction", 0.5, ("done", "running"), [1]),
 }
 
 
 @pytest.mark.parametrize("row", list(_STEP_NOT_TAKEN))
 def test_the_modes_the_step_could_not_take_are_the_imaginary_computed_ones(
         row):
-    """`engines/vibration-siesta-run.md` § 3; `engines/vibration-raman.md` § 3: the modes computed the Raman step's
-    rule could not take -- under ``zero_point_fraction`` an imaginary mode,
-    which has no zero-point amplitude and takes the force-constant
-    displacement; under ``force_constant_step`` none; a mode the stage's
-    weights left out, never pushed, never named -- read from a result's
-    optical citation (both modes planned, each side's state) and its modes
+    """`engines/vibration-siesta-run.md` § 3; `engines/vibration-raman.md` § 3, § 3.2: the
+    modes computed the Raman step's rule could not take -- under
+    ``zero_point_fraction`` an imaginary mode, which has no zero-point
+    amplitude and takes the force-constant displacement; under
+    ``force_constant_step`` none -- a mode computed being one none of whose
+    sides is *left out*, *failed* or *not run*, computed or computing while
+    its run goes, as its run's calls say them (the person, 2026-12-19: a
+    mode with either side left out reads *left out* everywhere) -- read from
+    a result's optical citation (both modes planned), its modes and each
+    call's state as the run's calls answer it
     (`vibration.modes_the_step_could_not_take`, `results.modes_computed`),
     the list the run's Methods sentence and the Raman view name.  THE
     SILENT FAILURE: a Methods paragraph or a view saying every mode was
     pushed by half its zero-point amplitude while the imaginary one took
-    the force constants' displacement -- or naming one never pushed."""
+    the force constants' displacement -- or naming one never pushed, or
+    one a stop left with a side failed or never run."""
     from molbuilder.spectra.results import ModeData, modes_computed
-    rule, fraction, left_out, expected = _STEP_NOT_TAKEN[row]
+    rule, fraction, (plus, minus), expected = _STEP_NOT_TAKEN[row]
     modes = [ModeData(index_1based=k, frequency_cm1=m.frequency_cm1,
                       raman_activity_a4_amu=None, ir_intensity_km_mol=None,
                       eigenvector_canonical=m.eigenvector_canonical_per_amu12,
                       eigenvector_display=m.eigenvector_canonical_per_amu12,
                       has_imag=m.has_imag)
              for k, m in ((1, _imaginary_h2()), (2, h2_mode()))]
-    side = {True: "left out", False: "finished"}
     optical = {"step": {"rule": rule, "zero_point_fraction": fraction},
                "displacement_ang": DELTA_FC_ANG,
-               "modes": [{"mode": k, "plus": side[k in left_out],
-                          "minus": side[k in left_out]} for k in (1, 2)]}
+               "modes": [{"mode": k, "frequency_cm1": m.frequency_cm1,
+                          "dq_amu12_ang": DELTA_FC_ANG}
+                         for k, m in ((1, _imaginary_h2()), (2, h2_mode()))]}
+    states = {(None, 0): "done", (1, +1): plus, (1, -1): minus,
+              (2, +1): "done", (2, -1): "done"}
     assert V.modes_the_step_could_not_take(
-        optical, modes, modes_computed(optical)) == expected
-
-
-def test_a_mode_with_one_side_left_out_is_not_computed():
-    """`engines/vibration-raman.md` § 3 (the person, 2026-12-19): a mode with either side
-    left out -- its −δQ failed, the mode then set off, a launch again's end
-    leaving that side out -- has no strength and reads *left out*
-    everywhere, so it is not among the modes computed, the list the step's
-    words and the Methods sentence name.  THE SILENT FAILURE: a Methods
-    paragraph naming as pushed a mode the table shows left out."""
-    from molbuilder.spectra.results import modes_computed
-    assert modes_computed({"modes": [
-        {"mode": 1, "plus": "finished", "minus": "left out"},
-        {"mode": 2, "plus": "finished", "minus": "finished"}]}) == [2]
+        optical, modes, modes_computed(optical, states)) == expected
 
 
 # --------------------------------------------------------------------- #

@@ -477,7 +477,7 @@ as its five parts, below):
 
 1. **The junction** — the shared tree-picker cites either kind of
    [`engines/transport.md`](?doc=engines/transport.md) § 3.1: **a finished
-   relaxation run of molbuilder's own** — its folder, read as the Results tab
+   optimization's run of molbuilder's own** — its folder, read as the Results tab
    reads a run — or **a structure pair** — its `.xyz`, a frame set's included,
    whose frames the card's frame-set table states ([`engines/transport-tab.md`](?doc=engines/transport-tab.md) § 2), and whose
    pseudopotential directory the shared panel then asks — and **a

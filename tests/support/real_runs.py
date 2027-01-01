@@ -794,7 +794,9 @@ def _result_kept_as_it_grows(run: RealRun, tmp_path_factory, stage: str):
     ``<label>.spectra.json`` as the run writes it -- atomically, phase by phase
     (`engines/vibration.md` § 4.9) -- kept whole, under its own name, in a tree
     of its own, ``run.versions``: what a reader meets while the run goes, which
-    only a run can show (`process/testing.md` § 6).  A version that lasts less
+    only a run can show (`process/testing.md` § 6) -- each in no run, so read
+    by the record readers alone (`engines/vibration-frames.md` § 1).  A
+    version that lasts less
     than the look here may be missed; a test asks for a state that lasts."""
     import threading
     import time
@@ -1086,7 +1088,7 @@ def h2_vibration(tmp_path_factory) -> RealRun:
 def water_held(tmp_path_factory) -> RealRun:
     """Water with its oxygen held, infrared on -- the default -- so its
     infrared is finite-difference dipoles, the held route's, twelve small SCFs
-    during which the file says its infrared is running
+    during which its run runs and its file does not hold its infrared yet
     (`engines/vibration.md` § 4.6, § 4.9)."""
     from support.road import WATER
     return water_vibration(tmp_path_factory, "held", structure={

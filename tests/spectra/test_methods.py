@@ -530,7 +530,8 @@ def test_a_views_sentence_names_the_light_as_the_page_does(direction, words,
     from support.real_runs import carried
     result = read_vibration_result(carried(tmp_path, "CO2") / "01_freq"
                                    / "run-0" / "CO2.spectra.json")
-    view = infrared_view_of(result, direction=direction).to_wire()
+    view = infrared_view_of(result, direction=direction,
+                            run_state=None).to_wire()
     said = infrared_view_sentence(view)
     assert f"for light polarized along {words}: atoms are held" in said, said
 
@@ -553,9 +554,10 @@ def test_the_raman_sentence_names_each_stages_width_where_they_differ(
     from support.real_runs import carried
     path = (carried(tmp_path, "CO2") / "01_freq" / "run-0"
             / "CO2.spectra.json")
-    own = raman_view_of(path, laser_nm=633.0)
+    own = raman_view_of(path, laser_nm=633.0, states={}, run_state=None)
     wider = raman_view_of(path, laser_nm=633.0,
-                          broaden_ev=2 * own.run_broaden_ev)
+                          broaden_ev=2 * own.run_broaden_ev, states={},
+                          run_state=None)
 
     def table(*views):
         return {"cut": own.to_wire()["cut"], "stages": [

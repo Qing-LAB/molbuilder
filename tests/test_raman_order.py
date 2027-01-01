@@ -16,10 +16,10 @@ from pathlib import Path
 import pytest
 
 from molbuilder.kind_table import run_of_points
-from molbuilder.runpoints import add_point, empty_index, rows_of
+from molbuilder.runpoints import (add_point, empty_index, rows_and_queue,
+                                  rows_of)
 from molbuilder.siesta.vibration_phases import (OPTICAL, Call, count_words,
                                                 point_entry, stage_weights)
-from molbuilder.spectra.vibration_points import POINTS
 
 #: *Raman for* as a run records it: the modes between 150 and 400 cm⁻¹ --
 #: of the three below, modes 2 and 3 on with no line, mode 1 off.
@@ -53,11 +53,12 @@ def _index(**stamps):
 
 
 def _coming(stage, index):
-    """What is to come, by the declaration's ``queue`` part over the run's
-    rows as the job reads them -- the folder names in turn order."""
+    """What is to come, as the job composes it -- the ``queue`` part its
+    index names, over the run's rows (`runpoints.rows_and_queue`) -- the
+    folder names in turn order."""
     run = stage / "run-1"
     run.mkdir(parents=True, exist_ok=True)
-    queue = POINTS.queue(rows_of(index, run), index["facts"], stage)
+    _rows, queue = rows_and_queue(index, run)
     return [rel.split("/")[-1] for rel in queue.turns], queue
 
 
@@ -108,20 +109,16 @@ def test_what_is_to_come_follows_the_weights_and_raman_for(tmp_path):
 
 def test_the_pick_ends_the_calls_left_out_and_the_run_finished(tmp_path):
     """`runs-of-points.md` § 1.2, rules 3, 5, 7: the pick stamps the call it
-    names, each call's turn and the count says the next with its weight;
-    a pick that finds nothing records why, and the run's end then stamps
-    every call never picked *left out* -- ended, never short of done -- and
-    the run is finished."""
+    names; a pick that finds nothing records why, and the run's end then
+    stamps every call never picked *left out* -- ended, never short of done
+    -- and the run is finished."""
     from molbuilder.runpoints import LEFT_OUT, close, pick, run_state
     stage = tmp_path / "01_freq"
     (stage / "run-1").mkdir(parents=True)
     (stage / "raman-order").write_text("2 5\n", encoding="utf-8")
     index = _index()
-    rows = rows_of(index, stage / "run-1")
-    assert pick(index, POINTS.queue(rows, index["facts"], stage),
-                "t1") == "optical/f000"
-    said = count_words(rows_of(index, stage / "run-1"), index["facts"])
-    assert said.endswith("next the equilibrium · 2 modes on left"), said
+    _rows, queue = rows_and_queue(index, stage / "run-1")
+    assert pick(index, queue, "t1") == "optical/f000"
     for name in ("f000", "f003", "f004", "f005", "f006"):
         e = next(p for p in index["points"] if p["rel"] == f"optical/{name}")
         e.update(picked="t", started="t", ended="t", exit=0)
@@ -129,9 +126,8 @@ def test_the_pick_ends_the_calls_left_out_and_the_run_finished(tmp_path):
         for _held, words in e["must_hold"]:
             (stage / "run-1" / e["rel"]).mkdir(parents=True, exist_ok=True)
             (stage / "run-1" / e["rel"] / words).write_text("x\n")
-    rows = rows_of(index, stage / "run-1")
-    assert pick(index, POINTS.queue(rows, index["facts"], stage), "t2") \
-        is None
+    rows, queue = rows_and_queue(index, stage / "run-1")
+    assert pick(index, queue, "t2") is None
     assert index["pick_ended"] == {"how": "empty", "why": "its mode is off"}
     close(index, rows)
     rows = rows_of(index, stage / "run-1")
@@ -227,13 +223,16 @@ def test_the_pick_step_names_its_call_where_the_walk_reads_it(
     the run's `optical/`): the call it names written whole in `next-point`,
     stamped picked, its pick recorded -- what a script reads by the run's
     folder (`postprocess.next_optical_call`) -- and, with no mode on, the
-    file emptied and the pick's end recorded.  The stage's weights read by
+    file emptied and the pick's end recorded; the equilibrium ended and the
+    mode on again, its +δQ named, recorded with its mode's weight then.  The
+    stage's weights read by
     the stage the path lies in (`postprocess.read_raman_order`), and what
     is to come by `postprocess.raman_queue`; a path not there refused by
     each."""
     from molbuilder.postprocess import (next_optical_call, raman_queue,
                                         read_raman_order)
-    from molbuilder.runpoints import read_index
+    from molbuilder.runpoints import read_index, stamp_end, write_index
+    from molbuilder.runrecord import stamp
     from molbuilder.spectra.siesta_vibration import pick_call
     bundle, home, run0, names, path = _launched_h2(tmp_path, monkeypatch)
     deck = run0 / "optical" / names.name(".fdf")
@@ -265,6 +264,51 @@ def test_the_pick_step_names_its_call_where_the_walk_reads_it(
     assert nxt.read_text() == ""
     assert read_index(path)["pick_ended"] == {"how": "empty",
                                               "why": "its mode is off"}
+    # ...THE EQUILIBRIUM ENDED, mode 1 on again at 5: the pick names its
+    # +δQ, and records the call, its mode and its mode's weight then
+    # (`engines/vibration-raman.md` § 3.2, note 1).
+    index = read_index(path)
+    stamp_end(index, "optical/f000", stamp(), 0, None)
+    write_index(path, index)
+    (home.dir / "raman-order").write_text("1 5\n", encoding="utf-8")
+    pick_call(deck)
+    assert nxt.read_text() == "f001\n"
+    assert next_optical_call(run0) == {"call": "f001", "mode": 1,
+                                       "weight": 5.0}
+
+
+def test_a_weight_changed_while_a_call_runs_shows_in_its_next_status_line(
+        tmp_path, monkeypatch):
+    """A weight changed in the stage's `raman-order` while a call runs must
+    show in that call's next status line, never the order the last pick saw,
+    which the next pick no longer follows (`execution/run-reports.md` § 2.8;
+    Sol, 2026-12-30).  The road's H2 run: its pick names the equilibrium,
+    whose start is stamped as `point started` stamps it; the member monitor
+    of that call reads its line with mode 1 at 5; the file then says 2, the
+    run's index unchanged, and the same monitor's next line says 2
+    (`runs-of-points.md` § 1.2, rule 4; `engines/vibration-raman.md` § 3.1,
+    item 5).  THE SILENT FAILURE: an hours-long call whose every message
+    names the weight the last pick read."""
+    import time
+    from molbuilder.monitor import WatchedRun
+    from molbuilder.runpoints import read_index, stamp_start, write_index
+    from molbuilder.runrecord import stamp
+    from molbuilder.spectra.siesta_vibration import pick_call
+    _bundle, home, run0, names, path = _launched_h2(tmp_path, monkeypatch)
+    order = home.dir / "raman-order"
+    order.write_text("1 5\n", encoding="utf-8")
+    pick_call(run0 / "optical" / names.name(".fdf"))
+    index = read_index(path)
+    stamp_start(index, "optical/f000", stamp())
+    write_index(path, index)
+    watched = WatchedRun(names, directory=run0 / "optical" / "f000",
+                         launched_in=run0)
+    now = time.time()
+    line = watched.read(now - 1, now).as_text()
+    assert "next mode 1 (100 cm⁻¹), +δQ (weight 5)" in line, line
+    order.write_text("1 2\n", encoding="utf-8")
+    line = watched.read(now - 1, now + 10).as_text()
+    assert "next mode 1 (100 cm⁻¹), +δQ (weight 2)" in line, line
 
 
 def test_a_launch_again_writes_no_pick_and_with_none_on_runs_the_end_alone(
@@ -367,20 +411,24 @@ def test_status_says_each_calls_weight_and_place_and_why_one_was_left_out(
 
 
 def test_the_pace_counts_only_the_calls_still_to_come(tmp_path):
-    """Rule 4; `runs-of-points.md` § 4.7: what is left to run, as the
-    monitor's pace and its time-limit warning count it
-    (`runpoints.left_to_run`), is the calls with a turn -- the
-    equilibrium, mode 2 put ahead and mode 3 on by *Raman for* -- never a
-    call of a mode off (mode 1).  THE SILENT FAILURE: a pace counting
-    every call planned, a time-limit warning for calls that never run."""
-    from molbuilder.runpoints import left_to_run, pick
+    """What is left to run, as the pace and the time-limit warning count
+    it, must count the call the pick named while it runs and the calls to
+    come, never a call of a mode off (`execution/runs-of-points.md` § 4.7).
+    The equilibrium picked and started; mode 2 put ahead and mode 3 on by
+    *Raman for*, to come; mode 1 off (`runpoints.left_to_run`, over the
+    rows the job composes, `runpoints.rows_and_queue`).  THE SILENT
+    FAILURE: a pace counting every call planned, a time-limit warning for
+    calls that never run -- or one forgetting the call underway."""
+    from molbuilder.runpoints import left_to_run, pick, stamp_start
     stage = tmp_path / "01_freq"
-    (stage / "run-1").mkdir(parents=True)
+    run = stage / "run-1"
+    run.mkdir(parents=True)
     (stage / "raman-order").write_text("2 5\n", encoding="utf-8")
     index = _index()
-    pick(index, POINTS.queue(rows_of(index, stage / "run-1"),
-                             index["facts"], stage), "t1")
-    rows = rows_of(index, stage / "run-1")
+    _rows, queue = rows_and_queue(index, run)
+    pick(index, queue, "t1")
+    stamp_start(index, "optical/f000", "t1")
+    rows, _queue = rows_and_queue(index, run)
     assert sorted(r["rel"] for r in left_to_run(rows)) == [
         "optical/f000", "optical/f003", "optical/f004", "optical/f005",
         "optical/f006"]
@@ -449,12 +497,14 @@ def test_a_modes_state_and_place_come_from_its_two_calls(tmp_path, case):
     equilibrium's turn not counted -- or the person sets weights on a wrong
     reading (`engines/vibration-raman.md` § 3.2, *a mode's state and
     place*; `web/spectra.md` § 3.4).  The rows as the run's own writers make
-    them (`_index`), through `rows_of` and the declaration's `queue` as
-    `continuation.points_state` composes them; once the walk has ended --
+    them (`_index`), through `rows_of` and the kind table's record's `queue`
+    part, resolved here, as `continuation.points_state` composes them
+    (`runs-of-points.md` § 2.1); once the walk has ended --
     its empty pick and its end stamped by the run's own writers
     (`runpoints.pick_empty`, `runpoints.close`) -- as a launch again would
     walk them, the rows `continuation._with_turns` hands the queue (no
     calculation here to ask it of) (`runs-of-points.md` § 1.2, rule 4)."""
+    from molbuilder.kind_table import part
     from molbuilder.runpoints import close, pick_empty, with_queue
     from molbuilder.siesta.vibration_phases import mode_queue
     stage = tmp_path / "01_freq"
@@ -479,7 +529,9 @@ def test_a_modes_state_and_place_come_from_its_two_calls(tmp_path, case):
         asked = [dict(r, ended=bool(r["done"]), picked=None) for r in rows]
         expect = {1: ("left out", "off"), 2: ("failed", "next"),
                   3: ("done", None)}
-    queue = POINTS.queue(asked, index["facts"], stage)
+    queue = part(run_of_points("vibration", "siesta").queue,
+                 record="vibration on siesta", key="points.queue")(
+        asked, index["facts"], stage)
     got = {m["index_1based"]: (m["state"], m["place"])
            for m in mode_queue(with_queue(rows, queue))}
     assert got == expect, got

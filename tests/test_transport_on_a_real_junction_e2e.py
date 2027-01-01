@@ -974,16 +974,18 @@ def test_a_finished_relaxation_composes_and_says_how_it_ended(junction):
     assert said["swap_electrodes"] is False
 
 
-def test_a_run_that_relaxed_no_geometry_is_not_cited(junction):
-    """`engines/transport.md` § 3.1: a citation is a relaxation.  A run whose
-    output reports a self-consistent field alone -- this calculation's own
-    seed rung, or a vibration's force-constant stage, whose last geometry is
-    a displacement -- is refused by name.  The silent failure: a geometry
-    nothing relaxed composed as the junction."""
+def test_a_transport_stages_run_is_not_cited(junction):
+    """A transport stage's run cited as a junction must be refused as not an
+    optimization's run, its kind named -- or its self-consistent field is
+    judged as a relaxation that relaxed no geometry (`engines/transport.md`
+    § 3.1).  This calculation's own seed rung's run."""
     from molbuilder.transport.compose import ComposeError, classify_citation
-    seed = junction.attempt("seed")
-    with pytest.raises(ComposeError, match="relaxed no geometry"):
-        classify_citation(seed)
+    with pytest.raises(ComposeError) as got:
+        classify_citation(junction.attempt("seed"))
+    said = " ".join(str(got.value).split())
+    assert "is not an optimization's run" in said, said
+    assert "a folder of a transport calculation" in said, said
+    assert "relaxed no geometry" not in said, said
 
 
 def test_a_junction_outside_its_cell_is_prepared_and_said(junction):

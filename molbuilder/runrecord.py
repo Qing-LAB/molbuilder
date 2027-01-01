@@ -210,17 +210,17 @@ class Ending:
     def ok(self) -> bool:
         """It ended on its own with exit code 0 -- one of the facts the
         status door weighs (`parse.dirs.run_status`); a hand-over builds on
-        that door's answer, never on this alone
-        (`jobset.continuation.usable`)."""
+        that door's answer, never on this alone (its completeness,
+        `parse.dirs.job.COMPLETENESS`)."""
         return self.code == 0
 
 
 def ending(where, basename: str) -> Ending:
     """THE door for *did this run end on its own, and with what exit code?*
     (`execution/architecture.md` § 3.2; plan W38 F3) -- asked by status,
-    whose state is built on it and every hand-over builds on
-    (`jobset.continuation.usable`), by launch's re-launch question and the
-    transport citation.
+    whose state is built on it and every hand-over builds on (its
+    completeness, `parse.dirs.job.COMPLETENESS`), by launch's re-launch
+    question and the transport citation.
 
     ``where`` is the run's folder; ``basename`` its stem, ``<label>_<token>``.
 

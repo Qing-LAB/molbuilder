@@ -117,8 +117,10 @@ class TrajectoryResult(ParseResult):
     frames:        List[Frame] = field(default_factory=list)
     lattice:       Optional[np.ndarray] = None
     source_format: str = "unknown"
-    #: HOW THE RUN ENDED -- `model/parse.md` § 2b, P-S1.  A fact about
-    #: the process: "running"|"ended"|"stopped"|"out_of_memory"|"unknown".
+    #: WHAT THE FILE SAYS OF ITS RUN'S END -- `model/parse.md` § 2b,
+    #: P-S1: the engine's own markers in it, one piece of the evidence the
+    #: run's state is read from, never the run's state:
+    #: "running"|"ended"|"stopped"|"out_of_memory"|"unknown".
     run_state:     str = "unknown"
     #: P-S2: whether the SCF met its criterion.  A REPORTED FACT, never an
     #: input to `run_state` -- not converging is normal and often

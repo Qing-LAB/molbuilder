@@ -285,3 +285,34 @@ def test_a_stage_its_groups_walk_never_started(tmp_path, monkeypatch):
     assert st.state == "failed" and not st.started, st
     assert st.detail.startswith(
         f"never started: its process on {this_host()} ended (asked at "), st
+
+
+def test_a_benchmark_trial_is_read_under_its_own_names(tmp_path,
+                                                       monkeypatch):
+    """A benchmark trial launched here must be read under its own file
+    names -- its label the trial's (`paths.trial_label`) -- by the one door
+    for a run's state (`continuation.read_run`; `execution/architecture.md`
+    § 3.2) -- or its job's member line says a run that never started and
+    its launch record is stamped ended (`job-system.md` § 6.0a).  The road:
+    the H2 benchmark of one trial prepared for this machine and launched in
+    the background; its trial ends with an error of its own before its
+    engine, concluding."""
+    from molbuilder.runrecord import launch_record
+    from support.road import (declare_bench, described, job_lines,
+                              molbuilder, road_tree)
+    calc = described(road_tree(tmp_path, monkeypatch))
+    declare_bench(calc, {"mpi_np": [2], "omp_threads": [1]})
+    r = jobset("prep", "bench", "coarse", "--bundle", calc, "--target",
+               "this")
+    assert r.exit_code == 0, r.output
+    with left_in_the_background("bench", "coarse", "--bundle", calc) as job:
+        (marker,) = until(
+            lambda: list((calc / "01_coarse" / "bench").rglob("*.concluded")),
+            within=30, what="the trial's conclusion")
+        r = molbuilder("jobs", "status")
+    said = " ".join(" ".join(job_lines(r.output, job.id)).split())
+    assert "concluded (rc=1" in said, said
+    assert "never started" not in said, said
+    # NOTHING WRITTEN INTO ITS RECORD by the look: it concluded.
+    assert launch_record(marker.parent).get("ended") is None, \
+        launch_record(marker.parent)

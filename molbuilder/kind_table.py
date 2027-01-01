@@ -148,10 +148,14 @@ WALLS = (WALL_ONE, WALL_EACH)
 #: (`runs-of-points.md` § 1.2): before it, after it, the run's finish, and
 #: the kind's pick before each point of a container -- a kind that names
 #: ``pick`` picks (*The kind's pick*), and names its ``finish``, the run's
-#: end its walk runs once the pick finds nothing.
+#: end its walk runs once the pick finds nothing, and its ``queue``, the
+#: rule its pick runs (:attr:`RunOfPoints.queue`).
 STEP_MOMENTS = ("before", "after", "finish", "pick")
 _POINTS_KEYS = ("declaration", "unit", "finished", "wall", "count",
-                "outcome", "steps")
+                "outcome", "queue", "steps")
+#: The record's keys a kind may leave out: ``steps``, for a kind that works
+#: not between its points; ``queue``, for a kind that does not pick.
+_POINTS_OPTIONAL = ("queue", "steps")
 
 
 class KindTableError(ValueError):
@@ -269,8 +273,9 @@ class RunOfPoints:
     """A PAIR'S RUN OF POINTS, as the kind table states it
     (`execution/runs-of-points.md` § 2.1): what never changes for the pair
     -- the floor-4 part that declares its points, what one point is called,
-    when its run is finished, its wall, its words (parts of floor 1 that
-    travel beside the job) and its own steps around a point's engine."""
+    when its run is finished, its wall, its words and, where it picks, what
+    is to come (parts of floor 1 that travel beside the job) and its own
+    steps around a point's engine."""
     #: ``module:NAME`` of its declaration (`jobset.points.PointsOf`).
     declaration: str
     #: What one point is called in a person's words -- *point*, *call*.
@@ -286,6 +291,14 @@ class RunOfPoints:
     #: ``module:NAME`` of a round's outcome, ``(index, rows, round, run_dir,
     #: names) -> Optional[str]``.
     outcome: str
+    #: ``module:NAME`` of WHAT IS TO COME in a picking kind's containers,
+    #: ``(rows, facts, stage_dir) -> runpoints.Queue`` -- the rule its pick
+    #: runs, composed from the stage's files as they are now wherever what
+    #: is to come is said (`runs-of-points.md` § 1.2, *The kind's pick*,
+    #: rule 4): on the job through `runpoints.rows_and_queue`, on this
+    #: machine resolved by :func:`part`.  ``None`` for a kind that does not
+    #: pick.
+    queue: Optional[str] = None
     #: Its own steps, each a verb of the job's bundle, by moment
     #: (:data:`STEP_MOMENTS`) -- ``{}`` for a kind that works not between
     #: its points.
@@ -492,6 +505,32 @@ class CalculationKind:
         optimization*, *a transport calculation*."""
         return f"{'an' if self.noun[:1] in 'aeiou' else 'a'} {self.noun}"
 
+    def cited_run(self, before: Optional[str] = None) -> str:
+        """THE RUN ITS CITATION IS, in words -- *an optimization's run* --
+        from the kind its description cites (``Description.cited_kind``):
+        the one spelling every refusal, help line and page line that names
+        the cited run reads (`engines/transport.md` § 3.1).  ``before``, the
+        words a sentence says before the kind where it has its own (*a
+        finished*, *another*); else the kind's article.  A kind that cites
+        nothing is refused."""
+        if self.description.cited_kind is None:
+            raise KindTableError(f"{self.with_article} cites no run")
+        cited = kind(self.description.cited_kind)
+        return (f"{cited.with_article}'s run" if before is None
+                else f"{before} {cited.noun}'s run")
+
+    def citation_said(self) -> str:
+        """WHAT ITS CITATION NAMES, the two kinds `engines/transport.md`
+        § 3.1 states, in words -- *the folder of a finished optimization's
+        run, or a structure pair's .xyz that records its optimization* --
+        the one phrase every refusal, help line and page line that says
+        what to cite reads; the run in it :meth:`cited_run`'s.  A kind that
+        cites nothing is refused."""
+        from .runfiles import PAIRED_SUFFIX
+        run = self.cited_run("a finished")
+        return (f"the folder of {run}, or a structure pair's {PAIRED_SUFFIX} "
+                f"that records its {kind(self.description.cited_kind).noun}")
+
     def engine_label(self, engine: str) -> str:
         """``engine``'s name for this kind: its part's own (*TranSIESTA*),
         else the engine's (`engine_table`), for one it does not run on --
@@ -539,7 +578,8 @@ def _run_of_points(where: str, body: object) -> RunOfPoints:
     said = unknown_keys(body, _POINTS_KEYS)
     if said:
         _refuse(where, said)
-    missing = [k for k in _POINTS_KEYS if k != "steps" and k not in body]
+    missing = [k for k in _POINTS_KEYS
+               if k not in _POINTS_OPTIONAL and k not in body]
     if missing:
         _refuse(where, f"no {', '.join(missing)} -- a run of points states "
                        f"each")
@@ -548,8 +588,8 @@ def _run_of_points(where: str, body: object) -> RunOfPoints:
         if body[key] not in words:
             _refuse(where, f"{key} is {body[key]!r} -- one of "
                            f"{', '.join(words)}")
-    for key in ("declaration", "count", "outcome"):
-        if ":" not in str(body[key]):
+    for key in ("declaration", "count", "outcome", "queue"):
+        if key in body and ":" not in str(body[key]):
             _refuse(where, f"{key} is {body[key]!r} -- a part is "
                            f"\"module:NAME\"")
     steps = body.get("steps") or {}
@@ -564,10 +604,18 @@ def _run_of_points(where: str, body: object) -> RunOfPoints:
         _refuse(where, "steps names a pick and no finish -- a kind that "
                        "picks names the run's end its walk runs once the "
                        "pick finds nothing")
+    if "pick" in steps and "queue" not in body:
+        _refuse(where, "steps names a pick and no queue -- a kind that "
+                       "picks names what is to come, the rule its pick runs")
+    if "queue" in body and "pick" not in steps:
+        _refuse(where, "queue is named and steps names no pick -- what is "
+                       "to come is a picking kind's")
     return RunOfPoints(declaration=str(body["declaration"]),
                        unit=str(body["unit"]), finished=body["finished"],
                        wall=body["wall"], count=str(body["count"]),
                        outcome=str(body["outcome"]),
+                       queue=(str(body["queue"]) if "queue" in body
+                              else None),
                        steps={k: str(v) for k, v in steps.items()})
 
 

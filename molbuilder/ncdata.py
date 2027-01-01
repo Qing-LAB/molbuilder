@@ -79,7 +79,7 @@ except ImportError:                         # beside a job: it travels too
 # TWO WAYS, because this module travels beside the job.
 try:                                        # inside molbuilder
     from .persist import (RESULT_WRITTEN_BY, SchemaMismatch, by_key,
-                          file_label)
+                          file_label, key_places)
     from .structure import Structure
     from .atom_permutation import (ATOM_INDEX_BASE, FIELD_BASE, FIELD_ENGINE,
                                    FIELD_LISTED_BY, FIELD_USER, FIELD_WHY,
@@ -87,7 +87,7 @@ try:                                        # inside molbuilder
     from .persist import json_safe
 except ImportError:                         # beside a job, in a bundle
     from persist import (RESULT_WRITTEN_BY,  # type: ignore[no-redef]
-                         SchemaMismatch, by_key, file_label)
+                         SchemaMismatch, by_key, file_label, key_places)
     from structure import Structure  # type: ignore[no-redef]
     from atom_permutation import (  # type: ignore[no-redef]
         ATOM_INDEX_BASE, FIELD_BASE, FIELD_ENGINE, FIELD_LISTED_BY,
@@ -843,12 +843,32 @@ def checked(path, *, family, error=SchemaMismatch,
     read it, the root's attributes under ``"attrs"`` and each group's under
     its path; the variables' values are the reader's to read from the
     dataset -- so a row on a checked file reads an attribute, or a group;
-    a row on a variable's values is a file read whole (:func:`read_file`)."""
+    a row on a variable's values is a file read whole (:func:`read_file`).
+    A variable the family retires reaches the door with its values alone
+    (:func:`_retired_read`), so it is said with the value it held
+    (`persist.Retired.value_at`; `execution/job-contracts.md` § 6.1b, *The
+    words*) -- nothing else is read."""
     with opened(path, error=error, data=data) as ds:
-        read = by_key(
-            _shaped(ds, _attrs_of, lambda g: dict.fromkeys(g.variables)),
-            family, label=file_label(path), error=error, copy=False)
+        outline = _shaped(ds, _attrs_of, lambda g: dict.fromkeys(g.variables))
+        _retired_read(ds, outline, family)
+        read = by_key(outline, family, label=file_label(path), error=error,
+                      copy=False)
         yield ds, read
+
+
+def _retired_read(ds, outline: Dict[str, Any], family) -> None:
+    """THE VARIABLES ``family`` RETIRES, read into ``outline`` -- a
+    checked file's (:func:`checked`), every other variable named alone --
+    each as :func:`read_variables` hands it, found by the family's own walk
+    of its key paths (`persist.key_places`); a retired attribute is in the
+    outline already."""
+    # EACH GROUP'S VARIABLES, by the table the outline holds them in.
+    group_of = {id(outline["groups"][where]["variables"]): g
+                for where, g in groups(ds)}
+    for key in family.retired:
+        for held, name, _where in key_places(outline, key):
+            if id(held) in group_of:
+                held[name] = _variable(group_of[id(held)], name)
 
 
 def _attrs_of(group) -> Dict[str, Any]:
@@ -969,18 +989,21 @@ def read_variables(group) -> Dict[str, Dict[str, Any]]:
     -- its values as a numpy array (the fill value as written; a record's
     the records it holds, its fill ``None``, § 3a), its attributes but the
     fill value."""
+    return {name: _variable(group, name) for name in group.variables}
+
+
+def _variable(group, name: str) -> Dict[str, Any]:
+    """The variable ``name`` of ``group`` as :func:`read_variables` hands
+    each."""
     group.set_auto_mask(False)
-    out = {}
-    for name, v in group.variables.items():
-        data = np.asarray(v[...])
-        attrs = {k: v.getncattr(k) for k in v.ncattrs() if k != "_FillValue"}
-        if attrs.get("content") == "json":
-            # A RECORD HELD AS TEXT, handed over as the record -- the fill,
-            # the empty string, as None (§ 3a).
-            data = _records(data)
-        out[name] = {"dims": tuple(v.dimensions), "data": data,
-                     "attrs": attrs}
-    return out
+    v = group.variables[name]
+    data = np.asarray(v[...])
+    attrs = {k: v.getncattr(k) for k in v.ncattrs() if k != "_FillValue"}
+    if attrs.get("content") == "json":
+        # A RECORD HELD AS TEXT, handed over as the record -- the fill,
+        # the empty string, as None (§ 3a).
+        data = _records(data)
+    return {"dims": tuple(v.dimensions), "data": data, "attrs": attrs}
 
 
 def values_stated(variable: Mapping[str, Any]) -> Any:

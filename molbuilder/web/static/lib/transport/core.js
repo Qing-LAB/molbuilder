@@ -1368,19 +1368,20 @@ const WORKSPACE_TAG = "transport";
                     ? String(proj.relativeToProjects(path) || "") : path;
             }
             /* THE one pop-out picker (lib/tree-picker.js), taking either
-             * kind of transport.md \u00a7 3.1 -- a finished relaxation run's
-             * folder (a run of ours, launched through jobset), or a
-             * structure pair's .xyz -- and the describe seam classifies each
+             * kind of transport.md \u00a7 3.1 -- the folder of a finished
+             * optimization's run (a run of ours, launched through jobset), or
+             * a structure pair's .xyz -- and the describe seam classifies each
              * selection so the meta line answers before you confirm. */
             import("../tree-picker.js").then(function (mod) {
                 return mod.pickPath({
                     title: "Cite the relaxed junction",
-                    hint: "Pick the finished relaxation RUN of the "
-                        + "junction (<calculation>/<NN>_<stage>/run-<n>, "
-                        + "launched through jobset), or a structure pair's "
-                        + root.molbuilder.projects.pairedSuffix()
+                    // WHAT TO CITE, as the page's route hands it from
+                    // the kind table (`data-citation-said`).
+                    hint: "Pick the junction: " + btn.dataset.citationSaid
                         + " -- a frame set's included -- or a transport "
-                        + "calculation's folder, to reuse it.  \u25b8 expands.",
+                        + "calculation's folder, to reuse it.  A run's "
+                        + "folder is <calculation>/<NN>_<stage>/run-<n>, "
+                        + "launched through jobset.  \u25b8 expands.",
                     mode: "any",
                     describe: function (path) {
                         return _describeAttempt(toRel(path), false)

@@ -242,7 +242,7 @@ def read_optical_data(path) -> Dict[str, Any]:
     """A SIESTA vibration's optical calls, ``<label>.optical.nc``, back as
     the payload it was written from (`spectra.optical_data.
     read_optical_data`): each frame's eps2 over the photon energies and
-    spin, its state, mode and side, its Fermi level and a molecule's
+    spin, its mode and side, its Fermi level and a molecule's
     HOMO-LUMO gap per spin channel (``fermi_level_ev``,
     ``homo_lumo_gap_ev``, ``None`` where not recorded), the optical deck's
     settings and text,
@@ -296,8 +296,9 @@ def raman_view(path, *, laser_nm: float, broaden_ev: "float | None" = None,
     as the run it names, said first in the view's ``said`` and in what that
     run then refuses (`vibration_frames.NamedResult.refusals_name_the_run`)
     -- its ``<label>.spectra.json`` or its data file
-    ``<label>.spectra.nc``, told apart by the motion toolkit's one rule
-    (`vibration_frames.result_file_of`), as :func:`vibration` tells them;
+    ``<label>.spectra.nc`` in its run, told apart by the motion toolkit's
+    one rule (`vibration_frames.result_file_of`), as :func:`vibration`
+    tells them, a copy in no run refused, its way on said;
     ``laser_nm`` the laser's wavelength, ``broaden_ev`` the electronic
     broadening -- the run's own when unsaid, never below it;
     ``activity_share`` the share of the strongest real mode's strength each
@@ -307,15 +308,21 @@ def raman_view(path, *, laser_nm: float, broaden_ev: "float | None" = None,
     given, read from the run itself -- the whole spectra when unsaid, never
     above the run's own cutoff (`engines/vibration-raman.md` § 3); from the
     optical calls' data file beside the result, both files named with their
-    sha256 in ``derived_from``."""
+    sha256 in ``derived_from``; each side with no spectrum said as the
+    run's calls answer it (`engines/vibration-raman.md` § 2)."""
     from dataclasses import replace
+    from .siesta.vibration_phases import side_states
     from .spectra.raman import raman_view_of
     from .vibration_frames import result_file_of
     named = result_file_of(path)
     with named.refusals_name_the_run():
         view = raman_view_of(named.path, laser_nm=laser_nm,
                              broaden_ev=broaden_ev,
-                             activity_share=activity_share, cut_ev=cut_ev)
+                             activity_share=activity_share, cut_ev=cut_ev,
+                             states=side_states(
+                                 named.reading.rows
+                                 if named.reading is not None else ()),
+                             run_state=named.run_state)
     return replace(view, said=(*named.said, *view.said))
 
 
@@ -482,8 +489,8 @@ def export(calculation, to, *, fmt: str = "netcdf", **asks):
     ``said`` what it holds without, and how to get it, a sentence each.  A path
     that is not there is refused (``FileNotFoundError``); one that lies in no
     calculation -- a result file copied out of its run -- has no export, and is
-    read alone, by its own reader (:func:`read_spectra_data`,
-    :func:`vibration`, :func:`parse`): refused in the calculation door's words,
+    read alone, as a record, by its own reader (:func:`read_spectra_data`,
+    :func:`parse`): refused in the calculation door's words,
     as the command and the page say it (``NotACalculation``, a ``ValueError``;
     `calculation.at`).
 
@@ -510,8 +517,8 @@ def infrared_view(path, *, direction=None, partition=None,
     (`spectra.infrared`): ``path`` a folder of the vibration calculation
     -- its run's, read as that run, or another, read as the run it names,
     said first in the view's ``said`` and in what that run then refuses --
-    its ``<label>.spectra.json`` or its data file ``<label>.spectra.nc``,
-    told apart by the motion
+    its ``<label>.spectra.json`` or its data file ``<label>.spectra.nc`` in
+    its run, told apart by the motion
     toolkit's one rule (`vibration_frames.result_file_of`), as
     :func:`vibration` and :func:`raman_view` tell them, and read through
     the result's own reader
@@ -535,7 +542,8 @@ def infrared_view(path, *, direction=None, partition=None,
         view = infrared_view_of(read_vibration_result(named.path),
                                 **_said(direction=direction,
                                         partition=partition,
-                                        activity_share=activity_share))
+                                        activity_share=activity_share),
+                                run_state=named.run_state)
     return replace(view, said=(*named.said, *view.said))
 
 
@@ -667,7 +675,9 @@ def vibration(path):
     its result's sha256 and frame 0's relaxation record with it, and ``v.said``
     which run was read where the folder was not its own, said first too in what
     that run then refuses), or ``<label>.spectra.json`` or its data file
-    ``<label>.spectra.nc``, read through the result's own reader
+    ``<label>.spectra.nc`` in its run -- a copy in no run refused, read as a
+    record by :func:`read_spectra_data` or :func:`parse` -- read through the
+    result's own reader
     (`sidecars.spectra.read_vibration_result`), ``v.result_sha256`` the JSON's
     either way: ``v.modes[6]`` is mode 7, each its frequency and the values the
     record stores of it -- the zero-point amplitude and displacement, the

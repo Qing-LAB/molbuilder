@@ -24,20 +24,25 @@ ROLE    the one table of the phases (:data:`PHASES`): what each phase's
         (:func:`continues_from`, the kind table's ``continues``); why a
         *Refine Raman* stage is a job of its own (:func:`own_job_words`,
         ``own_job``); what is to come -- the optical calls the pick
-        would run, in order, by the stage's ``raman-order`` and its *Raman
-        for* (:func:`queue_of`, the declaration's ``queue`` part, and the
-        pick's own rule on the job), its last pick recorded in the run's
-        index (:func:`recorded_next`); a stage's weights read and written
+        would run, in order, by the stage's ``raman-order`` as it is now and
+        its *Raman for* (:func:`queue_of`, the kind table's ``queue`` part:
+        the pick's rule, composed wherever what is to come is said), its
+        last pick recorded in the run's index (:func:`recorded_next`); a
+        stage's weights read and written
         (:func:`stage_weights`, :func:`write_stage_weights`) and each
-        mode's state and place (:func:`mode_queue`).  The index
+        mode's state and place (:func:`mode_queue`); each optical call's
+        state, by its mode and side (:func:`side_states`).  The index
         itself, its stamps and its rules are every run of points'
         (`runpoints`).
 USED-BY prep, through the rung (`spectra.siesta_rung`) and the engine's seam
         (`siesta.seam`: the phase a deck plays); `siesta.vibration_deck`;
         `siesta.engine_input` (``FC.First``, set aside from the same
         calculation);
-        `spectra.vibration_points`; `spectra.siesta_vibration`;
-        `spectra.raman` (a side's words, the states' one order);
+        `spectra.vibration_points`; `spectra.siesta_vibration` (each
+        call's state too, for the Raman phase); `spectra.raman` (a side's
+        words, the states' one order); each call's state
+        (:func:`side_states`) for the Raman view -- the Spectra page's load,
+        `postprocess`, `spectra.export` and `spectra.raman_stages`;
         `spectra.displacement_sweep`, `spectra.raman_stages` and
         `vibration_frames` (a run's force-constant call, and its
         relaxation call -- `spectra.raman_stages` each mode's state and
@@ -49,8 +54,8 @@ USED-BY prep, through the rung (`spectra.siesta_rung`) and the engine's seam
         `tools/make_example_runs.py` (the calls a carried example keeps);
         the kind table's ``phases``, ``carried``, ``continues`` and
         ``own_job`` (the ladder and the grouping, of a description's stages
-        and of a plan's rows) and ``count`` (the monitor and `status`,
-        through the index's part)
+        and of a plan's rows), ``count`` and ``queue`` (the pick, the
+        monitor and `status`, through the index's parts)
 """
 from __future__ import annotations
 
@@ -449,9 +454,13 @@ def queue_of(rows, facts, stage_dir) -> Queue:
     job; `continuation.point_rows` here), each ``ended`` and ``picked`` as they
     stand; beside each optical call its mode's weight and where that comes
     from, and what is to come of it in words (``coming``: *weight 2 (its line),
-    next*; *weight 0 (Raman for), off*).  The one composer: the pick's step on
-    the job (`spectra.siesta_vibration`) and the declaration's ``queue`` part
-    here.  It travels and reads nothing but the stage's file."""
+    next*; *weight 0 (Raman for), off*).  The one composer, the kind table's
+    ``queue`` part, asked each time what is to come is said: on the job
+    through `runpoints.rows_and_queue` -- the pick's step
+    (`spectra.siesta_vibration`), the monitor's line and every event's count
+    -- and here through the record's part (`continuation.points_state`,
+    launch's dry pick, a stage not planned yet).  It travels and reads
+    nothing but the stage's file."""
     weights, _skipped = stage_weights(Path(stage_dir))
     calls = [{"rel": r["rel"], "mode": r.get("mode"), "side": r.get("side"),
               "frequency_cm1": r.get("frequency_cm1"),
@@ -525,6 +534,22 @@ def mode_queue(calls) -> List[Dict[str, Any]]:
                     "raman_for": lead.get("raman_for"),
                     "state": state, "place": place})
     return out
+
+
+def side_states(rows) -> Dict[Tuple[Optional[int], int], str]:
+    """EACH OPTICAL CALL'S STATE AS THE RUN'S CALLS ANSWER IT
+    (`engines/vibration-raman.md` § 2, § 3.2; `execution/running-a-job.md`
+    § 4.2) -- by its mode and side, the equilibrium ``(None, 0)``, each its
+    point's own word (`runpoints.state_word`) -- of ``rows``: the rows of
+    the run's one reading on this machine (`continuation.PointsReading`'s:
+    a call its ended walk never reached *not run*), or the job's rows
+    (`runpoints.rows_of`); ``()`` for a run of one, no call's state, each
+    such side *not ended* where a view says it; every door hands its run's.
+    What the Raman view says a side with no result by, and the modes
+    computed are counted by (`results.modes_computed`)."""
+    return {(int(r["mode"]) if r.get("mode") is not None else None,
+             int(r.get("side") or 0)): state_word(r)
+            for r in rows if r.get("phase") == OPTICAL}
 
 
 def write_stage_weights(stage_dir: Path, weights) -> Path:
@@ -613,12 +638,12 @@ def count_words(rows, facts) -> str:
     run walks it (``facts``' ``phases``), *after fc* -- or, its planning
     done and recorded (``facts``' ``selection``), *no call planned*; then,
     from the rows' turns (§ 1.2, *The kind's pick*, rule 4), the next call
-    -- the first by its turn that has not started -- with its mode's
+    -- the first by its turn -- with its mode's
     weight, and how many modes on are left: after the walk ends, as a
     launch again would run them.  ``rows`` are the job's
-    (`runpoints.rows_of`, its turns the last pick's) or `status`'s
-    (`continuation.points_state`, its turns composed from the file as it
-    is now)."""
+    (`runpoints.rows_and_queue`) or `status`'s (`continuation.points_state`)
+    -- their turns composed from the stage's file as it is now, on either
+    side."""
     phases = tuple((facts or {}).get("phases") or ())
     parts: List[str] = []
     by: Dict[str, list] = {}
@@ -656,14 +681,11 @@ def count_words(rows, facts) -> str:
             parts.append(f"{p.name} {n_done} of {len(got)} {DONE}"
                          + (f" ({', '.join(notes)})" if notes else ""))
     # WHAT IS TO COME, from the rows' turns (`engines/vibration-raman.md`
-    # § 3.1, item 5): the first by its turn that has not started, in its own
-    # words with its mode's weight, and the modes on with a call still to come.
-    # By its turn alone: on the job a turn is the last pick's, the calls
-    # started out; here the composer's -- for an ended walk, what a launch
+    # § 3.1, item 5): the first by its turn, in its own words with its mode's
+    # weight, and the modes on with a call still to come -- a call the pick
+    # named has none.  By its turn alone: for an ended walk, what a launch
     # again would run, whatever each call's state now.
-    coming = sorted((r for r in rows if r.get("turn") is not None
-                     and not r.get("started")
-                     and r.get("state") != "running"),
+    coming = sorted((r for r in rows if r.get("turn") is not None),
                     key=lambda r: int(r["turn"]))
     if coming:
         first = coming[0]
@@ -797,7 +819,8 @@ __all__ = ["RELAX", "FC", "OPTICAL", "FROM_STRUCTURE", "FC_FIRST", "FC_LAST",
            "point_entry", "count_words", "run_size_words",
            "force_constants_call", "relaxation_call", "LEFT_OUT_WHY",
            "raman_for", "queue_of", "recorded_next", "stage_weights",
-           "MODE_STATE_ORDER", "mode_queue", "write_stage_weights"]
+           "MODE_STATE_ORDER", "mode_queue", "side_states",
+           "write_stage_weights"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

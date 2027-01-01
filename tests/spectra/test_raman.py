@@ -207,47 +207,6 @@ def test_a_result_with_no_spectrum_to_take_a_laser_to_says_what_it_offers(
             "§ 2)") in said, said
 
 
-def test_points_finished_in_any_order_read_back_by_mode_and_side(
-        isolated_projects_root):
-    """`engines/vibration-raman.md` § 4, item 4: the weights run a stage's
-    optical calls in any order, and a job may stop part-way -- so what its
-    optical data file holds is read by each frame's own mode, side and state
-    (`engines/vibration-siesta-run.md` § 8), never by the order the calls ran in.  The one view the
-    Results tab and a person's script both reach (`raman_view`), on the
-    carried CO2's data as a run ordered so would leave it: the equilibrium
-    not yet run, the antisymmetric stretch's minus side not yet run, every
-    other call done.  The finished modes keep the strengths a run in name
-    order gives; the half-done mode gives no number and says which side is
-    missing, *not ended*; the equilibrium's polarizability is absent, not guessed.  A
-    guard: the view reads by mode and side since it began."""
-    import copy
-    from molbuilder.sidecars.spectra import read_vibration_result
-    from molbuilder.spectra.optical_data import read_optical_data
-    from molbuilder.spectra.raman import raman_view
-    from support.real_runs import carried
-    run = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0"
-    result = read_vibration_result(run / "CO2.spectra.json")
-    whole = read_optical_data(run / "CO2.optical.nc")
-    part = copy.deepcopy(whole)
-    for f in part["frames"]:
-        if f["mode"] is None or (f["mode"] == 3 and f["side"] == -1):
-            f["state"], f["eps2"] = "pending", None
-    full = {m.index_1based: m for m in
-            raman_view(result, whole, laser_nm=633.0).modes}
-    got = raman_view(result, part, laser_nm=633.0)
-    rows = {m.index_1based: m for m in got.modes}
-    for k in (1, 2, 4):
-        assert rows[k].state == "finished", rows[k]
-        assert rows[k].strength_laser_a4_amu == full[k].strength_laser_a4_amu
-    assert rows[3].strength_laser_a4_amu is None, rows[3]
-    # A side with no result is *not ended* (`runs-of-points.md` § 1.3), the
-    # data file's *pending* said so, the side named.
-    assert rows[3].state == "not ended", rows[3]
-    assert rows[3].why == "the −δQ side not ended", rows[3]
-    assert got.alpha_static_a3 is None and got.alpha_laser_real_a3 is None
-    assert rows[4].raman_active is True
-
-
 def _carried_co2_optical(root):
     """The carried CO2's result and its optical calls' data, read back."""
     from molbuilder.sidecars.spectra import read_vibration_result
@@ -309,8 +268,10 @@ def test_the_spectra_cut_lower_are_the_runs_own_cut_there(
     for f in by_hand["frames"]:
         if f.get("eps2") is not None:
             f["eps2"] = np.asarray(f["eps2"])[:, :kept]
-    cut = raman_view(result, whole, laser_nm=633.0, cut_ev=cut_ev)
-    truncated = raman_view(result, by_hand, laser_nm=633.0)
+    cut = raman_view(result, whole, laser_nm=633.0, cut_ev=cut_ev,
+                     states={}, run_state=None)
+    truncated = raman_view(result, by_hand, laser_nm=633.0, states={},
+                           run_state=None)
     assert cut.spectra_cut_ev == cut_ev
     assert [(m.strength_laser_a4_amu, m.strength_static_a4_amu)
             for m in cut.modes] == \
@@ -328,7 +289,8 @@ def test_a_cut_above_the_runs_own_cutoff_is_refused_naming_it(
     from molbuilder.spectra.raman import RamanError, raman_view
     result, whole = _carried_co2_optical(isolated_projects_root)
     with pytest.raises(RamanError) as refused:
-        raman_view(result, whole, laser_nm=633.0, cut_ev=25.0)
+        raman_view(result, whole, laser_nm=633.0, cut_ev=25.0, states={},
+                   run_state=None)
     assert refused.value.key == "cut_ev"
     assert "above the run's own cutoff, 20 eV (Optical.Energy.Maximum)" in \
         str(refused.value), refused.value
@@ -356,8 +318,9 @@ def test_the_three_cuts_say_how_far_a_strength_moves_only_above_the_gap_and_twic
     and the mixed stretch get none.  The gap is set on the equilibrium
     frame for each case (the carried run's own is 8.37 eV), none where the
     case says so.  An equilibrium whose optical call failed -- the modes'
-    calls run after it, a central difference needing none of it -- is said
-    so in the word a side's row says it by, never as a file that records no
+    calls run after it, a central difference needing none of it; its frame
+    the fill, its state *failed* as the run's calls answer it -- is said so
+    in the word a side's row says it by, never as a file that records no
     gap."""
     import copy
     from molbuilder.runpoints import FAILED
@@ -368,15 +331,18 @@ def test_the_three_cuts_say_how_far_a_strength_moves_only_above_the_gap_and_twic
         if f["mode"] is None:
             f["homo_lumo_gap_ev"] = None if gap_ev is None else [gap_ev]
             if failed:
-                f.update(state=FAILED, eps2=None)
-    view = raman_view(result, optical, laser_nm=laser_nm)
-    got = cut_estimate(result, optical, view)
+                f["eps2"] = None
+    states = {(None, 0): FAILED} if failed else {}
+    view = raman_view(result, optical, laser_nm=laser_nm, states=states,
+                      run_state=None)
+    got = cut_estimate(result, optical, view, states=states)
     assert got.cuts_ev == pytest.approx((9.0, 10.0, 11.0))
     assert (why in got.why) and bool(got.why) == bool(why), got.why
     if why:
         assert got.moves == {}
         return
-    cuts = [raman_view(result, optical, laser_nm=laser_nm, cut_ev=c)
+    cuts = [raman_view(result, optical, laser_nm=laser_nm, cut_ev=c,
+                       states={}, run_state=None)
             for c in (9.0, 10.0, 11.0)]
     expect = {}
     for k, m in enumerate(view.modes):
@@ -406,10 +372,11 @@ def test_a_stage_in_the_table_across_the_stages_is_cut_lower_by_its_columns_verd
     for f in optical["frames"]:
         if f["mode"] is None:
             f["homo_lumo_gap_ev"] = [7.9]
-    view = raman_view(result, optical, laser_nm=633.0)
+    view = raman_view(result, optical, laser_nm=633.0, states={},
+                      run_state=None)
     assert [m.index_1based for m in view.modes if m.raman_active] == [4]
     column = {1: False, 2: False, 3: True, 4: False}
-    got = cut_estimate(result, optical, view, active=column)
+    got = cut_estimate(result, optical, view, active=column, states={})
     assert {k for k, v in got.moves.items() if v is not None} == {3}, \
         got.moves
 

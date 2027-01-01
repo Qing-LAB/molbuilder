@@ -289,8 +289,10 @@ its SCF on purpose (`MaxSCFIterations 3`, `SCF.MustConverge .false.`) ends
 perfectly well without converging, and a parser that graded it would refuse to
 show data it holds.
 
-**P-S1 — `run_state` answers HOW THE RUN ENDED.** It is a fact about the
-process, drawn from markers in the file. It is not a grade. The vocabulary is
+**P-S1 — `run_state` answers WHAT THE FILE SAYS OF ITS RUN'S END.** It is the
+engine's own markers in the file — one piece of the evidence the run's state is
+read from ([`execution/running-a-job.md`](?doc=execution/running-a-job.md)
+§ 4.2), never the run's state. It is not a grade. The vocabulary is
 closed, and each run-output role (§ 5.5) states it its own way:
 
 | value | means | SIESTA-family `.out` | PySCF stdout `.pyscf.log` | progress log `.molwatch.log` |
@@ -396,8 +398,8 @@ words are `parse/engines/transiesta.py`'s):
   2026-10-28: a Raman call two hours into it read* periodic SCF iteration
   6*)*.
 
-`_run_ending.CONCLUDED` — `ended`, `stopped`, `out_of_memory` — is *the run is
-over*: `ended` with `FAILED_STATES`, the two states the SIESTA family's fatal
+`_run_ending.CONCLUDED` — `ended`, `stopped`, `out_of_memory` — is *the file
+states its end*: `ended` with `FAILED_STATES`, the two states the SIESTA family's fatal
 markers name (`siesta_grammar.FATAL_MARKERS`), which every reader asks for
 *did it fail?*.
 
@@ -495,8 +497,24 @@ rule of its own: each name hands its question to the doors that own it** —
 named in the layer's help — and returns their answer, at most joining two (a data
 file and its atom index map; a structure in your order and that order's
 map) — a keyword unsaid left to its owner's default, never a copy of it.
-Every file it
-opens, it opens through the one door, one access, one handle
+**Two kinds of door** *(the person, 2026-12-31: "reading a .json outside a
+result dir without any sign of additional information is simply not the
+right way to do it. the user would have to work with his own parser or read
+the raw record")*: **a run's doors** — `vibration`, `infrared_view`,
+`raman_view`, `outermost_move` and the frame-set doors — read a result in
+its run, a run's folder or a result file at its root or in a folder below
+it, and refuse a result file in no run by name, the way on said
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1,
+`vibration_frames.result_in_its_run`), and `export` takes a run by a folder
+or a file of its calculation, a path in no calculation refused
+([`model/datafiles.md`](?doc=model/datafiles.md) § 5a); **the record
+readers** — `parse` and the data files' readers, `read_*_data`
+(`read_spectra_data`, `read_optical_data`, `read_raman_data`,
+`read_transport_data`, `read_steps_data`, `read_chart_data`) — read any
+file as the record it is, wherever it lies, and say nothing of a run;
+`read_steps` reads a run's steps, a run's door too, and `read_raman_order`
+a stage's `raman-order`. Every file the layer opens, it opens
+through the one door, one access, one handle
 ([`model/datafiles.md`](?doc=model/datafiles.md) § 4, *One door for every
 NetCDF file*). It imports with the notebook env's packages alone
 ([`web/jupyter.md`](?doc=web/jupyter.md) § 7), and the worked examples are
@@ -1398,20 +1416,21 @@ old projects").*
 
 ### 5b.1 The relaxation record — what the run says about its final geometry
 
-`contract.relaxation_of(output, source=…)` reads back **what the run did to the
-geometry it left**, from the run output a viewer has open — the
+`contract.relaxation_of(output, source=…, run_state=…)` reads back **what the
+run did to the geometry it left**, from the run output a viewer has open — the
 `info.relaxation` block:
 
 | key | what it is |
 |---|---|
 | `engine` · `source` | which engine ran, and the output file the numbers were read from, **named so it names its run** (note 1) |
-| `said` | the record in words, naming its run — *Relaxed on SIESTA in P/…/03_fine/run-0 to 0.0100 eV/Å in 45 geometry step(s).* — composed by its writer (`contract.relaxation_record_said`), the clause the vibration's check says of it too (`contract.relaxation_record_words`, [`engines/vibration.md`](?doc=engines/vibration.md) § 2.2); MolView's Metadata page (a long line in full on hover) and the spectrum viewer's *Relaxation* row show them as written |
+| `said` | the record in words, naming its run — *Relaxed on SIESTA in P/…/03_fine/run-0 to 0.0100 eV/Å in 45 geometry step(s).*; a target not reached says, where its run had not finished, how it stood, in the one wording of a run's state said beside what it holds (`job.its_run_words`) — *…against a target of 0.0100 eV/Å in 12 geometry step(s), not reaching it; its run: failed* — or, for a file no run of ours holds that shows no ending, the record's own words, joined the same way, *; its output shows no ending* (`contract.OUTPUT_NO_ENDING`) — composed by its writer (`contract.relaxation_record_said`), the clause the vibration's check says of it too (`contract.relaxation_record_words`, [`engines/vibration.md`](?doc=engines/vibration.md) § 2.2); MolView's Metadata page (a long line in full on hover) and the spectrum viewer's *Relaxation* row show them as written |
 | `n_steps` | the geometry steps the run took (the last frame's step index) |
 | `force_tolerance_ev_ang` | the run's **own** criterion, as the engine echoed it — `convergence_targets.max_force_tol_eV_per_A`, by the log's one rule (`trajectory_log.keys.targets_of`) |
 | `max_force_ev_ang` · `max_force_free_ev_ang` | the last step that reported forces: the **largest absolute Cartesian component** over every atom, and over the atoms the run **moved** — the held set excluded, from that step's per-atom forces (the engine's own `Max` / `Max … constrained` lines, which are that same component, when the step carries no per-atom block). The component, not a per-atom norm: it is what SIESTA's `MD.MaxForceTol` tests and what both read-backs judge by; a norm would call a run the engine converged "not converged" by up to √3 |
 | `held_atom_keys` | the atoms the run held (`runtime_info.frozen_atoms`), as their `Structure.geometry_lines()` — element and rounded position — which is how a consumer compares held sets, because a deck's copy may list the atoms in another order. The record names atoms by their lines, never by an atom index: an index in a reordered run's engine order would outlive a restore |
 | `converged` | the moved atoms' largest component within the run's tolerance (when a run held nothing the two figures are one figure). A run whose last step reports no force at all has no record |
-| `run_state` | how the run ended (§ 2b) |
+| `run_state` | how its run stood when the record was read, in the run door's words ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2), handed by the writer's caller, which asks it before the output is read (`runs.state_of`, by the run's view, note 1); absent where no run of ours holds the file read, or where the record is written beside a job (a SIESTA vibration's, from its `relax` call). A record with no `file_ending` is an older one, its `run_state` the file's own ending ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) — read so, and so written as its `file_ending` by a writer that carries it into a file of today (`contract.ending_stated`: the SIESTA finish, a `relax` call taken over from an older run) |
+| `file_ending` | what the output file itself says of its end (§ 2b's `run_state`) — a fact of the file, one piece of evidence for its run's state, never read as it |
 | `geometry_sha256` | the **last frame's** `Structure.geometry_fingerprint()` — sha256 over the **sorted** `geometry_lines()` (element and position rounded to a millionth of an ångström, negative zero folded), so it is the same whatever order a copy lists the atoms in — so a consumer can tell whether the coordinates in front of it are the ones this record is about. A rigid shift is not folded in: a pair exported from a run carries the run's cell, and no deck shifts a structure that states one |
 | `edited_by_hand` | *absent* as the run wrote it; the time a person changed the record on MolView's Metadata page ([`web/molview.md`](?doc=web/molview.md) § 8.4a) — from then on its values are the person's word, not the run's, and the relaxation check says so. The contract (`info.calculation`) is stamped the same way |
 
@@ -1442,7 +1461,8 @@ geometry it left**, from the run output a viewer has open — the
     *02_freq/run-0/relax/CO2_02_freq.out*), read in that calculation's own
     result.
 
-  The writer's caller hands the name; `parse/` asks no door.
+  The writer's caller hands the name and its run's state; `parse/` asks no
+  door.
 
 **The file a viewer has open, or `None`.** The record is read from the output
 its caller hands it — the run door's choice for a folder (`runs.openable`,
@@ -1454,8 +1474,9 @@ force tolerance and has **no record**; no output, or one that does not parse,
 is `None`, never a guess.
 
 **Read once per load.** The trajectory viewer's load hands the file it opened
-and its parse on (`run_info(named=…, deck=…, output=path, traj=parse)`, which
-asks `relaxation_of(path, source=named(path), traj=parse)`) and composes the
+and its parse on (`run_info(named=…, deck=…, output=path, traj=parse,
+run_state=…)`, which asks `relaxation_of(path, source=named(path), traj=parse,
+run_state=…)`) and composes the
 run's view once, for
 the structure envelope it answers with; the record parses the
 file itself only for a caller that has not (the codec's read of an engine's

@@ -107,7 +107,7 @@ from ..runfiles import PYSCF_BUNDLE
 from ..template import setting_label
 from ..spectra.result_keys import FORCE_CONSTANTS_KEY
 from ..spectra.results import (PHASE_COMPLETE, PHASE_EMPTY,
-                               PHASE_NOT_REQUESTED, PHASE_RUNNING,
+                               PHASE_NOT_REQUESTED,
                                ROUTE_FINITE_DIFFERENCE, ROUTE_NONE,
                                SCHEMA_VERSION)
 from ..spectra.selection import frequency_range_words
@@ -305,7 +305,6 @@ def _emit_constants(cfg: "VibrationConfigView",
     out.append("# Phase status vocabulary -- molbuilder.spectra.results's,")
     out.append("# so the on-disk JSON round-trips into the typed SpectraResults.")
     out.append(f"PHASE_EMPTY    = {PHASE_EMPTY!r}")
-    out.append(f"PHASE_RUNNING  = {PHASE_RUNNING!r}")
     out.append(f"PHASE_COMPLETE = {PHASE_COMPLETE!r}")
     out.append(f"PHASE_NOT_REQUESTED = {PHASE_NOT_REQUESTED!r}   # never asked for; terminal (vibration.md 4.9)")
     out.append("")
@@ -562,8 +561,9 @@ def _emit_frozen_mask() -> List[str]:
 
 def _emit_initial_state() -> List[str]:
     """Initialise the in-memory SpectraResults-shape dict and write the
-    first checkpoint, every phase still to come -- the equilibrium SCF
-    opens the frequencies' phase (`engines/vibration.md` § 4.9)."""
+    first checkpoint, every phase asked still *empty* -- which phase is
+    underway is the run's state, never a flag (`engines/vibration.md`
+    § 4.9)."""
     out: List[str] = []
     out.append("# ============================================================")
     out.append("#  Initial state -- write before any heavy compute")
@@ -731,9 +731,10 @@ def _emit_equilibrium_scf(cfg: "VibrationConfigView", names) -> List[str]:
     from .script_input import SIDECAR_NAME
     out.append(f"    ELEMENTS, COORDS_EQ_ANG, {SIDECAR_NAME})")
     out.append("state.pop('frozen_atom_idxs', None)")
-    out.append("# THE EQUILIBRIUM SCF OPENS THE FREQUENCIES' PHASE, which the")
-    out.append("# harmonic analysis closes (engines/vibration.md 4.9).")
-    out.append("state['phase_frequencies'] = PHASE_RUNNING")
+    out.append("# THE EQUILIBRIUM AND ITS STRUCTURE, written: the")
+    out.append("# frequencies' phase stays empty until the harmonic analysis")
+    out.append("# holds it; which phase is underway is the run's state")
+    out.append("# (engines/vibration.md 4.9).")
     out.append("_mb_write_spectra_payload(state, JSON_PATH)")
     out.append("print(f'Equilibrium SCF: E = {E_eq:.10f} Ha; HOMO index = {HOMO_IDX}')")
     out.append("")
@@ -1115,11 +1116,6 @@ def _emit_raman_block(cfg: "VibrationConfigView") -> List[str]:
     out.append("# polarizability's central difference projected on each mode, Placzek's")
     out.append("# activity, the unit factor -- is engines/vibration.md 4.6.")
     out.append("print('=== Phase 3: Raman activities ===')")
-    out.append("state['phase_raman'] = PHASE_RUNNING")
-    if cfg.compute_ir:
-        # the dipole rides along the same displaced points (vibration.md 4.9)
-        out.append("state['phase_ir'] = PHASE_RUNNING")
-    out.append("_mb_write_spectra_payload(state, JSON_PATH)")
     out.append("")
     out.append("# The polarizability is pyscf-properties' analytic CPHF one")
     out.append("# (`mf.Polarizability().polarizability()`), which the PySCF env")
@@ -1230,8 +1226,6 @@ def _emit_es_loop() -> List[str]:
     out.append("# each node, for the electron-vibration coupling and the levels'")
     out.append("# average over the state [Galperin2007, Frederiksen2007].")
     out.append("print('=== Phase 4: the probe -- per-mode electronic structure ===')")
-    out.append("state['phase_es'] = PHASE_RUNNING")
-    out.append("_mb_write_spectra_payload(state, JSON_PATH)")
     out.append("")
     # Which modes: molbuilder's own selector, imported from mb_pyscf.pyz at
     # the top of the deck (`engines/pyscf.md` § 3).

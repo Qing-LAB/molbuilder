@@ -54,7 +54,7 @@ by a second reader: it is that composition on its grid, for analysis.
 | `<label>.transport.nc` | every result of a transport calculation, in groups: the junction, each stage, each point and its device run, and the summary across the points | `jobset summarize task`; an export composes the same file | `molbuilder/transport-data@15` | [`engines/transport-results.md`](?doc=engines/transport-results.md) · § 9.1 |
 | `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer, at every write on both engines | `molbuilder/spectra-data@15` — every version from its version floor ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b), molbuilder 2.72.3, read by key, § 9.0.8 | [`engines/vibration.md`](?doc=engines/vibration.md) § 6.10, *The data file* · § 9.2 |
 | `<label>.TBT.digest.nc` (`.TBT_UP` / `.TBT_DN`) | a TBtrans data file's DOS per orbital, k-averaged once and kept | the reading of the `.TBT.nc` beside it | `molbuilder/tbt-digest@5` | [`model/parse.md`](?doc=model/parse.md) § 5e · § 9.6 |
-| `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read — the Raman step among them: what the Raman phase has done so far | the run's own steps around its SIESTA calls (§ 9.0.7) | `molbuilder/optical-data@6` — every version from its version floor, molbuilder 2.72.3, read by key, § 9.0.8 | [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8 · § 9.3 |
+| `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read — the Raman step among them: every call computed so far | the run's own steps around its SIESTA calls (§ 9.0.7) | `molbuilder/optical-data@6` — every version from its version floor, molbuilder 2.72.3, read by key, § 9.0.8 | [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8 · § 9.3 |
 | `<label>.optimization.nc` · `<label>.steps.nc` | a calculation's runs and their steps (§ 9.5): every step its runs finished on one grid — each atom's position and force, its charges where the run printed them, the energy, the stress, the largest force — each step's SCF cycles, and each run's own record: whether it converged, how it ended; an optimization's data file, and a vibration's runs beside its own data files | an export alone (`stepsdata`, through `optimization.export` and `spectra.export`), never into the calculation | `molbuilder/run-steps@2` | [`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md) § 6, [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md) § 7, § 9 · § 9.5 |
 | `<label>.<chart>.nc` | what one chart on the Results page draws, as drawn: each curve of each tag, the thresholds, what the person had chosen | an export alone (`chartdata`, `POST /api/export/chart`), never into the calculation | `molbuilder/chart-data@1` | [`web/results.md`](?doc=web/results.md) § 1.2 · § 9.7 |
 | `<label>.raman.nc` | a SIESTA vibration's Raman view at the laser, width and share a person named — per mode computed `∂α/∂Q` and the strength, at the laser and static, its push and its verdict, the cut, the share it is of and the Raman step, and the equilibrium `α`; what it was derived from by name and sha256 — the result, `<label>.spectra.json`, and the optical calls' data file | an export alone (`spectra.export`), never into the calculation | `molbuilder/raman-view@6` | [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2 · § 9.4 |
@@ -536,7 +536,10 @@ of the two doors that read the file by its family:
 
 - `ncdata.checked` — its outline: groups, attributes and the variables'
   names, the values the reader's to read — so a row there reads an attribute
-  or a group;
+  or a group — and the values of each variable its family retires alone, so
+  its note says the value it held
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b,
+  *The words*): the optical calls' `/frames/state`;
 - `ncdata.read_file` — read whole (§ 4), so a row there reads a variable's
   values: the Raman view's, whose share a view before version 6 states none
   of.
@@ -548,7 +551,8 @@ schema convention for every record and every data file:
 - one written before its version floor (§ 9.0.8) is refused with its way on;
 - **a file of any version since is read by key** — its root attributes, its
   groups' attributes and its variables' names, and where it is read whole
-  their values (`ncdata.read_file(…, family=)`), asked of `persist.by_key`:
+  their values (`ncdata.read_file(…, family=)`), a retired variable's on
+  either door, asked of `persist.by_key`:
   a variable absent is said missing; one whose meaning changed since the
   file's version is taken by its row of
   [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b (converted, worked out again from the file, or left out
@@ -1162,7 +1166,7 @@ flowchart LR
   at every write of the result. A SIESTA run writes them from molbuilder's
   own steps around its SIESTA calls: the force constants' record step
   writes the result and its data file, the modes in them, and — where it
-  planned optical calls — the optical calls' file, every call pending; each
+  planned optical calls — the optical calls' file, no call computed yet; each
   optical call's record step rewrites the optical calls' file alone; the
   run's finish step writes them all final. Which step writes what, and when, is
   [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3. The
@@ -1552,8 +1556,8 @@ where the result states none: the carried CO₂'s `ir_fd_step_ang`.
 | `config` | **record**: how it was computed — PySCF's description config; on SIESTA the engine, the kind, the stage and the force-constant deck: its name and sha256, every keyword and block it states but the geometry, and each species' pseudopotential by name and sha256 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2) |
 | `engine_metadata` | **record**: the engine's own facts — `{}` on PySCF; on SIESTA `fc_file`, `fc_displacement_ang`, `fc_range_engine_1based` (SIESTA's numbering, from 1), `fc_asymmetry_max_ev_ang2`, `reference_force_criterion_ev_ang` ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2) |
 | `runtime_info` | **record**: PySCF's CPU, threads and GPU — never the machine's name ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2) |
-| `optical` | **record**: the optical calls' citation — their data file (9.3) and its sha256, the light's direction, δ, the Raman step `step` `{rule, zero_point_fraction}`, the selection asked and applied, frame 0's state and each mode's frequency, push `dq_amu12_ang` and its two sides' states ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2); null on PySCF and where no optical call was planned |
-| `phase_frequencies` · `phase_relaxation` · `phase_raman` · `phase_ir` · `phase_es` | each phase's state: `empty`, `running`, `complete` or `not requested` ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) |
+| `optical` | **record**: the optical calls' citation — their data file (9.3) and its sha256, the light's direction, δ, the Raman step `step` `{rule, zero_point_fraction}`, the selection asked and applied, and each mode's frequency and push `dq_amu12_ang` ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2); null on PySCF and where no optical call was planned |
+| `phase_frequencies` · `phase_relaxation` · `phase_raman` · `phase_ir` · `phase_es` | what the result holds of each phase: `not requested`, `empty` — asked, not held whole yet — or `complete` ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) |
 | `ir_route` | the route the IR strengths came by: `analytic`, `finite-difference`, `charges` (SIESTA: from the stored charges) or `none` |
 | `raman_route` | the route the Raman came by: `finite-difference` — PySCF; `optical` — SIESTA: the polarizability's changes come from its optical calls, and the Raman strength is computed when a laser is asked (9.4); or `none` |
 | `hessian_scope` | `free` — second derivatives for the free atoms only — or `all` |
@@ -1788,10 +1792,10 @@ charges (*Compute IR*); absent on PySCF.
 *Optical* is SIESTA's word: an optical call is one SIESTA run with
 `OpticalCalculation` on, at the reference geometry or one side of a mode
 ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)). What a
-SIESTA vibration's Raman phase has done so far: every optical call's ε₂ —
+SIESTA vibration has computed so far: every optical call's ε₂ —
 the imaginary part of the dielectric function, the absorption spectrum — on
-the photon energies, its mode, side and geometry, its state and SCF facts,
-and the settings the calls read. Who writes it, and when, is 9.0.7; it is
+the photon energies, its mode, side and geometry, the run the call ran in
+and its SCF facts, and the settings the calls read. Who writes it, and when, is 9.0.7; it is
 cited by the result's `optical` key (9.2). **The push** δQ is how far each
 optical call moves along its mode, in amu½·Å (`dq_amu12_ang` below).
 Schema `molbuilder/optical-data@6`, every version from its version floor read by key (9.0.8). The
@@ -1844,8 +1848,7 @@ order, with the result's masses.
 | `side` | frame | given | 1 | +1 or −1, the side of the displacement along the mode; 0 at frame 0 |
 | `dq_amu12_ang` | frame | given | amu^1/2 angstrom | δQ, the push along the mode, by `/settings`' Raman step: δQ = δ / max_A \|L_A\| under `force_constant_step`, max_A \|L_A\| the mode's largest atom row — the most-moving atom moves by δ — and f Q_zp under `zero_point_fraction`, δ / max_A \|L_A\| for an imaginary mode, which has no Q_zp; NaN at frame 0 |
 | `position_ang` | frame, atom, xyz | raw | angstrom | the geometry the call computed at, in the user order; NaN for a call that wrote none — *from the call's output, `<label>_<stage>.out`* |
-| `state` | frame | state | — | the call's state ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3): `finished` — done, its SCF converged and every file it must leave there; `not done` — it ran to its end but does not count: its SCF did not converge, or a file it must leave is missing; `failed` — it ran and ended with an error; `not run` — the run stopped before reaching it; `left out` — its mode was off, the run ended without picking it ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3); `pending` — no result yet, its row the fill (9.4 calls the same state `not ended`) |
-| `computed_in` | frame | state | — | the run that computed the call, its folder below the calculation — this run's, or the one a warm launch took it over from; empty while pending |
+| `computed_in` | frame | state | — | the run the call ended in, its folder below the calculation — this run's, or the one a warm launch took it over from; empty for a call not ended |
 | `scf_cycles` | frame | state | 1 | how many SCF rows the call's SCF holds — 9.0.6; `−1` where it wrote none · *its JSON key* `scf_iterations` |
 | `total_energy_ev` | frame | raw | eV | the Kohn–Sham energy E_KS of the call's SCF — *from its output* |
 | `fermi_level_ev` | frame, spin | raw | eV | each channel's Fermi level at the call's last SCF cycle: its own (Ef_up, Ef_dn) under `Spin.Fix`, else the one Ef every channel shares — *from its output* |
@@ -1947,7 +1950,7 @@ stated beside it.
 | `relative` | mode | derived | 1 | the strength at the laser over the strongest such strength among the modes whose frequency is real (not imaginary); NaN for every mode when that strongest is at or below `band_floor_ang4_per_amu`, or with no real mode's strength |
 | `largest_move_ang` | mode | derived | angstrom | how far the mode's two frames push its most-moving atom, δQ max_A \|L_A\| — δ for every mode under `force_constant_step` |
 | `raman_active` | mode | derived | 1 | **flag**: the verdict on the strength at the laser, against the cut in `/verdict`; `−1` for a mode with a side not done, and for every mode with no real mode's strength to judge by |
-| `state` | mode | state | — | `finished`, or — a side not done — `not ended` (no result yet: 9.3's `pending`), `failed`, `not run`, `not done` or `left out`, as 9.3's states; its numbers then the fill |
+| `state` | mode | state | — | `finished`, or — a side not done — that side's call's state as the run's calls, read through `continuation.read_run`, answered it when the file was written — a view of a result in its run alone ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2; [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2, *An export, and a summary's record, are for post-processing*): `not ended` (no result yet, its run still going), `failed`, `not run`, `not done` or `left out`; its numbers then the fill |
 | `why` | mode | state | — | the side not done and its state (*the +δQ side failed*); empty when finished |
 
 ---
@@ -1955,7 +1958,8 @@ stated beside it.
 ### 9.5 `<label>.optimization.nc` · `<label>.steps.nc` — a calculation's runs and their steps
 
 **Every step a calculation's runs finished, on one grid, each step's SCF
-cycles, and each run's own facts — whether it converged, how it ended — one
+cycles, and each run's own facts — whether it converged, how it stood and
+what its file says of its end — one
 layout and one reader (`postprocess.read_steps_data`)** for every kind
 whose runs take steps: an
 optimization's data file, `<label>.optimization.nc`, and a vibration's,
@@ -2005,7 +2009,8 @@ The science and examples:
 | `force_within_tolerance` | run | derived | 1 | **flag**: whether the run's largest force component on the atoms it moved, at the last step stating one, is within its tolerance — SIESTA's own test. geomeTRIC (PySCF's relaxer) judges each atom's force length beside other criteria, so its own verdict can differ; a run still going may move on (`run_state` says which). Not stated for a run that relaxed nothing |
 | `scf_converged` | run | state | 1 | **flag**: whether its last SCF converged, as the run says it; `−1` where it cannot say |
 | `scf_criteria` | run | raw | — | **record**: what each of the run's SCFs had to reach, as the run states it — `{phase: {residual: {tolerance, unit, required}}}` ([`web/trajectory.md`](?doc=web/trajectory.md) § 3); empty where it states none |
-| `run_state` | run | state | — | how the run ended, as its file says: `ended`, `stopped`, `out_of_memory`, or `running` — the file shows no ending, which a slow run and one that died with no word both are |
+| `run_state` | run | state | — | how the run stood when the file was written, the run door's answer then, in its words ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2, *An export, and a summary's record, are for post-processing*), a point's as its run's rows answer it — never its output file's own ending. A file with no `file_ending` is an older one, its `run_state` the file's own ending ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) |
+| `file_ending` | run | state | — | what the run's output file itself says of its end ([`model/parse.md`](?doc=model/parse.md) § 2b's `run_state`) — one piece of evidence for the run's state, never read as it |
 | `said` | run | state | — | what the run says beside its numbers: why it holds no step here; a step still being computed or stopped inside, which is not among the steps; forces it does not compute |
 | `held` | run, atom | raw | 1 | **flag**: whether the run's output says it holds the atom fixed |
 | `applied_offset_ang` | run, xyz | given | angstrom | the shift molbuilder applied to the structure when it prepared the run: the structure plus this offset is where the first stage starts, and the deck already holds it; a later stage starts where the one before ended; NaN where the deck records none |

@@ -372,12 +372,13 @@ def family() -> "_persist.Family":
 _BIAS_KEYS = ("voltages_v", "low_bias_approximation")
 
 #: A slot citation names its junction explicitly, by its tree-relative
-#: path (`engines/transport.md` § 3.1): a finished relaxation run's folder,
-#: or a structure pair's .xyz -- what makes it citable is what it holds,
-#: never its name or its position in molbuilder's own layout.  FORM only
-#: here: a relative path with no traversal; the tree fence and the
-#: condition live where the filesystem is (`molbuilder describe` resolves, `prep` composes
-#: -- transport/compose.classify_citation).
+#: path (`engines/transport.md` § 3.1): the folder of a finished
+#: optimization's run, or a structure pair's .xyz -- what makes it citable
+#: is what it holds, never its name or its position in molbuilder's own
+#: layout.  FORM only here: a relative path with no traversal; the tree
+#: fence and the condition live where the filesystem is (`molbuilder
+#: describe` resolves, `prep` composes --
+#: transport/compose.classify_citation).
 _CITATION_RE = re.compile(r"^(?!/)(?!.*\.\.)[^\s]+$")
 def bias_token(v: float) -> str:
     """The ONE spelling of a bias point's directory name — ``v0``,
@@ -660,8 +661,8 @@ class Task:
                 raise ValueError(
                     f"slot {name!r} must cite its junction by its "
                     f"tree-relative path (no leading '/', no '..', no "
-                    f"whitespace); got {cite!r}: a finished relaxation "
-                    f"run's folder, or a structure pair's .xyz")
+                    f"whitespace); got {cite!r}: "
+                    f"{_kind(self.calculation).citation_said()}")
         if self.reuses and not _CITATION_RE.fullmatch(self.reuses):
             raise DescriptionError(
                 f"reuses names the finished transport calculation by "

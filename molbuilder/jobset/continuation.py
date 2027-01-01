@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import dataclasses
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import List, NamedTuple, Optional, Tuple
 
 from ..calcdirs import RunPlace, where
 from ..identity import TASK
@@ -51,6 +51,11 @@ class Continuation:
     #: Whether ``carries`` are points it takes over -- a run of points --
     #: not files it copies.
     points: bool = False
+    #: Its state's detail, read with it (:func:`read_run`) -- what the
+    #: opener says beside the state where it refuses a launch again from a
+    #: run still going, handed it with the state by `submit._launch_again`
+    #: (`materialize.prepare_attempt`, `continuation_files`; R-L47).
+    detail: Optional[str] = None
     #: The stage's OWN latest run: a stage launched again (:func:`relaunch`;
     #: `job-system.md` § 5.4, *A stage launched again*).
     own: bool = False
@@ -106,7 +111,11 @@ class Continuation:
                             for n in copied))
 
     def as_dict(self) -> dict:
-        return dataclasses.asdict(self)
+        d = dataclasses.asdict(self)
+        # ITS STATE'S DETAIL is for the opener's refusal (R-L47), not a fact
+        # the ledger or Task setup records.
+        d.pop("detail")
+        return d
 
     def ledger_facts(self) -> dict:
         """The decision-ledger line's facts -- the run's stage as
@@ -140,27 +149,16 @@ def _what_it_is(concluded: Optional[str], state: Optional[str],
         state, "NOT concluded -- stopped without its conclusion marker")
 
 
-def usable(state: Optional[str]) -> bool:
-    """THE RULE FOR A RUN TO BUILD ON (`execution/architecture.md` § 3.2,
-    `job-system.md` § 5.4): the one status door says it FINISHED -- the
-    door `status` asks (`parse.dirs.run_status`, read by :func:`read_run`),
-    from every fact of the run: it ended on its own with exit code 0, and
-    nothing in its output says the engine stopped (user, 2026-10-06: "the
-    handover should call a unified api that tells the true status of
-    previous stage that views all facts from exit code, log etc.").  The
-    default of every hand-over -- a continuing stage, a transport rung's
-    inputs; a run named with ``--from`` is taken as said, so it does not
-    ask it."""
-    return state == "finished"
-
-
 def done(folder, names, *, base, launched_in=None, must_hold=(),
          verdict_counts: bool = True, st=None) -> Tuple[bool, str]:
     """THE DONE-DOOR (`engines/transport.md` § 2a.11): whether the run, or a
     swept run's point, in ``folder`` is DONE -- ``(True, "done")`` -- or what
     it is instead, in the run door's words.  Done is three facts, all read
-    from the folder's own files: it **finished** (the one status door,
-    :func:`usable`); its run **converged** where it has an SCF or a
+    from the folder's own files: it **finished** -- the one status door's
+    completeness, *complete* (`parse.dirs.job.COMPLETENESS`; the user,
+    2026-10-06: "the handover should call a unified api that tells the true
+    status of previous stage that views all facts from exit code, log
+    etc."); its run **converged** where it has an SCF or a
     relaxation (the same scan, `RunStatus.verdict`); and it **holds**
     what it must -- ``must_hold``, ``[(product, words)]``, its kind's
     declaration's (`points.PointsOf.must_hold`; a transport rung's,
@@ -177,6 +175,7 @@ def done(folder, names, *, base, launched_in=None, must_hold=(),
     (`_run_ending.not_done_why`), which the job's side asks too
     (`runpoints.rows_of`).  ``st``: the folder's state where the caller read it
     already, through the run door (`runs.concluded`)."""
+    from ..parse.dirs.job import COMPLETE
     from ..parse.engines._run_ending import holds, not_done_why
     from ..runs import concluded
     folder = Path(folder)
@@ -188,7 +187,7 @@ def done(folder, names, *, base, launched_in=None, must_hold=(),
         # NOTHING RAN HERE YET: not done, in the run door's word for where
         # it stands -- queued in a launched walk, pending before a launch.
         return False, st.state
-    if not usable(st.state):
+    if st.completeness != COMPLETE:
         return False, st.detail or st.state
     why = not_done_why(st.verdict, counts=verdict_counts,
                        missing=[words for product, words in must_hold
@@ -198,9 +197,15 @@ def done(folder, names, *, base, launched_in=None, must_hold=(),
     return True, "done"
 
 
-def read_run(calc, stage: str, attempt: Path
-             ) -> Tuple[Optional[str], Optional[str], Optional[str],
-                        Optional[str]]:
+class RunRead(NamedTuple):
+    """:func:`read_run`'s answer, each field read by its name."""
+    concluded: Optional[str]
+    state: Optional[str]
+    converged: Optional[str]
+    detail: Optional[str]
+
+
+def read_run(calc, stage: str, attempt: Path) -> RunRead:
     """``(concluded, state, converged, detail)`` of one run of ``stage``
     of ``calc``, the calculation whole as the verb opened it (A16) --
     ``detail`` the status door's own words for the state -- the
@@ -215,23 +220,107 @@ def read_run(calc, stage: str, attempt: Path
     concluded the words its points ended in, and what it converged the
     status column's one rule over its points
     (:meth:`PointsReading.converged`)."""
-    from ..runs import concluded as _concluded
+    return _read(calc, stage, attempt)[0]
+
+
+def _read(calc, stage: str, attempt: Path
+          ) -> "Tuple[RunRead, Optional[PointsReading]]":
+    """:func:`read_run`'s answer, and the run of points' reading it was
+    read from (``None`` for a run of one) -- what :func:`run_result` hands
+    on, so a run of points is read once per answer.  A run of one is read
+    by its own handle (`runs.run_of`: its own names -- a benchmark trial's
+    its trial's label, `paths.trial_label` -- and `runs.state_of`)."""
+    from ..runs import place_of, run_of, state_of
     from ..runrecord import ending
-    base = Path(calc.base)
-    names = calc.home(stage).names
     if where(attempt).of_points:
         from ..parse.dirs.job import FINAL_STATES
+        names = calc.home(stage).names
         got = read_points(calc, stage, attempt, names)
         state, detail = got.state, got.detail
-        return ((detail if state in FINAL_STATES else None), state,
-                got.converged(calc.task, stage), detail)
-    concluded = ending(attempt, names.stem).line
+        return RunRead((detail if state in FINAL_STATES else None), state,
+                       got.converged(calc.task, stage), detail), got
     # ITS STATE, through the one door, asked with its launch record -- a
     # record that does not read is the state `unreadable`, said, never taken
     # for a run that stopped (`runs.concluded`, which asks the scheduler
     # once where it can, `running-a-job.md` § 4.2).
-    st = _concluded(attempt, names, base=base)
-    return concluded, st.state, st.converged_words, st.detail
+    run = run_of(attempt)
+    if run is None:
+        return RunRead(None, "unreadable", None, place_of(attempt).problem or (
+            f"{attempt} does not say it is a run of this calculation")), None
+    st = state_of(run)
+    return RunRead(ending(attempt, run.names.stem).line, st.state,
+                   st.converged_words, st.detail), None
+
+
+@dataclasses.dataclass(frozen=True)
+class RunResult:
+    """A RUN'S RESULT, WITH ITS STATE (`execution/running-a-job.md` § 4.2,
+    *What a run's result is fit for*): ``run``, the run's folder (``None``
+    for a stage with no run yet); its ``state`` and ``detail``, read first
+    (:func:`read_run`); what its result is fit for, ``completeness``
+    (`parse.dirs.job.COMPLETENESS`); ``path``, the result read after it --
+    ``None`` where it holds none, and where its completeness is *none*, no
+    result to read; and ``reading``, a run of points' one reading
+    (:func:`read_points`), ``None`` for a run of one."""
+    run: Optional[Path]
+    state: Optional[str]
+    detail: Optional[str]
+    completeness: str
+    path: Optional[Path]
+    reading: Optional["PointsReading"] = None
+
+    @property
+    def state_not_complete(self) -> dict:
+        """THE RUN'S STATE BESIDE ITS RESULT, where that result is not
+        *complete* -- ``{state, detail}``, ``{}`` for a run that finished
+        (`running-a-job.md` § 4.2, *What a run's result is fit for*): what a
+        record or a view carries beside a result it shows -- the sweep's
+        stages, the Raman across the stages -- said wherever it is printed
+        or shown."""
+        from ..parse.dirs.job import COMPLETE
+        if self.completeness == COMPLETE:
+            return {}
+        return {"state": self.state, "detail": self.detail}
+
+
+def run_result(calc, stage: str, run, role: Optional[str] = None
+               ) -> RunResult:
+    """``run``'s RESULT, ITS STATE FIRST -- the one function every reader of
+    a run's result asks (`execution/architecture.md` § 3.2): its state
+    through the one door whichever kind (:func:`read_run`: a run of points
+    by its points, a run of one by the run door), then, where its
+    completeness is not *none*, the file in ``role`` on the label
+    (`runs.on_label_at`: a run's own folder, or a run of points' root) or,
+    no role, the file the run opens (`runs.openable`).  ``calc`` is the
+    calculation as the verb opened it (A16).  Raises what the description's
+    and the records' readers raise (:func:`unreadable`)."""
+    from ..parse.dirs.job import NO_RESULT, completeness_of
+    from ..runs import on_label_at, openable
+    run = Path(run)
+    got, reading = _read(calc, stage, run)
+    state, detail = got.state, got.detail
+    fit = completeness_of(state)
+    path = None
+    if fit != NO_RESULT:
+        found = (on_label_at(run, role) if role is not None
+                 else openable(run)[0])
+        path = Path(found) if found is not None else None
+    return RunResult(run=run, state=state, detail=detail, completeness=fit,
+                     path=path, reading=reading)
+
+
+def stage_result(calc, stage: str, role: Optional[str] = None
+                 ) -> RunResult:
+    """THE STAGE'S RESULT -- :func:`run_result` of its newest run
+    (`materialize.latest_attempt`), the one answer to *this stage's
+    result*; before its first run, no run, no state and no result."""
+    from ..parse.dirs.job import NO_RESULT
+    from .materialize import latest_attempt
+    run = latest_attempt(calc.home(stage).dir)
+    if run is None:
+        return RunResult(run=None, state=None, detail=None,
+                         completeness=NO_RESULT, path=None)
+    return run_result(calc, stage, run, role)
 
 
 def source_stage(calc, stage: str) -> Optional[str]:
@@ -267,8 +356,9 @@ def continuation_answer(calc, stage: str, *, from_attempt=None,
     carries done, `ready.first_launch_takes`).  **By default**, for a
     stage that continues (:func:`source_stage`: an independent ladder's,
     the stage before it; a displacement sweep's later stage, the first): the
-    NEWEST attempt of that stage, which must have finished
-    (:func:`usable`) -- an older one never stands in, because a stage
+    NEWEST attempt of that stage, which must have finished -- its
+    completeness *complete* (`parse.dirs.job.COMPLETENESS`) -- an older one
+    never stands in, because a stage
     re-launched to tighten is the run the person means.
     Otherwise the refusal, worded by what the run's state says and naming
     the commands that work.  ``(None, None)`` for ``--cold``, a stage that builds on no
@@ -289,10 +379,10 @@ def continuation_answer(calc, stage: str, *, from_attempt=None,
         # recorded; its stage, the one its folder lies in (`calcdirs.where`).
         attempt = base / from_attempt
         named = stage_name(where(attempt).stage)
-        concluded, state, converged, _ = read_run(calc, named, attempt)
+        concluded, state, converged, detail = read_run(calc, named, attempt)
         return Continuation(stage=named, source=str(Path(from_attempt)),
                             by_default=False, concluded=concluded, state=state,
-                            converged=converged), None
+                            converged=converged, detail=detail), None
     try:
         prev = source_stage(calc, stage)
         if prev is None:
@@ -455,12 +545,14 @@ def _by_default(calc, stage: str, prev: str
     if attempt is None:
         return None, (f"{lead}, which has not run yet.  Run it "
                       f"first --\n{run_prev}\n{clean}")
+    from ..parse.dirs.job import COMPLETE, completeness_of
     source = str(RunRef.at(base, attempt))
     concluded, state, converged, detail = read_run(calc, prev, attempt)
-    if usable(state):
+    if completeness_of(state) == COMPLETE:
         return Continuation(stage=prev, source=source, by_default=True,
                             concluded=concluded, state=state,
-                            converged=converged, relation=relation), None
+                            converged=converged, relation=relation,
+                            detail=detail), None
 
     # REFUSED -- worded by what the run's state says, with a command for
     # each way on (§ 5.3: what molbuilder prints, you can type): prep's run
@@ -475,8 +567,8 @@ def _by_default(calc, stage: str, prev: str
     # AN EARLIER RUN THAT CAN STAND IN WHEN ASKED FOR: the newest one to
     # build on, typed out -- never a placeholder.  Its ending is the
     # question, not its relaxation.
-    other = (earlier_run(base, container, attempt, lambda a: usable(
-                 read_run(calc, prev, a)[1]))
+    other = (earlier_run(base, container, attempt, lambda a: completeness_of(
+                 read_run(calc, prev, a).state) == COMPLETE)
              if alone else None)
     alt = (f"or continue from an earlier run of `{prev}` that finished --\n"
            + block(_taking(("--from", other))) + "\n"
@@ -637,12 +729,13 @@ def relaunch(calc, job, *, ran, cold: bool = False
     points = bool(rung_points_of(calc, stage))
     if cold or not (job.relaunch_continues or points):
         return None
-    concluded, state, converged, _ = read_run(calc, stage, ran)
+    concluded, state, converged, detail = read_run(calc, stage, ran)
     unit = (run_of_points(str(calc.task.calculation),
                           str(calc.task.engine)).unit if points else None)
     return Continuation(stage=stage, source=str(RunRef.at(base, ran)),
                         by_default=True, concluded=concluded, state=state,
-                        converged=converged, points=points, own=True,
+                        converged=converged, detail=detail, points=points,
+                        own=True,
                         unit=unit,
                         resumes=resumed_in(calc, stage, ran) if points
                         else ())
@@ -722,11 +815,13 @@ def left_nothing(calc, stage: str, ran) -> bool:
     (`materialize.continuation_files`); a run of points, no point done there
     by the one done door, and no point not done that goes on from what it
     left (:func:`warm_left`).  Such a run starts from the beginning, and the
-    launch records no run it continued from.  Asked by the sentence
-    `status`, prep's preview and Task setup's *Continues from* say
-    (:func:`relaunch_said`), and by launch for a run of one
-    (`submit._launch_again`); a run of points' walk finds it from what it
-    takes as it plans (`submit._points_walk`), by the same two questions."""
+    launch records no run it continued from.  Asked of a run that has
+    ended (:func:`ended_with_nothing`), by the sentence `status`, prep's
+    preview and Task setup's *Continues from* say (:func:`relaunch_said`),
+    and by launch's launch again of a run of one (`submit._launch_again`);
+    a run of points' walk answers it from what it takes as it plans
+    (`submit._points_walk`), by the same two questions, and hands that to
+    :func:`ended_with_nothing`."""
     from ..runpoints import CONTINUE
     from .materialize import continuation_files
     from .points import points_of, rung_points_of
@@ -755,19 +850,29 @@ def left_nothing(calc, stage: str, ran) -> bool:
 
 
 def ended_with_nothing(calc, stage: str, ran, *,
-                       state: Optional[str] = None) -> bool:
+                       state: Optional[str] = None,
+                       took_nothing: Optional[bool] = None) -> bool:
     """WHETHER ``stage``'s RUN ``ran`` HAS ENDED AND LEFT NOTHING TO GO ON
-    FROM (:func:`left_nothing`) -- a run still going has not left what it
-    will leave, and is said in its kind's words.  ``state`` is ``ran``'s
-    state where the caller read it already, else read here by the one state
-    door (:func:`stage_run_state`), asked last, only where it left nothing
-    so far.  Asked by :func:`relaunch_said` and by Task setup's *Continues
-    from* (:func:`continues_said`), which says that run's sentence alone."""
-    from ..parse.dirs.job import NOT_ENDED_STATES
-    return (left_nothing(calc, stage, ran)
-            and (state if state is not None
-                 else stage_run_state(calc, stage, ran)[0])
-            not in NOT_ENDED_STATES)
+    FROM (:func:`left_nothing`) -- its state asked first: a run still going
+    has not left what it will leave, and is said in its kind's words
+    (`job-system.md` § 5.4).  ``state`` is ``ran``'s state where the caller
+    read it already, else read here by the one door whichever kind
+    (:func:`read_run`); what it left is asked only of a run that has ended
+    -- ``took_nothing`` where the caller planned the launch again already:
+    whether it takes nothing from ``ran``, the one definition, which a run
+    of points' walk answers as it plans (`submit._points_walk`).  Asked by
+    :func:`relaunch_said`, by Task setup's *Continues from*
+    (:func:`continues_said`), which says that run's sentence alone, and by
+    launch's launch again (`submit._launch_again`, `_points_walk`)."""
+    from ..parse.dirs.job import FINAL_STATES
+    if ran is None or took_nothing is False:
+        return False
+    if state is None:
+        state = read_run(calc, stage, Path(ran)).state
+    if state not in FINAL_STATES:
+        return False
+    return (took_nothing if took_nothing is not None
+            else left_nothing(calc, stage, ran))
 
 
 def relaunch_said(calc, stage: str, ran, *, state: Optional[str] = None,
@@ -811,7 +916,7 @@ def state_remedy(concluded: Optional[str], state: Optional[str],
         return "whose records do not read", detail
     # FAILED, IN THE STATUS DOOR'S WORDS -- why, as `status` says it: a
     # run that exited 0 while its output says the engine stopped is one
-    # (`usable`)
+    # (its completeness *partial, final*)
     if concluded is not None or state == "failed":
         return (f"which failed -- {detail or f'concluded ({concluded})'}",
                 again)
@@ -1082,11 +1187,8 @@ def count_of(task, pts, index) -> str:
     record's ``count`` part over `status`'s rows and the facts launch wrote
     into the run's index (``index``), the job's count's own words
     (`execution/runs-of-points.md` § 4.7)."""
-    from ..kind_table import part
-    from .points import record_of
-    rec = record_of(task)
-    return part(rec.count, record=f"{task.calculation} on {task.engine}",
-                key="points.count")(pts, index.get("facts") or {})
+    from .points import record_part
+    return record_part(task, "count")(pts, index.get("facts") or {})
 
 
 def taken_over(p) -> bool:
@@ -1220,20 +1322,20 @@ def points_state(calc, stage: str, run, names, *, launch
 
 def _with_turns(calc, run, pts, index, *, ended: bool) -> list:
     """EACH POINT'S TURN in what is to come (`execution/runs-of-points.md`
-    § 1.2, *The kind's pick*, rule 4) -- composed here by the declaration's
-    ``queue`` part, from the stage's files as they are now, with what the
-    kind says beside each (a vibration: its mode's weight and where that
-    comes from) -- for the stage's NEWEST LAUNCHED RUN alone: while its walk
-    goes, as the walk will go on; once it has ended (``ended``), as a
-    launch again would walk it, the points done taken over and none picked.
-    Any other run's rows, and a kind that does not pick, carry none: an
-    older run reads as it ended."""
+    § 1.2, *The kind's pick*, rule 4) -- composed here by the kind table's
+    record's ``queue`` part (`points.record_part`), from the stage's files as
+    they are now, with what the kind says beside each (a vibration: its
+    mode's weight and where that comes from) -- for the stage's NEWEST
+    LAUNCHED RUN alone: while its walk goes, as the walk will go on; once it
+    has ended (``ended``), as a launch again would walk it, the points done
+    taken over and none picked.  Any other run's rows, and a kind that does
+    not pick, carry none: an older run reads as it ended."""
     from ..runpoints import with_queue
     from .materialize import newest_launched
-    from .points import points_of
-    declared = points_of(calc.task)
+    from .points import record_of, record_part
+    record = record_of(calc.task)
     pts = [dict(p, turn=None) for p in pts]
-    if declared is None or declared.queue is None:
+    if record is None or record.queue is None:
         return pts
     stage_dir = RunPlace.of(run).stage_dir
     newest = newest_launched(stage_dir)
@@ -1241,8 +1343,9 @@ def _with_turns(calc, run, pts, index, *, ended: bool) -> list:
         return pts
     asked = ([dict(p, ended=bool(p["done"]), picked=None) for p in pts]
              if ended else pts)
-    return with_queue(pts, declared.queue(asked, (index or {}).get("facts"),
-                                          stage_dir))
+    queue = record_part(calc.task, "queue")
+    return with_queue(pts, queue(asked, (index or {}).get("facts"),
+                                 stage_dir))
 
 
 def _own_job_s(launch) -> bool:
@@ -1259,17 +1362,6 @@ def _own_job_s(launch) -> bool:
     job, name = got
     return (launch.get("sequence") == name
             and launch.get("job_id") in (None, job))
-
-
-def stage_run_state(calc, stage: str, run) -> "Tuple[str, str]":
-    """``(state, detail)`` of one run of ``stage`` of ``calc`` -- THE ONE
-    DOOR for a run's state, whichever kind (:func:`read_run`: a run of
-    points by :func:`read_points`, any other run by the run door).
-    Asked wherever a run's state alone is wanted: `jobset scratch`, a reuse of
-    a finished calculation, a displacement sweep, the sentence of a run
-    that left nothing to go on from (:func:`relaunch_said`)."""
-    _ended, state, _conv, detail = read_run(calc, stage, run)
-    return state, detail
 
 
 #: A RUN A REFUSED SEND OPENED -- the newest folder of a stage launched

@@ -247,9 +247,9 @@ def describe(*, calculation: str, engine: Optional[str],
     if finished is not None and not junction:
         junction = citation_of(finished.task)
     if not junction:
-        raise NotDescribed("no junction citation -- pick the relaxed "
-                           "junction first: a finished relaxation run, or a "
-                           "structure pair saved from one")
+        raise NotDescribed(f"no junction citation -- pick the relaxed "
+                           f"junction first: "
+                           f"{kind('transport').citation_said()}")
     cited = None
     if finished is None or junction != citation_of(finished.task):
         try:

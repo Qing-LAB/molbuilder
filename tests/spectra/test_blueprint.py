@@ -55,8 +55,8 @@ class TestLoadEndpoint:
         ({"temperature_k": 300, "nodes": 9}, "3, 5 or 7"),
         ({"quanta": 1, "temprature_k": 300},
          "did you mean 'temperature_k'"),
-        ({"quanta": 1}, "no run of ours"),
-        ({"mean_quanta": 0.5}, "no run of ours"),
+        ({"quanta": 1}, "no file or folder at"),
+        ({"mean_quanta": 0.5}, "no file or folder at"),
     ], ids=["no state", "below zero", "not a number", "nine frames",
             "a misspelled key", "n quanta, no temperature", "mean quanta"])
     def test_a_frame_set_asked_without_its_state_or_rule_is_refused(
@@ -68,7 +68,8 @@ class TestLoadEndpoint:
         is not a number of kelvin, 0 or more, another frame count than
         three, five or seven, a key the door does not take (with the one it
         is close to); a state that needs no temperature -- n quanta, mean
-        quanta -- goes on to the run (here no run at all).  The silent
+        quanta -- goes on to the result the page shows (here none at
+        all).  The silent
         failures: a set written at a state the person never stated -- a
         misspelled temperature left out -- at a rule the page does not
         offer, or a valid state refused for a temperature it does not
@@ -281,6 +282,90 @@ def test_each_modes_class_follows_the_marks_shown(
         (ir[m["index_1based"]], raman.get(m["index_1based"]))
         for m in served["modes"]]
     assert [m["activity_class"] for m in served["modes"]] == classes
+
+
+def test_a_result_finished_by_hand_says_each_call_as_its_run_answers_it(
+        web_client, isolated_projects_root, monkeypatch):
+    """`engines/vibration.md` § 5.5, step 3: a result finished by hand
+    beside the force-constant call's deck is its run's -- the Spectra
+    page's load and a script's Raman view each say a side with no spectrum
+    by the call's state as the run answers it (`runstatus.run_reading`),
+    the run's state with it: the carried CO2, its result and its optical
+    calls written into its `fc` folder, one optical call short of its
+    spectrum -- its file gone from its folder, its frame holding none.
+
+    THE SILENT FAILURE: a result outside the run's root read as one of no
+    run -- its sides with no spectrum *not ended*, a call the run ended
+    named as still to come, and the run's state the `fc` call's own."""
+    import shutil
+    from molbuilder.postprocess import raman_view
+    from molbuilder.spectra import optical_data
+    from support.pages import spectra_answered
+    from support.real_runs import carried
+    run = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0"
+    fc = run / "fc"
+    for name in ("CO2.spectra.json", "CO2.spectra.nc"):
+        shutil.copy(run / name, fc / name)
+    (run / "optical" / "f003" / "CO2.EPSIMG").unlink()
+    written = optical_data.read_optical_data(run / "CO2.optical.nc")
+    frames = [{**f, "eps2": None} if f["call"] == "optical/f003" else f
+              for f in written["frames"]]
+    optical_data.write_optical_data({
+        **written, "frames": frames, "engine": json.loads(
+            (run / "CO2.spectra.json").read_text())["engine"]},
+        fc / "CO2.optical.nc")
+    mode = next(f["mode"] for f in frames if f["call"] == "optical/f003")
+    result = fc / "CO2.spectra.json"
+
+    page = spectra_answered(web_client, monkeypatch, result,
+                            raman={"laser_nm": 633.0})
+    script = raman_view(result, laser_nm=633.0).to_wire()
+
+    for view in (page["results"]["raman"], script):
+        assert {m["index_1based"]: m["state"] for m in view["modes"]
+                if m["state"] != "finished"} == {mode: "not done"}, view
+    # THE RUN'S STATE, not the `fc` call's: one call short, it ended failed.
+    assert page["run"]["state"] == "failed", page["run"]
+
+
+def test_a_frame_set_of_a_result_finished_by_hand_is_written_said_so(
+        web_client, isolated_projects_root, monkeypatch):
+    """`engines/vibration-frames.md` § 1, *What a set says of its
+    provenance*; `engines/vibration.md` § 5.5, step 3: *Write frame set…*
+    on a result finished by hand beside the force-constant call's deck --
+    the run's finish never ended, its root holding no result -- reads the
+    result the page shows, through its file, in its run: the set written,
+    naming no vibration run, and said so with the way that holds there --
+    the stage launched again warm, its finish writing the run's result --
+    never *read the run's folder*, which reads none.  The carried CO2, its
+    result moved into its `fc` folder.  THE SILENT FAILURE: the result the
+    page shows refused, its run's folder read in its place and found
+    holding none."""
+    from pathlib import Path
+    from conftest import point_the_one_door_at
+    from molbuilder.projects import find_projects_root
+    from support.real_runs import carried
+    run = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0"
+    for name in ("CO2.spectra.json", "CO2.spectra.nc"):
+        (run / name).rename(run / "fc" / name)
+    result = run / "fc" / "CO2.spectra.json"
+    point_the_one_door_at(find_projects_root(result).parent,
+                          monkeypatch.setenv)
+    out = isolated_projects_root / "P" / "frames.xyz"
+    r = web_client.post("/api/spectra/frameset", json={
+        "path": str(result), "mode": 1, "nodes": 3, "temperature_k": 300.0,
+        "out": str(out)})
+    got = r.get_json()
+    assert r.status_code == 200, got
+    assert Path(got["written"]).is_file(), got
+    assert (
+        "this frame set names no vibration run and carries no record of "
+        "its relaxation, so a transport calculation, which takes its "
+        "settings from that relaxation, cannot cite the set: its result "
+        "was finished by hand in fc/, which the run's folder does not "
+        "read. To write one it can cite, launch the stage again warm (its "
+        "finish writes the run's result) and write the set from the run's "
+        "folder.") in got["said"], got["said"]
 
 
 def test_the_line_under_the_mode_box_is_served(

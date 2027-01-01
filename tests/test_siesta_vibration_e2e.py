@@ -271,14 +271,16 @@ def _the_optical_record(run, computed_in, n: int = 0):
     data file, at its root -- read by its reader
     (`spectra.optical_data.read_optical_data`) and by `xarray.load_dataset`,
     as a person's script reads it -- lists the index's optical calls in the
-    index's order, each frame of ``computed_in`` finished -- every other
-    *left out*, no result and no file, its mode off (`engines/vibration-raman.md` § 3) -- its
+    index's order, each frame of ``computed_in`` computed -- every other
+    the fill, no run that computed it and no file, its mode off
+    (`engines/vibration-raman.md` § 3) -- its
     mode, side and `δQ` the index's, the run that computed it
     ``computed_in[<call>]``, and its
     spectrum the call's own `.EPSIMG` as the parse registry reads it
     (`postprocess.parse`); the result (:func:`_the_result`) cites the file
-    by its bytes' sha256, each frame's state, the selection, the light's
-    direction and `δ` as the file states them; and each push stands along
+    by its bytes' sha256, each mode's frequency and `δQ`, the selection,
+    the light's direction and `δ` as the file states them -- each call's
+    state its run's, never the file's; and each push stands along
     the result's own mode, its mass-weighted coordinate side x `δQ` (`engines/vibration.md` § 4.5,
     `engines/vibration-raman.md` § 2).  Returns ``(result, data, calls)``."""
     import xarray
@@ -320,13 +322,12 @@ def _the_optical_record(run, computed_in, n: int = 0):
     for k, (f, c) in enumerate(zip(frames, calls)):
         row = entry_of(index, c.rel)
         if c.name not in computed_in:
-            # LEFT OUT, its mode off: no result, and nothing ran there.
-            assert (f["state"], f["computed_in"]) == ("left out", ""), \
-                (c.rel, f)
+            # LEFT OUT, its mode off: no result -- its spectrum the fill --
+            # no run that computed it, and nothing ran there.
+            assert (f["eps2"], f["computed_in"]) == (None, ""), (c.rel, f)
             assert run_of(folder / c.rel).on_label(SIESTA_EPSIMG) is None, \
                 c.rel
             continue
-        assert f["state"] == "finished", (c.rel, f["state"])
         assert (f["mode"], f["side"], f["dq_amu12_ang"]) == (
             c.mode, int(c.side or 0), row["facts"].get("dq_amu12_ang")), \
             (f, row)
@@ -390,13 +391,9 @@ def _the_optical_record(run, computed_in, n: int = 0):
             cited["step"]) == (settings["direction"], settings["selection"],
                                settings["delta_ang"], settings["step"]), (
         cited, settings)
-    assert cited["reference"] == "finished", cited
-    side_of = {f["call"]: f["state"] for f in frames}
     assert cited["modes"] == [
         {"mode": f["mode"], "frequency_cm1": f["frequency_cm1"],
-         "dq_amu12_ang": f["dq_amu12_ang"], "plus": f["state"],
-         "minus": side_of[next(g["call"] for g in frames
-                               if g["mode"] == f["mode"] and g["side"] == -1)]}
+         "dq_amu12_ang": f["dq_amu12_ang"]}
         for f in frames if f["side"] == 1], cited
     each_push_along_its_mode(d, frames)
     return d, data, calls
@@ -749,10 +746,12 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
                       d["relaxation"]["converged"]]
     assert (f"-- {stationary} at this level of theory; {n} optical calls "
             f"planned)") in after_fc, after_fc
-    # ...ITS COUNT BEFORE THE FIRST PICK: every call planned, none picked
-    # yet -- the pick comes before the first call (`engines/vibration-raman.md` § 3).
-    assert (f"| the run: relax done · fc done · optical 0 of {n} done |"
-            in after_fc), after_fc
+    # ...ITS COUNT BEFORE THE FIRST PICK: every call planned, none done,
+    # then what is to come, composed from the weights as they are now --
+    # the equilibrium first (`execution/run-reports.md` § 2;
+    # `engines/vibration-raman.md` § 3).
+    assert (f"| the run: relax done · fc done · optical 0 of {n} done · "
+            f"next the equilibrium · " in after_fc), after_fc
     # HOW IT WAS COMPUTED, the force-constant deck cited (§ 6.2): by its
     # sha256, every keyword and block as the engine read them but the
     # geometry, and each species' pseudopotential SIESTA opened beside it.
@@ -845,6 +844,67 @@ def test_a_mode_raised_after_the_run_finished_makes_its_next_step_a_launch_again
     assert "next mode 1 (" in line and "(weight 2)" in line \
         and "1 mode on left" in line, line
     assert "launch task --stage freq" in steps, steps
+
+
+@makes_a_real_run("module", "molbuilder-siesta")
+def taken_over_from_an_older_record(real_co2_vibration, tmp_path_factory):
+    """The shared run launched again, on a copy
+    (`support.real_runs.copy_of`) whose run-0 index holds its `relax`
+    call's record as molbuilder 2.119.0 wrote it -- ``run_state`` its
+    output's own ending, no ``file_ending``, as `test_reading_by_key`'s
+    row makes a result's -- and mode 1, a bend, raised in the stage's
+    ``raman-order`` as a person writes it, so the launch has a call to run:
+    run-1 takes the `relax` call over, its record with it, runs mode 1's
+    two sides and writes its result."""
+    import json
+    from molbuilder.runfiles import ROLE_POINTS
+
+    def older_and_raised(copy):
+        index = next(copy.attempt("freq").glob(f"*{ROLE_POINTS}"))
+        d = json.loads(index.read_text(encoding="utf-8"))
+        rec = next(p for p in d["points"]
+                   if p["rel"] == "relax")["facts"]["relaxation"]
+        rec["run_state"] = rec.pop("file_ending")
+        index.write_text(json.dumps(d), encoding="utf-8")
+        (copy.attempt("freq").parent / "raman-order").write_text(
+            "1 2\n", encoding="utf-8")
+        with road_at(copy.tree.parent, tmp_path_factory):
+            taken(copy, "launch freq again", "launch", "task", "--stage",
+                  "freq", "--mode", "direct", "--foreground", "--yes")
+    return copy_of(real_co2_vibration, "an-older-relaxation-record",
+                   older_and_raised)
+
+
+def test_a_relaxation_taken_over_from_an_older_record_is_written_as_today(
+        taken_over_from_an_older_record):
+    """`execution/job-contracts.md` § 6.1b, *Writing stays strict* -- "A
+    writer writes the current version whole"; `model/parse.md` § 5b.1: a
+    run whose `relax` call it took over from a
+    run whose index holds that call's record in 2.119.0's shape writes its
+    result with the record in today's -- the older record's ending its
+    ``file_ending``, no ``run_state`` -- read with no older record's note
+    (`parse.contract.ending_stated`, the record's one row's reading).
+    THE SILENT FAILURE: every read of a new result saying an older
+    record's note, the record copied in as the older run wrote it."""
+    import json
+    import warnings
+    from molbuilder.runfiles import ROLE_POINTS, ROLE_SPECTRA
+    from molbuilder.runs import on_label_at
+    from molbuilder.sidecars.spectra import parse_spectra_json
+    run = taken_over_from_an_older_record
+    index = next(run.attempt("freq").glob(f"*{ROLE_POINTS}"))
+    older = next(p for p in json.loads(index.read_text(encoding="utf-8"))[
+        "points"] if p["rel"] == "relax")["facts"]["relaxation"]
+    result = on_label_at(run.attempt("freq", 1), ROLE_SPECTRA)
+    record = json.loads(result.read_text(encoding="utf-8"))[
+        "relaxation"]["record"]
+    assert (record.get("file_ending"), "run_state" in record) == (
+        older["run_state"], False), record
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        parse_spectra_json(result)
+    notes = [str(w.message) for w in caught]
+    assert not [n for n in notes if "read as its file_ending" in n], notes
 
 
 def _prepared_again_by_another_release(copy, fc) -> str:
@@ -1000,7 +1060,8 @@ def test_the_finish_by_hand_states_what_the_runs_own_finish_states(
     for phase in ("phase_relaxation", "phase_raman"):
         assert by_hand[phase] == own[phase], (phase, by_hand[phase],
                                               own[phase])
-    assert optical_data_of(written, result).parent == fc.folder
+    assert optical_data_of(written, result,
+                           run_state=None).parent == fc.folder
     # THE VERDICT IN THE FORCE CONSTANTS' MILESTONE'S ONE SENTENCE
     # (`run-reports.md` § 2.9), against the tolerance the verdict was taken
     # against, the result's own (§ 5.5, *What the finish judges*) -- the
@@ -1265,28 +1326,32 @@ def test_an_optical_calls_monitor_says_where_its_run_is(real_co2_vibration):
     assert abs(st.elapsed_s - (now - first)) < 1.0, (st.elapsed_s, now - first)
 
 
-@pytest.mark.parametrize("cited", ["the stage's folder", "its run"])
-def test_a_vibration_cited_as_a_junction_names_its_frame_sets(
+@pytest.mark.parametrize("cited", ["the stage's folder", "its run",
+                                   "its relax call"])
+def test_a_vibration_cited_as_a_junction_is_refused_by_its_kind(
         real_co2_vibration, cited):
-    """`engines/transport.md` § 3.1: a transport calculation cites a frame
-    set -- several geometries of the junction in one pair -- never a
-    vibration's own folder, which the citation door refuses; its refusal
-    says a frame set is citable and the folder is not, and says nothing of
-    how a frame set is made, which is its maker's (the user, 2026-11-26:
-    transport says only what it accepts).
-
-    THE SILENT FAILURE (the user, on Sol, 2026-10-28): the extension's
-    frame-set chooser, given a vibration's stage folder, refused it and named
-    one way only -- relax the junction -- never saying a frame set is
-    citable."""
+    """A vibration's stage, run or `relax` call cited as a junction must be
+    refused as not an optimization's run, its kind named -- or a
+    vibration's relaxation is composed as a junction
+    (`engines/transport.md` § 3.1).  The refusal says the whole condition
+    -- an optimization's run, or a pair: a frame set, several geometries of
+    the junction in one pair, among them -- and nothing of how a frame set
+    is made, which is its maker's (the user, 2026-11-26: transport says
+    only what it accepts; on Sol, 2026-10-28: the extension's frame-set
+    chooser, given a vibration's stage folder, named one way only)."""
+    from molbuilder.siesta.vibration_phases import RELAX
     from molbuilder.transport.compose import ComposeError, classify_citation
     run = real_co2_vibration.attempt("freq", 0)
+    folder = {"the stage's folder": run.parent, "its run": run,
+              "its relax call": real_co2_vibration.call("freq", RELAX)}[cited]
     with pytest.raises(ComposeError) as got:
-        classify_citation(run.parent if cited == "the stage's folder"
-                          else run)
-    said = str(got.value)
+        classify_citation(folder)
+    said = " ".join(str(got.value).split())
+    assert "is not an optimization's run" in said, said
+    assert "a folder of a vibration" in said, said
+    assert ("a citation is an optimization's run of molbuilder's own that "
+            "has finished") in said, said
     assert "or a frame set: several geometries of the junction" in said, said
-    assert "a vibration's own folder is not cited" in said, said
     assert "Write frame set" not in said, said
 
 
@@ -1307,7 +1372,7 @@ def test_the_optical_calls_are_one_data_file_the_result_cites(
     held-first order (the carbon's row then moves); a frame's spectrum from
     another call's file; the result citing the data file as the force
     constants' record step wrote it, before the optical calls ran (its
-    sha256 and every state pending)."""
+    sha256 and no frame computed yet)."""
     from molbuilder.parse.fdf import fdf_key
     run = real_co2_vibration
     d, data, calls = _the_optical_record(
@@ -1388,7 +1453,8 @@ def test_half_a_zero_point_amplitude_pushes_each_frame_as_stated(
         assert moved == pytest.approx(f["side"] * q_half, rel=2e-3), (f, q_half)
         assert f["dq_amu12_ang"] == pytest.approx(q_half, rel=1e-9), f
     view = raman_view_of(on_label_at(folder, ROLE_SPECTRA),
-                         laser_nm=633.0).to_wire()
+                         laser_nm=633.0, states={},
+                         run_state=None).to_wire()
     assert (view["step"], view["step_words"]) == (
         step, "half of each mode's zero-point amplitude"), view
     assert view["modes"][0]["largest_move_ang"] == pytest.approx(
@@ -2876,8 +2942,10 @@ def stopped(real_co2_vibration, tmp_path_factory):
     lists the next one started (an optical call takes some 25 s here), the
     run stopped with the line that launch printed and let end; the run as
     the stop left it kept -- its status (``stopped``) and its index
-    (``stopped_index``).  Each road launched after the stop is a copy of
-    this one."""
+    (``stopped_index``) -- and, once that call was done, the Raman view a
+    script read of run-1 while it went (``raman_going``,
+    `postprocess.raman_view` at 633 nm, which writes nothing).  Each road
+    launched after the stop is a copy of this one."""
     from molbuilder.siesta.vibration_phases import OPTICAL
     from support.road import until
 
@@ -2904,6 +2972,9 @@ def stopped(real_co2_vibration, tmp_path_factory):
                            for r in index["points"])
             until(one_done_and_the_next_started, within=900,
                    what="an optical call of run-1 done, the next started")
+            from molbuilder.postprocess import raman_view
+            c.raman_going = raman_view(c.attempt("freq", 1),
+                                       laser_nm=633.0).to_wire()
             stopped_by_its_line(c, "stop as its launch said", launched)
             c.stopped = stage_status(c.bundle, "freq")
             c.stopped_index = _index_of(c, "freq", 1)
@@ -3114,6 +3185,105 @@ def test_an_older_runs_result_shows_its_stages_newest_run(
         assert states[mode] in said, (mode, said, stages[0]["modes"])
     assert {m["index_1based"]: m["place"] for m in stages[0]["modes"]} == {
         1: "off", 2: "off", 3: "next", 4: "2"}, stages[0]["modes"]
+
+
+def _raman_line(answer) -> str:
+    """The run summary's Raman line, by the shipped `_ramanRouteLabel`
+    (`support.spectra_page.readers`), fed the load's ``answer`` as the page
+    holds it: its results, the run beside them and where each phase
+    stands."""
+    import json
+    from support.node_esm import run_node
+    from support.spectra_page import readers
+    return run_node([], f"""
+        const state = {{ fileState: {{
+            results: {json.dumps(answer["results"])},
+            run: {json.dumps(answer["run"])},
+            phases: {json.dumps(answer["phases"])} }} }};
+        """ + readers() + """
+        console.log(JSON.stringify(
+            _ramanRouteLabel(state.fileState.results)));
+    """)
+
+
+def test_a_stopped_run_says_its_calls_and_its_raman_line_as_its_run_answers(
+        stopped, web_client, monkeypatch):
+    """A SIESTA vibration stopped in its optical calls must say each mode's
+    sides, and its Raman line, as the run's calls and state answer them --
+    never *not ended* or *running* kept from what its files held when the
+    job last wrote them (`execution/running-a-job.md` § 4.2;
+    `engines/vibration-raman.md` § 2; `web/spectra.md` § 3.3).  Run-1
+    launched cold and stopped once an optical call was done
+    (:func:`stopped`): while it ran, a script's view said each mode *not
+    ended*; stopped, the load's view says each mode the first of its two
+    calls' words as `jobset status` says them -- *failed* for the killed
+    call's mode, *not run* for the rest -- its Raman line ends *; its run:
+    failed* and the run's detail (`job.its_run_words`, the load's
+    ``run.its_run_words``), its phase indicator's Raman dot says *empty*,
+    never underway, its run not running (`engines/vibration.md` § 4.9),
+    and the sentence under the mode positions says no mode on has both of
+    its sides done, never *yet* (`web/spectra.md` § 2); run-0, finished,
+    older, says its own calls -- the stretches
+    *finished* with strengths, the bends *left out* -- and its Raman line
+    no run state."""
+    from molbuilder.parse.dirs.job import status_words
+    from support.spectra_page import PARTIAL
+    from molbuilder.runfiles import ROLE_SPECTRA
+    from molbuilder.runpoints import state_word
+    from molbuilder.runs import on_label_at
+    from molbuilder.siesta.vibration_phases import MODE_STATE_ORDER, OPTICAL
+    from support.pages import spectra_answered
+    from support.spectra_page import page_says
+
+    def modes(view):
+        return {m["index_1based"]: m for m in view["modes"]}
+
+    # (1) WHILE IT RAN: a side with no result yet is *not ended*.
+    going = modes(stopped.raman_going)
+    assert {m["state"] for m in going.values()} == {"not ended"}, going
+
+    # (2) STOPPED: each mode its two calls' words, as `status` says them.
+    words = {}
+    for p in stopped.stopped.points:
+        if p["phase"] == OPTICAL and p.get("mode") is not None:
+            words.setdefault(int(p["mode"]), []).append(state_word(p))
+    expect = {m: ("finished" if all(w == "done" for w in said) else
+                  next(w for w in MODE_STATE_ORDER if w in said))
+              for m, said in words.items()}
+    answer = spectra_answered(web_client, monkeypatch,
+                              on_label_at(stopped.attempt("freq", 1),
+                                          ROLE_SPECTRA),
+                              raman={"laser_nm": 633})
+    said = modes(answer["results"]["raman"])
+    assert {m: said[m]["state"] for m in said} == expect, (said, words)
+    assert "not ended" not in {m["state"] for m in said.values()}, said
+    run = answer["run"]
+    assert run["state"] == "failed" and run["detail"], run
+    line = _raman_line(answer)
+    assert line.endswith("; its run: " + status_words("failed",
+                                                      run["detail"])), line
+    assert "running" not in line and "empty" not in line, line
+    partial = web_client.get(PARTIAL).get_data(as_text=True)
+    page = page_says(answer, partial)
+    dot = page["dots"]["raman"]
+    assert (dot["className"], dot["title"]) == (
+        "spectra-phase-dot spectra-phase-empty", "raman: empty"), dot
+    assert "; no mode on has both of its sides done." in page["sentence"], \
+        page["sentence"]
+
+    # (3) AN OLDER RUN, FINISHED: its own run's calls, never the newest's.
+    older = spectra_answered(web_client, monkeypatch,
+                             on_label_at(stopped.attempt("freq", 0),
+                                         ROLE_SPECTRA),
+                             raman={"laser_nm": 633})
+    said = modes(older["results"]["raman"])
+    assert {m: said[m]["state"] for m in said} == {
+        1: "left out", 2: "left out", 3: "finished", 4: "finished"}, said
+    assert all(said[m]["strength_laser_a4_amu"] is not None
+               for m in _ON_MODES), said
+    assert older["run"]["state"] == "finished", older["run"]
+    line = _raman_line(older)
+    assert "its run" not in line, line
 
 
 # ---- A force-constant call continued over runs (`engines/vibration-siesta-run.md` § 6)

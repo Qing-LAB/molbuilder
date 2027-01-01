@@ -110,6 +110,11 @@ its readers.
   `transient_families`); `warmfiles` — warm lists and the engines' scratch
   (`scratch_families`, `never_carried`): read by the checkpoint, the
   generated `.gitignore`, the walk's shell lines, downloads and copies.
+  The files tables between `<!-- manifest:… -->` markers
+  (`execution/project-layout.md` § 5) are written from `runfiles.WRITTEN` by
+  `tools/manifest.py`: a row changes in the catalogue, in the code step, never
+  by hand in the document
+  (`"${CONDA_PREFIX:?}/bin/python" -m tools.manifest --check`).
 - `template` / `resolve` — catalogue items, the run card, the grid.
 - `identity` — labels, stage tokens, the label cap.
 - The generated run scripts and decks (`runwrap`, `script_emit`): a change
@@ -136,8 +141,27 @@ its readers.
 - A run of points' index and its words (`runpoints`: the rows, `close`,
   `run_state`; `_run_ending.ENDED_WORDS`, `points_state`) and the run states
   (`parse.dirs.job.RUN_STATES`, `FINAL_STATES`): read on the job, by status,
-  the run door, the count, the result's frame states and the pages' state maps
-  (`lib/state-chip.js`, `lib/trajectory/core.js`).
+  the run door, the count, the Raman view's call states
+  (`siesta.vibration_phases.side_states`) and the pages' state maps
+  (`lib/state-chip.js`, `lib/trajectory/core.js`). A run of points' turns are
+  composed each time they are asked, through one door
+  (`runpoints.rows_and_queue`, the kind table's `queue` part), never stored.
+- A run's state before its result, one answer (`execution/running-a-job.md`
+  § 4.2): `continuation.read_run` (a run's state, whichever kind),
+  `run_result` / `stage_result` (`RunResult`: the state read first, then the
+  file); what a result is fit for, `parse.dirs.job.COMPLETENESS`
+  (`completeness_of`, `RunStatus.completeness`), and the one line a state is
+  said in, `parse.dirs.job.status_words`, and said beside what a thing holds,
+  `job.its_run_words` (the relaxation record's words, the sweep's and the
+  Raman stages' rows, the load's `run`); the run of points a file belongs to,
+  `runstatus.run_reading`. Read by launch, status, the citation, the run
+  door, the vibration readers, `postprocess`, the exports and the pages.
+- Where each phase of a vibration run stands, one door
+  (`engines/vibration.md` § 4.9): `spectra.results.phases_of(result,
+  run_state)` → `Phases` — read by the Spectra load (`phases`, which the page
+  draws: its phase dots, status line and *yet* words, composing none of it)
+  and by the infrared and Raman sentences (`infrared.no_charges_reason`,
+  `raman._way_on_without_a_spectrum`, `raman_view`'s empty grid).
 - The status rows every surface reads (`jobset.runstatus.StageStatus`, its
   `points` the run's own rows as `continuation.point_rows` makes them):
   `jobset status`, the Results tab's ladder (`every_run`), Task setup's and

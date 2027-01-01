@@ -956,3 +956,136 @@ def test_a_stage_that_continued_from_another_holds_its_records(real_h2_layered,
                if (e["why"], e["left_at"]) == entered]
     assert carried == [(key, said[key]) for key in ("calculation", "relaxation")
                        if key in said] and carried, history
+
+
+# --------------------------------------------------------------------- #
+#  A relaxation that did not finish (`running-a-job.md` § 4.2)           #
+# --------------------------------------------------------------------- #
+
+def _first_move_done(real_h2_layered):
+    """``(its output name, its output)``: the road's H2 coarse run's own
+    output as it stood when its first move was done -- its SCF converged,
+    its energy and forces printed -- and its second not begun (the run's
+    own lines, `support.replay.Output`)."""
+    from support.replay import Output
+    run = real_h2_layered.attempt("coarse")
+    o = Output(run)
+    assert len(o.moves) >= 2, "the coarse relaxation made fewer than two moves"
+    return _run(run).stdout.name, "".join(o.lines[:o.moves[1]])
+
+
+def _relaxation_that_wrote(tmp_path, monkeypatch, real_h2_layered, then):
+    """An H2 relaxation on the road (`support.road.prepared_here`, its label
+    the road run's), whose job writes the road run's output as it stood
+    after its first move (:func:`_first_move_done`) into its run's folder --
+    where its run script runs -- then runs ``then``: ``(the calculation, its
+    run's folder)``.  No engine runs."""
+    from support.road import prepared_here
+    name, text = _first_move_done(real_h2_layered)
+    held = tmp_path / "first-move.out"
+    held.write_text(text)
+    bundle, run, _names = prepared_here(
+        tmp_path, monkeypatch, f"cp {held} {name}; {then}", name="H2")
+    return bundle, run
+
+
+@pytest.mark.parametrize("asked", ["the steps file an export writes",
+                                   "the relaxation record the Results tab "
+                                   "serves"])
+def test_a_killed_relaxation_states_that_its_run_failed(
+        tmp_path, monkeypatch, real_h2_layered, asked):
+    """A relaxation killed after its first step must state, in its steps
+    file and its relaxation record, that its run failed, beside its file's
+    own ending -- the record in its words too, *…not reaching it; its run:
+    failed* -- or a person reads a dead run as still running
+    (`engines/optimization-postprocessing.md` § 3; `model/parse.md`
+    § 5b.1)."""
+    from molbuilder.postprocess import export, read_steps_data
+    from support.road import jobset, served
+    bundle, run = _relaxation_that_wrote(tmp_path, monkeypatch,
+                                         real_h2_layered, "kill -KILL $$;")
+    done = jobset("launch", "task", "--stage", "coarse", "--bundle", bundle,
+                  "--mode", "direct", "--foreground", "--yes")
+    assert done.exit_code == 1, done.output
+    if asked == "the steps file an export writes":
+        from molbuilder.persist import notes
+        written = export(bundle, tmp_path / "exported")
+        with notes() as heard:
+            data = read_steps_data(next(
+                p for p in written.files
+                if p.name.endswith(".optimization.nc")))
+        runs = {k: v["data"] for k, v in
+                data["groups"]["runs"]["variables"].items()}
+        at = list(runs["run"]).index(run.relative_to(bundle).as_posix())
+        assert runs["run_state"][at] == "failed", runs["run_state"]
+        assert runs["file_ending"][at] == "running", runs["file_ending"]
+        # READ AS WRITTEN: no older file's row said of it.
+        assert not any("file_ending" in n for n in heard), heard
+    else:
+        loaded = served().post("/api/watch/load",
+                               json={"path": str(run)}).get_json()
+        assert loaded["ok"] is True, loaded
+        record = loaded["structure"]["info"]["relaxation"]
+        assert record["run_state"] == "failed", record
+        assert record["file_ending"] == "running", record
+        # ITS WORDS SAY SO (`model/parse.md` § 5b.1, `execution/
+        # running-a-job.md` § 4.2): the target it did not reach, then how
+        # its run stood.
+        assert record["converged"] is False, record
+        assert record["said"].endswith(
+            "not reaching it; its run: failed."), record["said"]
+
+
+@pytest.mark.parametrize("then, refused", [
+    ("false;", "ended with exit code 1"),
+    ("kill -KILL $$;", "ended without concluding"),
+    ("sleep 60;", None),
+], ids=["it concluded with an error", "its job ended without concluding",
+        "it is still going"])
+def test_a_cited_relaxation_is_read_by_its_state_before_its_verdict(
+        tmp_path, monkeypatch, real_h2_layered, then, refused):
+    """A relaxation cited while its output already reports a converged SCF
+    must be read by its state before its verdict -- or a run still going is
+    refused as one that relaxed no geometry, and a failed one refused for
+    the wrong reason (`engines/transport.md` § 3.1, *How the citation is
+    read*).  A cited relaxation that ended with an error, or whose job ended
+    without concluding -- killed outright, its process gone -- is refused
+    when the calculation is described, naming the way on, before anything
+    is written, and the Transport tab answers it *not citable* in the same
+    words, holding nothing; a run still going is legal -- described, and
+    the tab says how it stands.  Each job writes the road run's output as it
+    stood after its first move, then concludes with an error, is killed
+    outright, or is left running in the background."""
+    from contextlib import ExitStack
+    from molbuilder.projects import address
+    from support.road import jobset, left_in_the_background, served
+    bundle, run = _relaxation_that_wrote(tmp_path, monkeypatch,
+                                         real_h2_layered, then)
+    launch = ("task", "--stage", "coarse", "--bundle", bundle)
+    with ExitStack() as going:
+        if refused is None:
+            going.enter_context(left_in_the_background(*launch))
+        else:
+            done = jobset("launch", *launch, "--mode", "direct",
+                          "--foreground", "--yes")
+            assert done.exit_code == 1, done.output
+        r = molbuilder("describe", "--engine", "siesta", "--calculation",
+                       "transport", "--bundle", "P/transport/T",
+                       "--slot", f"junction={address(run)}")
+        tab = served().get(
+            f"/api/transport/describe_attempt?path={address(run)}"
+            f"&engine=siesta").get_json()
+    if refused is None:
+        assert r.exit_code == 0, r.output
+        assert tab["citation"] == address(run), tab
+        assert tab["summary"].startswith("not concluded -- "), tab
+    else:
+        words = " ".join(r.output.split())
+        assert r.exit_code != 0, words
+        assert refused in words, words
+        assert ("launch the relaxation again and cite the run that "
+                "finishes") in words.lower(), words
+        assert "or cite another optimization's run" in words, words
+        assert not (bundle.parents[1] / "transport" / "T").exists()
+        assert tab["citation"] is None, tab
+        assert refused in tab["summary"], tab["summary"]

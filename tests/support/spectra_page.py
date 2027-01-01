@@ -15,7 +15,8 @@ inspector's partial as the app serves it (:data:`PARTIAL`,
 :data:`KNOB_HANDLERS`), one of its functions or constants by name
 (:func:`function_of`, :func:`constant`), and its readers of a result whole
 (:func:`readers`) -- so a bucket, a constant or a reader added to the
-shipped module reaches every harness the day it appears.
+shipped module reaches every harness the day it appears; and what the page
+says of a load's answer by those pieces, on its partial (:func:`page_says`).
 """
 from __future__ import annotations
 
@@ -102,9 +103,52 @@ def readers() -> str:
     compute, each mode's numbers, marks and state by its one accessor, the
     sentence under the mode positions, the views' and the notes' words and
     the run summary's two lines -- every function from `_routeHas` to
-    `_ramanRouteLabel`, each calling the others as the page does."""
+    `_ramanRouteLabel`, each calling the others as the page does; those that
+    say how the run stands or where a phase stands read the page's state as
+    the load leaves it, `state.fileState.run` and `.phases` (the load's
+    `run` and `phases`, `web/spectra.md` § 7), which a harness declares."""
     return lifted(CORE, "    function _routeHas(",
                   "\n    function _renderInfraredColumns(")
+
+
+def page_says(answer, partial: str) -> dict:
+    """What the page says of the load's ``answer`` -- its results, its run
+    and where each phase stands, as the page holds them (`state.fileState`)
+    -- by its own pieces, lifted from the shipped core (:data:`CORE`), on
+    ``partial``, the inspector's markup as the app serves it
+    (:data:`PARTIAL`): the REAL `updatePhaseIndicator` on the partial's own
+    phase indicator -- whether it then shows, and each of its dots' class,
+    title and whether its label shows, by the phase the dot names; the
+    sentence under the mode positions; the run summary's infrared line;
+    and the status line the page writes once the run is not followed
+    (`_runOwnLine`: its words and their kind)."""
+    import json
+    from support.node_esm import run_node
+    return run_node([], f"""
+        const els = {{
+            phaseIndicator: document.getElementById("phase-indicator") }};
+        const state = {{ fileState: {{
+            results: {json.dumps(answer["results"])},
+            run: {json.dumps(answer["run"])},
+            phases: {json.dumps(answer["phases"])} }} }};
+        {readers()}
+        {function_of("updatePhaseIndicator")}
+        {function_of("_watchProgressLine")}
+        {function_of("_runOwnLine")}
+        const r = state.fileState.results;
+        updatePhaseIndicator(r);
+        const dots = [...els.phaseIndicator.querySelectorAll(
+            ".spectra-phase-dot")];
+        console.log(JSON.stringify({{
+            hidden: els.phaseIndicator.hidden,
+            dots: Object.fromEntries(dots.map((d) => [d.dataset.phase,
+                {{ className: d.className, title: d.title,
+                   shown: !d.closest(".spectra-phase").hidden }}])),
+            sentence: _noSpectrumSentence(r),
+            infrared: _irRouteLabel(r),
+            status: _runOwnLine(r),
+        }}));
+    """, dom=partial)
 
 
 @contextmanager

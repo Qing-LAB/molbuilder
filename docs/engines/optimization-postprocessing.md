@@ -132,11 +132,18 @@ before them ended, so there the first row less the offset is that place, in your
 structure's frame.
 
 **How it ended.** `steps.scf_converged` is whether its last SCF converged, as the
-run says it. `steps.run_state` is what the file says, `ended`, `stopped`,
-`out_of_memory` or `running`, and `running` means only that the file shows no
-ending: the file alone cannot tell a slow run from one that died with no word
-([`model/parse.md`](?doc=model/parse.md) § 2b). `molbuilder jobset status --bundle
-<calculation>` asks about the job.
+run says it. `steps.run_state` is how its run stands — the run door's answer,
+asked before its steps are read, in the words `molbuilder jobset status` says it
+(`finished`, `failed`, `running`, …,
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2): a run
+killed at its time limit reads `failed`. `steps.file_ending` is what the output
+file itself says of its end — `ended`, `stopped`, `out_of_memory`, `running` or
+`unknown` ([`model/parse.md`](?doc=model/parse.md) § 2b) — one piece of the
+evidence the run's state weighs, never the run's state: the file alone cannot
+tell a slow run from one that died with no word. A file no run of ours holds
+has no run to ask: `read_steps` refuses it, saying why no run holds it, and
+`parse` reads it as it stands, its `run_state` the file's own ending
+([`model/parse.md`](?doc=model/parse.md) § 2b).
 
 ## 4. The final geometry
 
@@ -187,7 +194,7 @@ xv.structure.restored()                   # its atoms restored to your order
 
 | file | reads as |
 |---|---|
-| `<label>_<stage>.out` (SIESTA), `.molwatch.log` | a trajectory: `frames`, `run_state`, `scf_converged`, `runtime_info`. A PySCF run writes its steps into its `.molwatch.log`; a SIESTA run's holds only the input geometry prep put there |
+| `<label>_<stage>.out` (SIESTA), `.molwatch.log` | a trajectory: `frames`, `run_state` — the file's own ending ([`model/parse.md`](?doc=model/parse.md) § 2b), § 3's `steps.file_ending`, never the run's state — `scf_converged`, `runtime_info`. A PySCF run writes its steps into its `.molwatch.log`; a SIESTA run's holds only the input geometry prep put there |
 | `<label>.XV`, a PySCF run's `_optimized.xyz` and `_initial.xyz`, a `.pdb` | a structure: `structure`, `cell` |
 | any other `.xyz`: a pair's, geomeTRIC's `_geom_optim.xyz` | a trajectory: `frames`. `read_structure` reads a pair whole |
 | `fdf.*.log` | what SIESTA read: `params`, `blocks` |

@@ -86,16 +86,20 @@ def test_a_refinement_takes_the_force_constants_over_and_runs_its_own_optical_ca
     data = read_optical_data(on_label_at(run, ROLE_OPTICAL))
     assert data["settings"]["keywords"]["Optical.Energy.Maximum"].startswith(
         "25"), data["settings"]["keywords"]
-    assert {f["mode"] for f in data["frames"]
-            if f["state"] == "finished"} == {None, 4}, data["frames"]
+    # THE FRAMES HOLDING A SPECTRUM -- a call that ended failed holds none,
+    # though it names the run it ended in (`computed_in`).
+    computed = [f for f in data["frames"] if f["eps2"] is not None]
+    assert {f["mode"] for f in computed} == {None, 4}, data["frames"]
     assert all(f["homo_lumo_gap_ev"] and f["homo_lumo_gap_ev"][0] > 0
-               for f in data["frames"] if f["state"] == "finished"), \
-        data["frames"]
+               for f in computed), data["frames"]
     result = parse_spectra_json(on_label_at(run, ROLE_SPECTRA))
-    from molbuilder.spectra.results import modes_computed
+    # THE MODES COMPUTED, as the view says them from the run's calls.
+    from molbuilder.postprocess import raman_view
+    view = raman_view(run, laser_nm=633.0)
     assert (result.optical["selection"]["applied"],
-            modes_computed(result.optical)) == ([1, 2, 3, 4], [4]), \
-        result.optical
+            {m.index_1based for m in view.modes
+             if m.state == "finished"}) == ([1, 2, 3, 4], {4}), \
+        (result.optical, view.modes)
     co2_in_the_persons_order(result.to_dict())
     each_push_along_its_mode(result.to_dict(), data["frames"])
     said = refined.said["launch refine"].output
@@ -254,8 +258,12 @@ def test_the_page_names_each_stages_width_where_the_stages_differ(
         {"freq": 0.027, "refine": 0.054}), table["each"]
     assert table["alike"]["broaden_ev"] is None, table["alike"]
     assert table["alike"]["step_words"] is not None, table["alike"]
-    label, csv, note = run_node([], readers() + f"""
-        const r = {json.dumps(results)};
+    label, csv, note = run_node([], f"""
+        const state = {{ fileState: {{ results: {json.dumps(results)},
+                                     run: {json.dumps(body["run"])},
+                                     phases: {json.dumps(body["phases"])} }} }};
+        """ + readers() + """
+        const r = state.fileState.results;
         console.log(JSON.stringify([_ramanRouteLabel(r),
                                     _ramanCsvWords(r.raman, true, r),
                                     _ramanNote(r)[0]]));

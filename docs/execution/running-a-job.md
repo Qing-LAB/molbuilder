@@ -2,7 +2,7 @@
 
 **Role:** contract
 **Domain:** execution
-**Owns:** what a generated run script does on the node, from its start to its conclusion — the standalone rule, detection, env routing, counts and threads, GPU placement, the time limit, how a run ends, its flags and the launch-door gate — and a run's states: the order of evidence and what *finished* means (§ 4.2).
+**Owns:** what a generated run script does on the node, from its start to its conclusion — the standalone rule, detection, env routing, counts and threads, GPU placement, the time limit, how a run ends, its flags and the launch-door gate — and a run's states: the order of evidence, what *finished* means and what a run's result is fit for, its completeness (§ 4.2).
 **Read with:** [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.6 (the blocks a run script is made of) · [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0 (the launch that starts it) · [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6 (a run on disk) · [`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a (its header and send line) · [`execution/run-reports.md`](?doc=execution/run-reports.md) (the monitor beside it) · [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) (a run of many engine runs) · [`configuration.md`](?doc=configuration.md) § 5 (the machine record it is written for)
 
 ## The short version
@@ -670,7 +670,9 @@ through the engine's own channel. The engine stops once less than the slack is l
 A run with no time limit stated — a run here whose job states none — hands the engine nothing and runs until it is
 done. The monitor's `[WALL]` warning ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.1b) stays for a job
 sent to a queue: it is the cue for a job whose engine could not stop itself in time, a step longer than the
-slack.
+slack. So does its message an hour before the time limit, sent once a job for every kind (the same § 2.1b); and a
+run of points' walk starts no point the time left cannot hold at its phase's pace, ending there
+([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.8).
 
 **What you see of the time limit**, word for word — a job sent with 4 hours and the default slack:
 
@@ -685,7 +687,10 @@ slack.
 | the Results tab's *Reason* | `its time limit (MaxWalltime): the engine stopped and saved its restart state` (the output family's words for the cause, `_run_ending.cause_words`) | that stop |
 | a PySCF relaxation's output | `WARNING: stopped before the time limit (the job's time limit less its slack): the geometry reached is kept; launch this stage again to continue from it`, then `# relaxed: no` in its trajectory log | the first step past the deadline |
 | a PySCF vibration's output | `RuntimeError: stopped before the time limit (the job's time limit less its slack) before the spectrum was written: launch this stage again` | a displaced SCF due past the deadline |
-| the monitor log | `[WALL] 21m left; the longest of 3 steps so far took 46m -- the step underway may not finish before the time limit` | once, in a job sent to a queue |
+| the monitor log, and the channels the `notify` block names (`wall_near`) | `[WALL] 21m left; the longest of 3 steps so far took 46m -- the step underway may not finish before the time limit`; the message, the summary line with those words in its state's parentheses ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.1b) | once, in a job sent to a queue |
+| the monitor log, and the channels the `notify` block names (`wall_near`) | `[WALL] running (1h left before the time limit) \| … \| time limit 4h: 1h left` — the summary line; a run of points' says a launch again takes over every point done in this run ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.1b) | once a job sent to a queue, an hour before its time limit |
+| the walk's log | `the time check: mode 3 (1245 cm⁻¹), +δQ not started -- its time limit: 1h 12m was left, 10m of it the engine's slack, and each optical call takes 1h 30m (2 done)` | a run of points whose next point the time left cannot hold at its phase's pace ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.8) |
+| the run's state, and its `finish` | *failed* — `mode 3 (1245 cm⁻¹), +δQ: not run -- its time limit: …; 9 of 12 calls short of done` | that walk's end |
 
 A program the item gives no words reads no time limit: a TBtrans banner says `… TBtrans checks no clock and runs to it`. A deck that is a script reads it from its environment, and its banner says the engine
 stops before it — `… PySCF stops 600s before it …`. A run told no time limit says
@@ -738,7 +743,8 @@ decide.
 | the question | the reader | owned by |
 |---|---|---|
 | how is it going, right now? | the monitor, beside the job | [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2 |
-| how is it doing — how did it end? | `parse.dirs.job.run_status` | § 4.2 |
+| how is it doing — how did it end? | `continuation.read_run`, whichever kind; the file reader `parse.dirs.job.run_status` beneath it ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2) | § 4.2 |
+| may its result be read, and as what? | its completeness (`RunStatus.completeness`), through `continuation.run_result` | § 4.2, *What a run's result is fit for* |
 | which engine ran? | for a folder of a calculation, its description (the run door, `runs.engine_at`); `parse.contract.engine_of` for a folder read on its own | § 4.2, *Which engine ran* |
 | what ran, with what, and how did it go? | the run record, `runs.folder_answer(dir)["record"]` | [`model/parse.md`](?doc=model/parse.md) § 5d |
 | which file should a viewer open? | the run door, `runs.openable` — none in a folder no calculation claims | [`model/parse.md`](?doc=model/parse.md) § 5.2 |
@@ -776,10 +782,12 @@ read*).
 
 ### 4.2 Reading a run directory back — `run_status` and `engine_of`
 
-**This section is the one home of a run's states**: what each state means, the evidence each is read from, the
-order that evidence is asked in, what *finished* means, and each surface's words. Every reader asks it — `jobset
-status`, a launch again, every hand-over, the Results tab, the monitor's closing line — through one door,
-`parse.dirs.job.run_status`. A file's own ending is [`model/parse.md`](?doc=model/parse.md) § 2b's; a point of a
+**This section is the one home of a run's states**: what each state means, what its result is fit for, the
+evidence each is read from, the order that evidence is asked in, what *finished* means, and each surface's
+words. Every reader asks it — `jobset status`, a launch again, every hand-over, the Results tab, the monitor's
+closing line — through the doors [`execution/architecture.md`](?doc=execution/architecture.md) § 3.2 names:
+`continuation.read_run` whichever kind, the run door for one folder beneath it, and beneath both the file
+reader, `parse.dirs.job.run_status`. A file's own ending is [`model/parse.md`](?doc=model/parse.md) § 2b's; a point of a
 run of points and a run of points as a whole are judged by
 [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.
 
@@ -839,12 +847,80 @@ Each state's **detail** is one line for a person:
     &lt;when&gt;), so the job is over; how it ended was not recorded*
 - **`not run`** — *its run ended without starting it*; why the walk passed it by is its run's rows'
   (*it builds on &lt;words&gt;, which failed*, or *the run ended before it reached this point* —
-  [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5), or the job's own (*the pick failed: …*).
+  [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5), or the job's own (*the pick failed: …*,
+  or *its time limit: …* for a walk that ended out of time, § 4.8 there).
 - **`left out`** — *left out -- its mode is off*: the kind's reason, as its run's index records it.
+
+A state and its detail said in one line — a job's member, a launch's ended run, a refusal — are joined by
+one rule, `job.status_words`: *&lt;state&gt; -- &lt;detail&gt;*, the detail only where it adds to the state
+(*running -- started, no output yet*; a bare *running*). A run's state said beside what it holds — a
+relaxation record's clause, a stage's row in the sweep's table or the Raman across the stages, a result's
+line on the Spectra page — has one wording, `job.its_run_words`, its joiner with it: *; its
+run: running* for a run still going (what it is doing is its follow's own line), *; its run: &lt;state&gt; --
+&lt;detail&gt;* by `status_words` for one that is not; a caller appends it as given and a page draws it as
+served. A relaxation record that states no run's state says its output's ending in its own words, its owner's
+([`model/parse.md`](?doc=model/parse.md) § 5b.1).
 
 **Convergence never decides the state** ([`model/parse.md`](?doc=model/parse.md) P-S2): an unconverged SCF is a fact beside it, in `endings`. A run
 SIESTA *stopped* because its SCF had to converge is `failed` by the stop; a capped benchmark trial that ran to
 its end is `finished`.
+
+#### What a run's result is fit for — its *completeness*
+
+Beside its state, the answer says what the run's result is fit for: its **completeness**, one word from a
+closed set declared once beside the states (`job.COMPLETENESS`; `RunStatus.completeness`), so every reader
+reads it and none composes it *(the person, 2026-12-30: "Before we actually try to read the data, we need to
+know, is it safe or correct to use any data there, right?")*:
+
+| completeness | its states | what a reader does with the result |
+|---|---|---|
+| **complete** | `finished` | built on: the run's result, whole — what a hand-over takes by default, and what a citation composes from |
+| **partial, still arriving** | `queued`, `running` | may show it — a stage's result among them, its state beside it — as what the output has reported so far; never built on by default |
+| **partial, final** | `failed` | may show what the run left — a stage's result among them, its state beside it — as all it will leave; never built on by default |
+| **none** | `pending`, `unreadable`, `not run`, `left out` | no result to read: no run has gone yet, a point never started or never picked left nothing, or its state cannot be told and nothing follows it |
+
+*By default* is [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4's: a launch again of a run's
+own stage goes on from what it left, and a run named with `--from` is taken as said.
+
+**A run's result is read after its state, never before.** A stage's result and a view of a vibration ask the
+one function that answers the state first and the result with it, `continuation.run_result`, and its stage
+form `continuation.stage_result` ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2): a run
+of one through the run door, a run of points composed from its points by
+[`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4's rule (`continuation.read_run`), the
+caller choosing neither. Its answer, `RunResult`, says the run's state beside a result not *complete*
+(`RunResult.state_not_complete`: `{state, detail}`, `{}` for a run that finished), which a record or a view
+carries beside the result it shows — the sweep's stages, the Raman across the stages. A citation, whose run is a run of one once its kind has passed, asks the run door
+(`runs.state_of`) before the verdict ([`engines/transport.md`](?doc=engines/transport.md) § 3.1). A hand-over
+by default asks the completeness, *complete* (`continuation.continuation_answer`, a transport stage's gather);
+a point taken over or gathered asks the done door (`continuation.point_done`,
+[`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.2).
+
+**A run's state, and each of its calls', is read through `continuation.read_run` and the run door beneath it
+alone**, from the run's own files and
+records by the order of evidence above — a point's from its own folder with its index's decisions
+([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3) — never from a file the job writes
+for its result, which keeps what each call computed *(the person, 2026-12-30: "Why would there be two truths?
+And why would they be inconsistent?")*.
+
+**An export, and a summary's record, are for post-processing, and no operation reads one** *(the person,
+2026-12-30: "Export result data are for post processing, here you are dealing with stream line of
+work/operation. They do not cross each other's lanes, do they?")*. Where one states a run's state or a call's —
+the Raman view's `.raman.nc`, the steps file, a record `summarize task` writes — it writes their answer as
+it stood when the file was written: a copy of the one truth at that moment, never a second one. A job's step, a
+pick, a launch, a hand-over, a citation and `status` read the run's own files and records, never an export or a
+summary's record: floor 6 writes nothing a run or a prep reads
+([`execution/architecture.md`](?doc=execution/architecture.md) § 2.1). A structure pair saved from a run is not an export in this sense: it is an input by design,
+and the run's state it keeps is its own record of where it came from
+([`model/parse.md`](?doc=model/parse.md) § 5b.1).
+
+**The verdict and the converged words are a finished run's result.** `RunStatus.verdict` — `("geometry", ok)`
+or `("SCF", ok)` — and `converged_words` — *geometry yes*, *SCF NO* — say what the output reported: for a
+`finished` run, what the run converged; for any other state, what it has reported so far, shown beside the
+state that says so and never read as what the run is. A relaxation still going, or stopped between a
+converged SCF and its next geometry step, reports `("SCF", True)`; finished, `("geometry", True)`. **What a
+run is — an optimization, a vibration, a transport stage — is its calculation's kind**, read from its
+description (`task.json`), never from its verdict ([`engines/transport.md`](?doc=engines/transport.md) § 3.1,
+the order a citation is read in).
 
 #### What *finished* means
 
@@ -855,9 +931,8 @@ on its own is one door's answer, `runrecord.ending`
 `0_NORMAL_EXIT` says the engine ended, not the job. **Failed** is a run that ended on its own with any other
 code, or whose output states a stop.
 
-This is the answer `status`, every hand-over and every launch use. A stage builds by default on the newest
-*finished* run of what it takes, and a run that concluded with an error is never taken by default; naming one
-with `--from` takes it as said ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4).
+This is the answer `status`, every hand-over and every launch use; *safe to build on* is its completeness,
+*complete* (above).
 
 **An output that states its end is not a run that ended.** The job may still be on its way out — a finish
 deriving its result, the run script's last lines — so it reads `running` until it concludes, and `failed` once
@@ -930,8 +1005,8 @@ died. The detail quotes the line.
   alone; the next two rules are what end that.
 
 **A run of points' point** asks all of this with its run's one launch record, from the run's folder where the
-record lies and the scheduler's file is named from (`rundir.run_state_of`, given the run's folder — the one door
-every reader of a point's state asks). So a sweep the scheduler stopped reads `failed` at the point it stopped
+record lies and the scheduler's file is named from (the file reader `rundir.run_state_of`, which `runs.concluded`
+hands the run's folder). So a sweep the scheduler stopped reads `failed` at the point it stopped
 while running, `not run` at every point its walk never began
 ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5), and `left out` at one its kind's pick never
 chose (§ 1.2 there, *The kind's pick*).
@@ -970,7 +1045,7 @@ does not have to be repeated; if not, just check time stamp".)*
   never reached. A run waited on is read by its own launch, whose address goes only once the launch has said how
   it ended ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a).
 - **Once.** The question is asked only while the record holds no answer, so the folder is concluded once
-  (`runs.concluded`, the door every reader of a run's state asks). `molbuilder jobs status` removes an ended
+  (`runs.concluded`, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.2). `molbuilder jobs status` removes an ended
   job's address only after its members' look, which writes it, and one answer serves both
   (`joblist.listed_now`). How often the scheduler is asked, however many points, members or jobs share it, is
   [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a's, *Asked where*. An answer that cannot be written — a full disk — is said on the run's line,
@@ -1042,6 +1117,7 @@ stateDiagram-v2
 |---|---|---|
 | a file — `run_state` ([`model/parse.md`](?doc=model/parse.md) § 2b) | `running` · `ended` · `stopped` · `out_of_memory` · `unknown` | the file's markers |
 | a run directory — `run_status` | the states above | the order of evidence |
+| a run's records of its end — the relaxation record ([`model/parse.md`](?doc=model/parse.md) § 5b.1), the steps file's `/runs` ([`model/datafiles.md`](?doc=model/datafiles.md) § 9.5), `read_steps` ([`model/parse.md`](?doc=model/parse.md) § 3) | `run_state`: the run door's words, the states above; `file_ending`: the output file's own, a file's words above | `run_state` the run door's answer when the record was written; `file_ending` its output file's markers |
 | the Run panel ([`web/results.md`](?doc=web/results.md) § 3a) | `run_status`'s | the same |
 | a ladder row — `jobset status`, the Results ladder ([`web/results.md`](?doc=web/results.md) § 2.4) | `run_status`'s, and the stage's own words (below) | `jobset/runstatus.py` |
 | the trajectory badge ([`web/trajectory.md`](?doc=web/trajectory.md) § 4) | Finished · Stopped · Queued · Not launched · Not run · Left out · Record unreadable · Running | the state of the run the open file belongs to (`run_status`'s): `finished` → Finished, `failed` → Stopped, `queued` → Queued, `pending` → Not launched, `not run` → Not run, `left out` → Left out, `unreadable` → Record unreadable, else Running; a file that belongs to no run, by its own `run_state`: `ended` → Finished; `stopped`, `out_of_memory` → Stopped; `unknown` → no badge; else Running |
@@ -1100,6 +1176,8 @@ run_status(run_dir, basename, *, launch=<not asked>, launched_in=None) -> RunSta
 | `endings` | each output file's ending and its SCF phases' convergence — read by the run record and the monitor, so nothing scans twice |
 | `speakers` | the run's own outputs that may speak — its stdout, and its progress log once its footer concludes — read together by `verdict` |
 | `started` | whether its start began (its session log): what tells a point its walk never reached from one that ran (`runs._as_a_point`, `continuation.point_rows`) |
+| `completeness` | its state's word, one of `job.COMPLETENESS` (*What a run's result is fit for*) |
+| `verdict` · `converged_words` | what its output says it converged, and that in a row's words — a finished run's result; for any other state what it has reported so far (*What a run's result is fit for*) |
 
 `/api/results/dir` serves the first four ([`web/results.md`](?doc=web/results.md) § 2.3).
 
@@ -1107,7 +1185,8 @@ run_status(run_dir, basename, *, launch=<not asked>, launched_in=None) -> RunSta
 |---|---|---|
 | `jobset/runstatus.py` — `jobset status`, the bench summary, the Results ladder | the run's, through `runs.concluded` (`state_of`: the run door, and its job asked once where this machine holds it) — a run's, each point's for a run of points, or a trial's | the stage's stem |
 | the run door, `runs.folder_answer` — `/api/results/dir`, the run record; `runstatus.run_answer` — the viewers | the run's, through the same door | the stem of the run the folder speaks for ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2) |
-| a transport calculation's citation, `transport.compose` — the Transport tab, describe, prep | the cited run's, through the same door | the cited run's stem ([`engines/transport.md`](?doc=engines/transport.md) § 3.1) |
+| a reader of a run's result — `continuation.run_result`, `stage_result` ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2): a stage's result, the Raman across the stages, the vibration doors | the run's, through the same door; a run of points', composed from its points (`continuation.read_run`) | the stage's stem |
+| a transport calculation's citation, `transport.compose` — the Transport tab, describe, prep | the cited run's, through the run door (`runs.state_of`), asked once its calculation is the kind the citation takes | the cited run's stem ([`engines/transport.md`](?doc=engines/transport.md) § 3.1) |
 | the monitor's closing line | not asked | its run's stem |
 
 `run_status` has no answer *there is no run here*: asked without `launch`, a folder with nothing written reads

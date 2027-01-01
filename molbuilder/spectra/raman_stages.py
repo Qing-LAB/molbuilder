@@ -73,8 +73,15 @@ class StageRaman:
     cuts: Optional[CutEstimate] = None
     #: why it has no Raman, in the view's words; ``""`` where it has one
     said: str = ""
+    #: ITS RUN'S STATE AND ITS DETAIL where that run is not *complete* --
+    #: still going, or failed, holding its result
+    #: (`continuation.RunResult.state_not_complete`); ``None`` for a run that
+    #: finished
+    state: Optional[str] = None
+    detail: Optional[str] = None
 
     def to_wire(self) -> Dict[str, Any]:
+        from ..parse.dirs.job import its_run_words
         from ..units import energy_words
         from .raman import width_words
         return {"stage": self.stage, "run": self.run,
@@ -99,7 +106,13 @@ class StageRaman:
                 "run_broaden_words": (width_words(self.view.run_broaden_ev)
                                       if self.view is not None else None),
                 "cuts": (self.cuts.to_wire() if self.cuts is not None
-                         else None)}
+                         else None),
+                # ITS RUN'S STATE, where not *complete* (`running-a-job.md`
+                # § 4.2), and said beside the stage by the one wording
+                # (`job.its_run_words`), which the page draws.
+                **({"state": self.state, "detail": self.detail,
+                    "its_run_words": its_run_words(self.state, self.detail)}
+                   if self.state is not None else {})}
 
 
 @dataclass(frozen=True)
@@ -324,6 +337,7 @@ def raman_stages(calc, *, laser_nm: float,
     the modes the merged column marks active (`engines/vibration-raman.md` § 4,
     item 5)."""
     from ..runpoints import LEFT_OUT
+    from ..siesta.vibration_phases import side_states
     from .displacement_sweep import stage_results
     from .optical_data import read_optical_data
     from .raman import (RamanError, cut_estimate, judged_raman,
@@ -334,40 +348,49 @@ def raman_stages(calc, *, laser_nm: float,
 
     # EACH STAGE JUDGED BY ITS NEWEST RESULT'S RUN, by the one merge rule
     # (:func:`merges_of`): a stage with no result is no row here.
-    shown = {name: attempt for name, attempt, _p, _r in loaded}
+    shown = {name: got.run for name, got, _r in loaded}
     merges = merges_of(calc, runs={name: shown.get(name) for name in names})
     runs = {name: merges[name].run for name in shown}
-    first_result = next((r for n, _a, _p, r in loaded if n == first), None)
+    first_result = next((r for n, _g, r in loaded if n == first), None)
     # EACH STAGE'S RAMAN: where its modes are, its view, its cutoff, and
-    # the result and optical data its cuts are read from below.
+    # the result, optical data and call states its cuts are read from below
+    # -- with its run's state where not *complete*; each call's state as
+    # its run's calls answer it, from the run's one reading.
     read: List[tuple] = []
-    for name, attempt, spectrum, result in loaded:
+    for name, got, result in loaded:
+        spectrum = got.path
         origin = merges[name].force_constants_from
         merged, apart = merges[name].merged, merges[name].apart
+        state = got.state_not_complete
+        states = side_states(got.reading.rows if got.reading is not None
+                             else ())
         try:
-            data = optical_data_of(spectrum, result)
+            data = optical_data_of(spectrum, result, run_state=got.state)
             raw = data.read_bytes()
             view = raman_view_of(spectrum, result=result, laser_nm=laser_nm,
                                  broaden_ev=broaden_ev,
                                  activity_share=activity_share,
-                                 optical_bytes=raw)
+                                 optical_bytes=raw, states=states,
+                                 run_state=got.state)
             optical = read_optical_data(data, data=raw)
             cutoff = run_cutoff_ev(optical)
         except (RamanError, ValueError, OSError) as exc:
             read.append((StageRaman(stage=name, run=runs[name],
                                     force_constants_from=origin, merged=False,
-                                    apart=apart, said=str(exc)),  # why none
-                         None, None))
+                                    apart=apart, said=str(exc),  # why none
+                                    **state),
+                         None, None, None))
             continue
         read.append((StageRaman(stage=name, run=runs[name],
                                 force_constants_from=origin, merged=merged,
-                                apart=apart, cutoff_ev=cutoff, view=view),
-                     result, optical))
+                                apart=apart, cutoff_ev=cutoff, view=view,
+                                **state),
+                     result, optical, states))
     # EACH MODE OF THE MERGED STAGES, its row from the finest cutoff
     # that computed it -- the later stage on a tie -- the others beside; one
     # no merged stage computed, the latest stage's row, its words why.
     order = {n: k for k, n in enumerate(names)}
-    merged_stages = [s for s, _r, _o in read if s.merged]
+    merged_stages = [s for s, _r, _o, _st in read if s.merged]
     wire = {s.stage: {m["index_1based"]: m for m in s.view.to_wire()["modes"]}
             for s in merged_stages}
     chosen: List[tuple] = []
@@ -411,8 +434,9 @@ def raman_stages(calc, *, laser_nm: float,
     # own view's verdicts.
     stages = tuple(
         s if s.view is None else replace(s, cuts=cut_estimate(
-            result, optical, s.view, active=j.active if s.merged else None))
-        for s, result, optical in read)
+            result, optical, s.view, active=j.active if s.merged else None,
+            states=states))
+        for s, result, optical, states in read)
     return RamanStages(
         laser_nm=float(laser_nm), first=first, stages=stages, modes=modes,
         cut=j.cut, band=j.band, pending=tuple(pending), failed=tuple(failed))
@@ -483,19 +507,22 @@ def write_raman_stages(calc, table: RamanStages) -> Path:
 
 def raman_stages_text(record: Mapping[str, Any]) -> str:
     """The table as a file, printed -- in the words it is served with: each
-    stage (its run, merged or listed apart and why, its cutoff), the
-    table's cut, then each mode (its wavenumber to 0.1 cm⁻¹, as the sweep
-    prints one, the merged strength in its served words -- its state where
-    it has none -- and the stage it is from, *Raman-active* where the cut
-    marks it), then the stages pending or failed, in the sweep's row words
-    (`engines/vibration-raman.md` § 3.2)."""
+    stage (its run and, where not *complete*, its run's state, merged or
+    listed apart and why, its cutoff), the table's cut, then each mode (its
+    wavenumber to 0.1 cm⁻¹, as the sweep prints one, the merged strength in
+    its served words -- its state where it has none -- and the stage it is
+    from, *Raman-active* where the cut marks it), then the stages pending or
+    failed, in the sweep's row words (`engines/vibration-raman.md` § 3.2)."""
     from ..units import UNIT_ON_A_PAGE
+    from ..parse.dirs.job import its_run_words
     from .raman import ACTIVE_WORD, UNIT_WORDS
     lines = [f"Raman across the stages -- {record['label']}, at "
              f"{record['laser_nm']:g} {UNIT_ON_A_PAGE['nm']}"]
     for s in record["stages"]:
         lines.append(
             f"  {s['stage']}: {s['run']}"
+            + (its_run_words(s['state'], s.get('detail'))
+               if s.get("state") else "")
             + (f", spectra to {s['cutoff_words']}"
                if s.get("cutoff_words") else "")
             + (f", smoothed by {s['broaden_words']} "
@@ -521,7 +548,8 @@ def raman_stages_text(record: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def weights_of(calc, path, *, reading=None) -> Optional[Dict[str, Any]]:
+def weights_of(calc, path, *, run_of_points=None
+               ) -> Optional[Dict[str, Any]]:
     """EACH STAGE'S WEIGHTS, FOR THE RESULT AT ``path`` -- or any folder of
     its run, as the other weight doors take it -- in ``calc``, the
     calculation it lies in, opened once by the caller (A16): the Spectra
@@ -538,8 +566,9 @@ def weights_of(calc, path, *, reading=None) -> Optional[Dict[str, Any]]:
     (`siesta.vibration_phases.mode_queue`) over the stage's points
     (`continuation.stage_rows`) -- what it will run where its run has not
     planned them; a stage with none -- a refinement not prepared yet among them
-    -- ``modes: []`` and ``said`` why.  ``reading`` the shown run's
-    (`runstatus.run_reading`), handed on to its stage so that run is read once.
+    -- ``modes: []`` and ``said`` why.  ``run_of_points`` the shown run's
+    (`runstatus.run_reading`'s `RunReading`), handed on to its stage so that
+    run is read once.
     ``None`` for a result in no stage of ``calc``, or whose stage plans no
     optical call."""
     from ..calcdirs import where
@@ -568,9 +597,10 @@ def weights_of(calc, path, *, reading=None) -> Optional[Dict[str, Any]]:
     base = Path(calc.base).resolve()
     stages = []
     for name in candidates:
-        mine = reading is not None and reading.stage == name
-        got = stage_rows(calc, name, run=reading.run if mine else None,
-                         reading=reading.reading if mine else None)
+        mine = run_of_points is not None and run_of_points.stage == name
+        got = stage_rows(calc, name,
+                         run=run_of_points.run if mine else None,
+                         reading=run_of_points.reading if mine else None)
         job = calc.job(name)
         column = {
             "stage": name,

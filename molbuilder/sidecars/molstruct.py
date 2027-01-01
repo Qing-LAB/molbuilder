@@ -154,6 +154,22 @@ def _atom_map_worked_out(_absent, sidecar):
                 "index, as every pair saved for a person was").to_dict()
 
 
+def _relaxation_ending_unstated(sidecar) -> bool:
+    """Whether a pair's relaxation record states no ``file_ending`` -- an
+    older record, its ``run_state`` the output file's own ending."""
+    rec = (sidecar.get("info") or {}).get("relaxation")
+    return (isinstance(rec, dict) and "run_state" in rec
+            and "file_ending" not in rec)
+
+
+def _as_file_ending(value, sidecar):
+    """An older relaxation record's ``run_state``, read as its
+    ``file_ending`` -- what it held -- the run's state not stated
+    (`model/parse.md` § 5b.1)."""
+    sidecar["info"]["relaxation"]["file_ending"] = value
+    return LEFT_OUT
+
+
 def _vacuum_stated(sidecar) -> bool:
     """Whether a pair's ``vacuum`` holds a padding -- null, nobody chose
     one, and none on every axis mean one thing under either rule."""
@@ -206,6 +222,12 @@ FAMILY = Family(
                   then="set the vacuum on the Molbuilder tab's Cell page "
                        "and save the structure, then describe the "
                        "calculation again from it"),
+        KeyChange(path="info.relaxation.run_state", since=None,
+                  when=_relaxation_ending_unstated,
+                  held="the output file's own ending",
+                  read=_as_file_ending,
+                  read_words="read as its file_ending; the run's state not "
+                             "stated"),
         KeyChange(path="pbc", since=None, when=_pbc_without_axis_kinds,
                   held="the axes' periodicity, before the axis kinds said "
                        "it (2026-07-04)",

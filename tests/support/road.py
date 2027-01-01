@@ -181,8 +181,9 @@ def co2_in_the_persons_order(d) -> None:
 
 def each_push_along_its_mode(d, frames) -> None:
     """EVERY PUSH ALONG ITS RESULT'S OWN MODE (`engines/vibration.md`
-    § 4.5, `engines/vibration-raman.md` § 2): each finished optical frame's
-    coordinate along its mode, the mass-weighted projection
+    § 4.5, `engines/vibration-raman.md` § 2): each ended call's optical
+    frame's -- one naming the run it ended in (``computed_in``), at the
+    geometry it computed at -- coordinate along its mode, the mass-weighted projection
     sum_A m_A (R_A - R0_A) . L_A, is side x dQ -- so a Raman derivative's
     sign is the stated mode's, and a frame left in the engine's order moves
     the held atom and fails it."""
@@ -193,7 +194,8 @@ def each_push_along_its_mode(d, frames) -> None:
     r0 = np.asarray(next(f for f in frames if f["mode"] is None)
                     ["position_ang"])
     for f in frames:
-        if f["mode"] is None or f["state"] != "finished":
+        if (f["mode"] is None or not f["computed_in"]
+                or f["position_ang"] is None):
             continue
         L = np.asarray(d["modes"][f["mode"] - 1]["eigenvector_canonical"])
         move = (np.asarray(f["position_ang"]) - r0)[free]

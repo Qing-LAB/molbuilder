@@ -371,8 +371,11 @@ def on_label_at(folder, role: str) -> Optional[Path]:
     the run's own steps write its result (`engines/vibration-siesta-run.md`
     § 2: the spectrum at the run's root); ``None`` for a folder that is
     neither, or one that holds no such file -- the first by name, as
-    :meth:`Run.file`.  The one door a reader of a stage's result takes, whether
-    it runs once or per point."""
+    :meth:`Run.file`.  Where a run's shape puts its file, whether it runs
+    once or per point -- never whether the file is fit to read: a reader of
+    a run's result asks its state first, through the one function that
+    answers both (`continuation.run_result`, `execution/architecture.md`
+    § 3.2), which asks this after."""
     folder = Path(folder)
     run = run_of(folder)
     if run is not None:
@@ -662,32 +665,40 @@ class RunView:
 
 def view_of(run: Optional[Run], *, output=None, traj: Any = None,
             n_atoms: Optional[int] = None, lattice=None,
-            said: Optional["Declared"] = None) -> RunView:
+            said: Optional["Declared"] = None,
+            run_state: Optional[str] = None) -> RunView:
     """THE VIEW OF A RUN (:class:`RunView`) -- three sources, one question:
     *what does this run say about the structure it ran on?*  The labels and
     the axis kinds from what its deck declared (:func:`declared`, for a
     structure of ``n_atoms``), the box from ``lattice`` -- its output's -- or
     its deck's record, and what it says about itself from ``run_info`` of
     its deck and ``output``, the file read (``traj`` its parse, so it is not
-    parsed again; ``said`` what the deck declared, where the caller holds it),
-    with the record history its structure starts with (:func:`_info_of`).
+    parsed again; ``said`` what the deck declared, ``run_state`` how the run
+    stands -- the run door's word -- where the caller holds them), with the
+    record history its structure starts with (:func:`_info_of`).
     ``run`` ``None`` -- a file no run of ours holds -- is a view of the output
     alone: its lattice and its own record, the engine asked of its folder."""
     said = said if said is not None else (
         declared(run) if run is not None else Declared())
     return RunView(atom_metadata=said.atom_metadata_for(n_atoms),
                    engine_box=said.engine_box(lattice),
-                   info=_info_of(run, output=output, traj=traj, said=said),
+                   info=_info_of(run, output=output, traj=traj, said=said,
+                                 run_state=run_state),
                    declared=said)
 
 
 def _info_of(run: Optional[Run], *, output, traj: Any,
-             said: "Declared") -> Optional[Dict[str, Any]]:
+             said: "Declared",
+             run_state: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """WHAT THE RUN SAYS ABOUT ITSELF, for :func:`view_of`: its records
-    (``run_info`` of its deck and ``output``) with the record history its
-    structure starts with -- the structure module's answer
-    (`structure.info_entering`, `model/structure.md` § 2.2a) of the
-    structure the run started from (:func:`_start_of`) and its launch."""
+    (``run_info`` of its deck and ``output``, handed how the run stands --
+    the run door's answer (:func:`state_of`), ``run_state`` where the caller
+    read it, else asked here before its output is read: the relaxation
+    record's ``run_state``, `model/parse.md` § 5b.1)
+    with the record history its structure starts with -- the structure
+    module's answer (`structure.info_entering`, `model/structure.md`
+    § 2.2a) of the structure the run started from (:func:`_start_of`) and
+    its launch."""
     from molbuilder.parse.dirs.run_info import run_info
     from molbuilder.projects import address
     from molbuilder.runrecord import launch_record
@@ -697,12 +708,18 @@ def _info_of(run: Optional[Run], *, output, traj: Any,
     # place in the projects tree.  WHICH ENGINE RAN is the run door's
     # (:func:`engine_at`): the run's folder, or the output's where no run of
     # ours holds it.
+    # HOW THE RUN STANDS, asked first -- once per answer: the caller's where
+    # it read it -- the record's ``run_state``, never its output file's own
+    # ending; a file no run of ours holds has none.
+    stands = (None if run is None or output is None else
+              run_state if run_state is not None else state_of(run).state)
     info = run_info(named=(run.record_name if run is not None else address),
                     deck=said.deck, output=output, traj=traj,
                     engine=(engine_at(run.folder, run.place)
                             if run is not None else
                             engine_at(Path(output).parent)
-                            if output is not None else None))
+                            if output is not None else None),
+                    run_state=stands)
     if run is None:
         return info
     # WHAT ITS RUN FOLDER STARTED FROM: every point of a run shares it.
@@ -807,7 +824,8 @@ class RunSteps:
 
 
 def steps_of(run: Run, output, *, traj: Any = None,
-             said: Optional["Declared"] = None) -> RunSteps:
+             said: Optional["Declared"] = None,
+             run_state: Optional[str] = None) -> RunSteps:
     """THE ONE READ OF A RUN'S GEOMETRY BY A DOOR THAT BUILDS FROM IT
     (`model/atom-index.md` § 4.2, I3-I5, I9): ``output``, the run's file the
     door chose, parsed by the registry; its first and last geometry steps
@@ -819,8 +837,9 @@ def steps_of(run: Run, output, *, traj: Any = None,
     :class:`RunStepsError` for an output with no geometry to give,
     :class:`OrderUnstated` for a run whose order nothing states, and
     `deck_record.DeckRecordUnreadable` for a deck block that cannot be read
-    (:func:`declared`).  ``traj`` its parse and ``said`` what the deck
-    declared, where the caller holds them."""
+    (:func:`declared`).  ``traj`` its parse, ``said`` what the deck
+    declared and ``run_state`` how the run stands (:func:`view_of`), where
+    the caller holds them."""
     output = Path(output)
     traj = traj if traj is not None else _steps_read(output)
     steps = [fr for fr in traj.frames if fr.structure is not None]
@@ -833,7 +852,7 @@ def steps_of(run: Run, output, *, traj: Any = None,
                else [[float(v) for v in row] for row in lattice])
     view = view_of(run, output=output, traj=traj,
                    n_atoms=len(last.structure.elements), lattice=lattice,
-                   said=said)
+                   said=said, run_state=run_state)
     return RunSteps(
         lattice=lattice,
         first=view.in_user_order(first.structure, output.name)[0],
@@ -878,7 +897,11 @@ class StepsTable:
     tolerance, its last figures, ``converged``, which says only that the largest
     force was within that tolerance at the last step stating one, an engine
     testing more than forces and a running run moving on (`contract.relaxation_of`) --
-    ``None`` for a run that relaxed nothing.  ``charges_e`` holds each partition
+    ``None`` for a run that relaxed nothing.  ``run_state`` is how the run
+    stands, the run door's answer (:func:`state_of`, `running-a-job.md`
+    § 4.2) -- a point's as its run's rows answer it -- and ``file_ending``
+    what its output file says of its end (`model/parse.md` § 2b), one piece
+    of that evidence, never read as it.  ``charges_e`` holds each partition
     the run printed (``hirshfeld``, ``voronoi``) as ``(step, atom)``, in the same
     order, and ``stress_voigt_kbar`` its stress as ``(step, component)``,
     ``Voigt[x,y,z,yz,xz,xy]``; ``output_file`` is the file read.  ``elements``
@@ -906,6 +929,7 @@ class StepsTable:
     last: Any
     applied_offset_ang: Optional[Tuple[float, ...]]
     run_state: str
+    file_ending: str
     scf_converged: Optional[bool]
     said: Tuple[str, ...]
     output_file: str
@@ -934,6 +958,10 @@ def _steps_table(run: Run, output, join=None) -> StepsTable:
     import numpy as np
     from molbuilder.parse.contract import force_figures
     output = Path(output)
+    # HOW THE RUN STANDS, asked before its steps are read: the run door's
+    # answer, never its output file's own ending (`model/datafiles.md`
+    # § 9.5).
+    stands = state_of(run).state
     traj = _steps_read(output)
     joined = None
     if join is not None:
@@ -953,7 +981,8 @@ def _steps_table(run: Run, output, join=None) -> StepsTable:
     if astray:
         raise RunStepsError(f"{output.name}: step {astray[0]} does not hold "
                             f"the {atoms.n_atoms} atoms of its run's deck")
-    geometry = steps_of(run, output, traj=replace(traj, frames=done), said=said)
+    geometry = steps_of(run, output, traj=replace(traj, frames=done), said=said,
+                        run_state=stands)
     positions = np.array([fr.structure.positions for fr in done], dtype=float)
     forces = np.full(positions.shape, np.nan)
     for k, fr in enumerate(done):
@@ -997,7 +1026,8 @@ def _steps_table(run: Run, output, join=None) -> StepsTable:
         held_atoms=tuple(held), first=geometry.first, last=geometry.last,
         applied_offset_ang=(None if offset is None
                             else tuple(float(v) for v in offset)),
-        run_state=traj.run_state, scf_converged=traj.scf_converged,
+        run_state=stands, file_ending=traj.run_state,
+        scf_converged=traj.scf_converged,
         said=tuple(w for w in (
             atoms.said, joined, info.get("forces_not_computed"),
             *(words for flag, words in _NOT_A_STEP

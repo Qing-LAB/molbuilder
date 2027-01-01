@@ -410,8 +410,8 @@ the set and writes it here (*Describing it*, above):
   the one the finished calculation ran, with its number of frames, or *a
   frame set of it*, whose *Choose a frame set…* opens the picker. The picker checks
   each citation you select — a frame set's `.xyz`, or any other whose first
-  frame is that junction, a relaxation run's folder among them — and shows
-  the answer before you confirm (`describe_attempt` with `reuses`): one
+  frame is that junction, the folder of an optimization's run among them — and
+  shows the answer before you confirm (`describe_attempt` with `reuses`): one
   whose first frame is the finished junction reads *its first frame is the
   junction &lt;name&gt; ran*, followed by what it is; one whose first frame is another
   junction, or that does not compose, shows why it is refused, and the
@@ -553,8 +553,8 @@ door's words — *not finished*, *finished, not converged (SCF NO)* (possible on
 where the run's `scf_must_converge` was false; SIESTA otherwise stops it), a
 file missing — and that such a result can mean a problem in the physics or in
 the parameter choices. It decides nothing: a stage run once is copied when its
-run finished, as this calculation's own gather would take it
-(`continuation.usable`), and the results that finished are reused all the
+run's completeness is *complete*
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2), as this calculation's own gather would take it, and the results that finished are reused all the
 same *(the user, 2026-10-25)*. For a stage of points
 prepared here, the points its first launch will take over, from which run,
 and the points it will walk, and why each point the finished calculation
@@ -832,7 +832,7 @@ the size of what it copies.
 ## 11. On the page
 
 - **The Transport tab** — the junction card's picker takes, beside a finished
-  relaxation run and a structure pair, **a transport calculation's folder**.
+  optimization's run and a structure pair, **a transport calculation's folder**.
   The describe door answers its meta line — *a transport calculation ·
   lowbias_local · its junction, cited from …/run-2 · low-bias-approximation ·
   0 V, 0.2 V · −2…2 eV at 401 points · every group finished* — its

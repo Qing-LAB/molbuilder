@@ -1,6 +1,7 @@
 """The pages the app serves, as the browser receives them -- for a test that
 reads what was served rather than the templates it was rendered from --
-what a page's request is served of a result (:func:`spectra_served`), a
+what a page's request is served of a result (:func:`spectra_served`, the
+answer whole :func:`spectra_answered`), a
 person signed in as the login stores them (:func:`signed_in`), a
 server sentence as a page draws it (:func:`drawn`), the words on a box
 (:func:`label_of`), what a chart's own
@@ -277,18 +278,25 @@ def label_of(html: str, box_id: str) -> str:
     return f"{before} … {after}" if after else before
 
 
-def spectra_served(web_client, monkeypatch, path, **ask) -> dict:
-    """What the load door serves of the result at ``path``, asked as the page
-    asks (`POST /api/spectra/load`, ``ask`` beside the path), inside the tree
-    it lies in, the one door pointed at it (the fence, `web-api.md` § 2.1;
-    `conftest.point_the_one_door_at`): the answer's ``results``."""
+def spectra_answered(web_client, monkeypatch, path, **ask) -> dict:
+    """What the load door answers of the result at ``path``, asked as the
+    page asks (`POST /api/spectra/load`, ``ask`` beside the path), inside the
+    tree it lies in, the one door pointed at it (the fence, `web-api.md`
+    § 2.1; `conftest.point_the_one_door_at`): the answer whole -- its
+    ``results``, and the ``run`` and ``phases`` the page holds beside them
+    (`web/spectra.md` § 7)."""
     from conftest import point_the_one_door_at
     from molbuilder.projects import find_projects_root
     point_the_one_door_at(find_projects_root(path).parent, monkeypatch.setenv)
     r = web_client.post("/api/spectra/load", json={"path": str(path), **ask})
     assert r.status_code == 200, r.get_json()
     assert r.get_json()["ok"] is True
-    return r.get_json()["results"]
+    return r.get_json()
+
+
+def spectra_served(web_client, monkeypatch, path, **ask) -> dict:
+    """The answer's ``results`` (:func:`spectra_answered`)."""
+    return spectra_answered(web_client, monkeypatch, path, **ask)["results"]
 
 
 def where_and_name_answered(page, project, where, stem):

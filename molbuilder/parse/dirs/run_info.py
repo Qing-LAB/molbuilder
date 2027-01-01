@@ -71,7 +71,8 @@ def info_without_run_records(info: Optional[Mapping[str, Any]]) -> Dict[str, Any
 def run_info(*, named, deck: Union[str, Path, None] = None,
              output: Union[str, Path, None] = None,
              traj: Any = None,
-             engine: Optional[str] = None) -> Optional[Dict[str, Any]]:
+             engine: Optional[str] = None,
+             run_state: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """The ``info`` block a run answers for itself, or ``None``.
 
     Its caller hands what it is shown from, both from the run door, because
@@ -82,7 +83,10 @@ def run_info(*, named, deck: Union[str, Path, None] = None,
     whose record is ``relaxation`` (`contract.relaxation_of`), ``traj`` its
     parse when the caller holds one -- the viewer's load -- so the file is
     not parsed again; ``engine``, which ran -- the run door's answer
-    (`runs.engine_at`, `running-a-job.md` § 4.2); ``named``, how a file is
+    (`runs.engine_at`, `running-a-job.md` § 4.2); ``run_state``, how its
+    run stands, the run door's answer asked before the output is read
+    (`runs.state_of`), ``None`` for a file no run of ours holds -- the
+    relaxation record's ``run_state``; ``named``, how a file is
     named in a record so it names its run -- the run door's naming: a run's
     file by `runs.Run.record_name`, one no run of ours holds by its place in
     the projects tree (`projects.address`; `model/parse.md` § 5b.1).
@@ -111,7 +115,7 @@ def run_info(*, named, deck: Union[str, Path, None] = None,
         out["calculation"] = calculation
     try:
         relaxation = (relaxation_of(output, source=named(output), traj=traj,
-                                    engine=engine)
+                                    engine=engine, run_state=run_state)
                       if output else None)
     except unreadable:
         relaxation = None

@@ -25,6 +25,7 @@ import numpy as np
 from .parse.engines.siesta_grammar import VOIGT
 from .ncdata import (Var, axis_values, coordinate, scf_history_values,
                      scf_history_vars)
+from .parse.contract import ending_unstated_row
 from .persist import KEPT, RESULT_WRITTEN_BY, Family, FileRefused, KeyChange
 from .spectra.results import PARTITIONS
 
@@ -49,13 +50,18 @@ def _holds_point_rows(file) -> bool:
                for n in (() if names is None else names))
 
 
+_RUNS = ("groups", "runs", "variables")
+
+
 #: WHAT THE FILE'S READER DECLARES OF IT (`execution/job-contracts.md`
 #: § 6.1b), read by the one door (`ncdata.read_file`): its own floor,
 #: molbuilder 2.74.0, when its variables moved out of the root into
 #: ``/runs`` and ``/steps`` -- the name it was written under before among
 #: its own, so such a file meets it; a point row's ``continued_from`` that
-#: may name where the point started; and where a run came from, stated from
-#: version 2.
+#: may name where the point started; where a run came from, stated from
+#: version 2; and, in a file with no ``file_ending``, its ``run_state`` the
+#: output files' own ending, read as their ``file_ending`` (a record's one
+#: row, `parse.contract.ending_unstated_row`).
 FAMILY = Family.of(
     DATA_SCHEMA, former_names=FORMER_SCHEMA_NAMES, stated_in="attrs",
     written_by_key=RESULT_WRITTEN_BY, oldest="2.74.0",
@@ -63,10 +69,12 @@ FAMILY = Family.of(
     added={("groups", "runs", "variables", "started_from"): 2,
            ("groups", "runs", "variables", "taken_from"): 2},
     changes=(KeyChange(
-        path=("groups", "runs", "variables", "continued_from"),
+        path=_RUNS + ("continued_from",),
         since=2, read=KEPT, when=_holds_point_rows,
         held="a point's row may name where the point started",
-        read_words="read as where it continued or started from"),))
+        read_words="read as where it continued or started from"),
+        ending_unstated_row(_RUNS, held="the runs' output files' own ending"),
+    ))
 
 
 _OUTPUT = ("the run's own output, named by its output_file, and for "
@@ -132,10 +140,17 @@ RUN_VARS = (
         "as the run states it: {phase: {residual: {tolerance, unit, "
         "required}}} (web/trajectory.md 3); empty where it states none",
         dtype=str, json=True, source=_OUTPUT),
-    Var("run_state", ("run",), "state", "", "how the run ended, as its file "
-        "says", "ended, stopped, out_of_memory, or running: the file shows no "
-        "ending, which a slow run and one that died with no word both are",
-        dtype=str),
+    Var("run_state", ("run",), "state", "", "how the run stood",
+        "the run door's answer when the file was written, in the words "
+        "jobset status says it (finished, failed, running, ...), a point's "
+        "as its run's rows answer it -- never its output file's own ending "
+        "(file_ending)", dtype=str),
+    Var("file_ending", ("run",), "state", "",
+        "what the run's output file says of its end",
+        "ended, stopped, out_of_memory, running or unknown, as the file's "
+        "own markers state it (model/parse.md 2b): one piece of evidence "
+        "for the run's state, never read as it -- running means only that "
+        "the file shows no ending", dtype=str, source=_OUTPUT),
     Var("said", ("run",), "state", "", "what the run says beside its numbers",
         "why a run holds no step here; a step still being computed or "
         "stopped inside, which is not among the steps; forces it does not "
@@ -368,6 +383,7 @@ def data_file_bytes(calc, name: str) -> Tuple[bytes, Tuple[str, ...]]:
         runs["scf_converged"][r] = flag(steps.scf_converged)
         runs["scf_criteria"][r] = steps.scf_criteria
         runs["run_state"][r] = steps.run_state
+        runs["file_ending"][r] = steps.file_ending
         runs["said"][r] = "; ".join(steps.said)
         runs["held"][r] = [flag(i in steps.held_atoms)
                            for i in range(atoms.n_atoms)]

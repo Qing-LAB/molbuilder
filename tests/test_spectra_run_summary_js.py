@@ -11,7 +11,9 @@ failing for a PySCF result at all.
 The readers are the shipped module's, lifted whole
 (`support.spectra_page.readers`), run in node on what the load route
 answers of the carried runs (`engines/vibration-frames.md` § 6.1), each
-asked as a page first asks it.
+asked as a page first asks it -- its results, the run beside them and where
+each phase stands (the load's `phases`), as the page holds them
+(`state.fileState`).
 """
 from __future__ import annotations
 
@@ -44,14 +46,19 @@ def test_the_run_summary_says_each_strengths_route_as_the_chapter_words_it(
         name, web_client, monkeypatch, isolated_projects_root):
     from molbuilder.runfiles import ROLE_SPECTRA
     from molbuilder.runs import on_label_at
-    from support.pages import spectra_served
+    from support.pages import spectra_answered
     from support.real_runs import carried
     from support.spectra_page import readers
     run = carried(isolated_projects_root, name) / "01_freq" / "run-0"
-    results = spectra_served(web_client, monkeypatch,
-                             on_label_at(run, ROLE_SPECTRA))
-    out = run_node([], readers() + f"""
-        const r = {json.dumps(results)};
+    answer = spectra_answered(web_client, monkeypatch,
+                              on_label_at(run, ROLE_SPECTRA))
+    out = run_node([], f"""
+        const state = {{ fileState: {{
+            results: {json.dumps(answer["results"])},
+            run: {json.dumps(answer["run"])},
+            phases: {json.dumps(answer["phases"])} }} }};
+        {readers()}
+        const r = state.fileState.results;
         console.log(JSON.stringify([_irRouteLabel(r), _ramanRouteLabel(r)]));
     """)
     assert tuple(out) == _SAID[name], out

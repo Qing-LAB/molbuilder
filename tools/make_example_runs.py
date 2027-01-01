@@ -279,13 +279,19 @@ def carry(example: Example, places: Dict[str, Path]) -> None:
     names it -- `engines/vibration-frames.md` § 6.1's table, and why each is
     carried."""
     from molbuilder.projects import shipped_examples_dir
+    from molbuilder.calcdirs import RunPlace
     from molbuilder.calculation import open as open_calculation
+    from molbuilder.identity import stage_name
     from molbuilder.job_request import path_of as request_path
+    from molbuilder.jobset.points import points_of
     from molbuilder.runfiles import (CALCDIR_FILE, COORDINATES_FILE,
-                                     ROLE_SPECTRA_DATA)
+                                     ROLE_CONCLUDED, ROLE_SPECTRA_DATA)
+    from molbuilder.runpoints import read_index
+    from molbuilder.runrecord import launch_record_path
     from molbuilder.runs import on_label_at, points_index_of, run_of
     from molbuilder.sidecars.spectra import parse_spectra_json
-    from molbuilder.siesta.vibration_phases import (force_constants_call,
+    from molbuilder.siesta.vibration_phases import (calls_of,
+                                                    force_constants_call,
                                                     relaxation_call)
     from molbuilder.spectra.raman import has_optical_route, optical_data_of
     from molbuilder.task import path_of as task_path
@@ -301,10 +307,19 @@ def carry(example: Example, places: Dict[str, Path]) -> None:
     # path naming the stage's folder finds the calculation it lies in.
     carried = [task_path(bundle), request_path(bundle), calc.template.path,
                run.parent / CALCDIR_FILE, run / CALCDIR_FILE, result,
-               on_label_at(run, ROLE_SPECTRA_DATA)]
+               on_label_at(run, ROLE_SPECTRA_DATA),
+               # WHAT THE RUN'S STATE IS READ FROM, its launch record first
+               # -- a run of one's and a run of points' root's alike: a
+               # script reads a run's state before its result
+               # (`vibration_frames.result_file_of`).
+               launch_record_path(run)]
+    if run_of(run) is not None:
+        # A RUN OF ONE'S CONCLUSION MARKER, by its role.
+        carried.append(run / run_of(run).names.name(ROLE_CONCLUDED))
     read = parse_spectra_json(result)
     if has_optical_route(read):
-        carried.append(optical_data_of(result, read))
+        carried.append(optical_data_of(result, read,
+                                       run_state=named.run_state))
     if run_of(run) is None:
         # A RUN OF POINTS' INDEX: its points in the listing order, which a
         # reader naming them lists them in (`runs-of-points.md` § 1.1,
@@ -320,6 +335,23 @@ def carry(example: Example, places: Dict[str, Path]) -> None:
                 continue
             carried += [called.folder / CALCDIR_FILE, called.deck,
                         called.deck.parent / COORDINATES_FILE]
+        # EACH CALL'S STATE, as the done door reads it: its conclusion
+        # marker, by its role, and what its kind says it must hold (the
+        # force constants' `.FC`, an optical call's `.EPSIMG`) -- and an
+        # optical call's own folder record, the relaxation's and the force
+        # constants' carried above -- so the run reads as it ended,
+        # *finished* (`execution/runs-of-points.md` § 4.2, § 4.4).
+        stage = stage_name(run.parent.name)
+        declared = points_of(calc.task)
+        place = RunPlace.of(run)
+        for call in calls_of(read_index(points_index_of(run))):
+            folder = place.point(call.rel)
+            called = run_of(folder)
+            carried.append(folder / called.names.name(ROLE_CONCLUDED))
+            carried += [folder / product for product, _words
+                        in declared.must_hold(calc, stage, call, folder)]
+            if folder / CALCDIR_FILE not in carried:
+                carried.append(folder / CALCDIR_FILE)
     into = shipped_examples_dir() / example.carried
     for source in carried:
         target = into / source.relative_to(bundle)

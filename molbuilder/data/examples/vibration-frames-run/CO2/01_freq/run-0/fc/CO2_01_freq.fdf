@@ -805,10 +805,10 @@ WriteCoorXmol      .true.   # in this force-constant run: the last nudged geomet
 # DEVIATION, a vibration only: off.  Nothing reads a vibration's
 # .HSX, and each call writes one: the force-constant run's holds the
 # last geometry it nudged (SIESTA writes it again after every step,
-# final_H_f_stress.F), each Raman call's a structure pushed along
+# final_H_f_stress.F), each optical call's a structure pushed along
 # one mode -- 53 MB a call on a 312-atom gold junction, 6.4 GB over
-# its 121 Raman calls, copied again by a warm relaunch.  Turn it on
-# for the relaxed structure's bands or DOS from the relax call's.
+# its 121 optical calls, copied again by a warm relaunch.  Turn it
+# on for the relaxed structure's bands or DOS from the relax call's.
 SaveHS             .false.
 
 # ============================================================
@@ -909,8 +909,8 @@ SaveHS             .false.
 
 # === molbuilder provenance BEGIN ===
 #   engine               siesta
-#   generator-version    2.115.0 (git 313c14d08)
-#   generated-at         2026-12-20T10:20:11-07:00
+#   generator-version    2.119.1 (git 6be8d29c3)
+#   generated-at         2026-12-31T20:32:35-07:00
 #   parameters:          who set each value this deck is rendered from
 #     write_coor_step                 the stage's role
 #     write_forces                    the stage's role
@@ -977,7 +977,7 @@ SaveHS             .false.
 #   "customized":null,
 #   "atom_order":{"key":"held-first","sorted_to_original":[2,0,1],"original_to_sorted":[1,2,0]},
 #   "created_by":"molbuilder jobset prep",
-#   "created_at":"2026-12-20T10:20:11-07:00"
+#   "created_at":"2026-12-31T20:32:35-07:00"
 # }
 # === molbuilder atom-metadata END ===
 
@@ -1000,7 +1000,7 @@ SaveHS             .false.
 #   "already_relaxed":false,
 #   "temperature_K":298.15,
 #   "masses_amu":[12.011,15.999,15.999],
-#   "molbuilder_version":"2.115.0",
+#   "molbuilder_version":"2.119.1",
 #   "raman":{"modes":"all","freq_min_cm1":null,"freq_max_cm1":null,"step_rule":"zero_point_fraction","zero_point_fraction":0.5},
 #   "title":"Built by molbuilder",
 #   "identity":{"atom_names":["C","O","O"],"residue_ids":[1,1,1],"residue_names":["MOL","MOL","MOL"],"chain_ids":["A","A","A"]},

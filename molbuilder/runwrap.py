@@ -3303,7 +3303,8 @@ def _record_parts() -> List[str]:
     (`execution/architecture.md` § 3.3) -- the monitor's bundle's starting
     modules beside the monitor itself:
     each kind's words, the run-of-points parts its pair names (the kind
-    table's ``points.count`` and ``points.outcome`` -- a vibration's count, a
+    table's ``points.count``, ``points.outcome`` and, where it picks,
+    ``points.queue`` -- a vibration's count and what is to come, a
     transport rung's count and a round's outcome), and each engine's
     keyword reader, which reads its deck for its run script (the engine
     table's ``keyword_reader``, `mb_monitor.pyz deck`), and the readers of
@@ -3323,7 +3324,8 @@ def _record_parts() -> List[str]:
     named = [(ref, f"the kind table's [{k}] on {e}")
              for k in kinds() for e in _kind(k).engines
              for points in [run_of_points(k, e)] if points is not None
-             for ref in (points.count, points.outcome)]
+             for ref in (points.count, points.outcome, points.queue)
+             if ref is not None]
     named += [(_engine(e).keyword_reader, f"the engine table's [{e}] "
                f"keyword_reader") for e in engines()
               if _engine(e).keyword_reader]

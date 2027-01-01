@@ -33,11 +33,13 @@ each by its path from the calculation root and adds only what a comparison
 derives: which mode of each stage is which mode of the reference, how
 similar their shapes are, how far each frequency moved, how far the force
 constants moved.  Nothing is recomputed from a stage's data except those
-differences.  A stage with no result says why in the words `run_status`
-gives its attempt: not launched, queued or running is ``pending`` -- never a
-failure -- and a run that failed, ended without its result, or whose state
-does not read, is ``failed``; each said with its state once
-(:func:`row_words`).
+differences.  Each stage is read state first (`continuation.stage_result`):
+a stage whose run holds its result carries that run's state where it is not
+*complete* (`continuation.RunResult.state_not_complete`); a stage with no
+result says why in the words `run_status` gives its attempt: not launched,
+queued or running is ``pending`` -- never a failure -- and a run that failed,
+ended without its result, or whose state does not read, is ``failed``; each
+said with its state once (:func:`row_words`).
 """
 from __future__ import annotations
 
@@ -223,21 +225,21 @@ def _varies(stage, prepared) -> Dict[str, Any]:
 
 
 def stage_results(calc, names) -> "tuple":
-    """EACH STAGE'S NEWEST RESULT, or the words for why none -- the one loop
-    the sweep (:func:`collect_sweep`) and the Raman across stages
-    (`spectra.raman_stages`) read a calculation's stages by:
-    ``(loaded, pending, failed)``, ``loaded`` ``[(stage, attempt, result
-    path, result)]`` for each stage of ``names`` whose newest attempt holds
-    its result (`materialize.newest_on_label`, read by
-    `sidecars.spectra.parse_spectra_json`); a stage with none in
-    ``pending`` -- not prepared, in the ready door's words
-    (`jobset.ready.readiness`), or a run not ended -- or ``failed`` -- a run
-    that ended without one, whose state does not read, or whose result does
-    not -- each ``{stage, state, detail}``, with its ``attempt`` from the
-    calculation root where it has one, in the words the run door gives
-    (`continuation.stage_run_state`, `vibration_frames.no_result_words`)."""
-    from ..jobset.continuation import stage_run_state
-    from ..jobset.materialize import newest_on_label
+    """EACH STAGE'S NEWEST RESULT, ITS RUN'S STATE FIRST, or the words for
+    why none -- the one loop the sweep (:func:`collect_sweep`) and the Raman
+    across stages (`spectra.raman_stages`) read a calculation's stages by:
+    ``(loaded, pending, failed)``, ``loaded`` ``[(stage, got, result)]``
+    for each stage of ``names`` whose newest run holds its result -- ``got``
+    the one answer to *this stage's result* (`continuation.stage_result`:
+    the run, its state, detail and completeness, and the result's path),
+    ``result`` that file read (`sidecars.spectra.parse_spectra_json`); a
+    stage with none in ``pending`` -- not prepared, in the ready door's
+    words (`jobset.ready.readiness`), or a run not ended -- or ``failed`` --
+    a run that ended without one, whose state does not read, or whose
+    result does not -- each ``{stage, state, detail}``, with its ``attempt``
+    from the calculation root where it has one, in the words the run door
+    gives (`vibration_frames.no_result_words`)."""
+    from ..jobset.continuation import stage_result
     from ..jobset.ready import readiness
     from ..parse.dirs.job import NOT_ENDED_STATES
     from ..runfiles import ROLE_SPECTRA, compose
@@ -250,43 +252,42 @@ def stage_results(calc, names) -> "tuple":
     pending: List[Dict[str, Any]] = []
     failed: List[Dict[str, Any]] = []
     for name in names:
-        home = calc.home(name)
-        # THE RUN'S OWN RESULT, at its root, through the one door for a
-        # stage's result: a run of points' root
-        # (`engines/vibration-siesta-run.md` § 2).
-        attempt, spectrum = newest_on_label(home.dir, ROLE_SPECTRA)
-        if attempt is None:
+        # ITS NEWEST RUN'S STATE, THEN ITS RESULT -- the run's own, at its
+        # root for a run of points (`engines/vibration-siesta-run.md` § 2)
+        # -- through the one answer to *this stage's result*
+        # (`continuation.stage_result`; `running-a-job.md` § 4.2).
+        got = stage_result(calc, name, ROLE_SPECTRA)
+        if got.run is None:
             # NOT PREPARED, in the ready door's words: ready, and what it
             # takes, or waiting, and what for (`jobset.ready`).
             r = readiness(calc, name)
             pending.append({"stage": name, "state": r.state,
                             "detail": r.detail})
             continue
-        if spectrum is None:
-            # THE RUN'S STATE, read once through the one door for any
-            # stage's run -- a run of points by its points
-            # (`continuation.stage_run_state`,
-            # `engines/vibration-siesta-run.md` § 7) -- and in words the one
-            # sentence for a run that holds no vibration result, naming the run
-            # and saying that state (`vibration_frames.no_result_words`): its
-            # finish writes it, it ended without one, or its state cannot be
-            # read.  Not ended is pending; any other -- ended, or unreadable --
+        attempt = got.run
+        if got.path is None:
+            # NO RESULT, in the one sentence for a run that holds no
+            # vibration result, naming the run and saying the state it was
+            # read in (`vibration_frames.no_result_words`): its finish
+            # writes it, it ended without one, or its state cannot be read.
+            # Not ended is pending; any other -- ended, or unreadable --
             # failed.
-            state, detail = stage_run_state(calc, name, attempt)
             entry = {"stage": name, "attempt": rel_to(base, attempt),
-                     "state": state,
-                     "detail": no_result_words(calc, attempt, state, detail)}
-            (pending if state in NOT_ENDED_STATES else failed).append(entry)
+                     "state": got.state,
+                     "detail": no_result_words(calc, attempt, got.state,
+                                               got.detail)}
+            (pending if got.state in NOT_ENDED_STATES else failed).append(
+                entry)
             continue
         try:
-            res = parse_spectra_json(spectrum)
+            res = parse_spectra_json(got.path)
         except SpectraJsonError as exc:
             failed.append({"stage": name, "attempt": rel_to(base, attempt),
                            "state": "unreadable",
                            "detail": f"{spectrum_name} could not be read: "
                                      f"{exc}"})
             continue
-        loaded.append((name, attempt, spectrum, res))
+        loaded.append((name, got, res))
     return loaded, pending, failed
 
 
@@ -336,8 +337,9 @@ def collect_sweep(calc, *,
 
     stages: List[Dict[str, Any]] = []
     loaded = []
-    got, pending, failed = stage_results(calc, names)
-    for name, attempt, spectrum, res in got:
+    got_all, pending, failed = stage_results(calc, names)
+    for name, got, res in got_all:
+        attempt, spectrum = got.run, got.path
         meta = dict(res.engine_metadata or {})
         # THE FORCE CONSTANTS the engine left: the `fc` call's, in its
         # folder below the run (`vibration_phases.force_constants_call`).
@@ -369,6 +371,10 @@ def collect_sweep(calc, *,
             "force_criterion_ev_ang": meta.get(
                 "reference_force_criterion_ev_ang"),
             "engine_version": res.engine_version,
+            # ITS RUN'S STATE where it is not *complete* -- a run still
+            # going, or one that failed, holding its result
+            # (`engines/vibration.md` § 5.9).
+            **got.state_not_complete,
         })
         loaded.append((name, res, fc_file, meta))
     if not loaded:
@@ -550,9 +556,11 @@ def sweep_table_text(record: Dict[str, Any]) -> str:
     """The record, printed: each stage -- what it varied and in what unit,
     the displacement SIESTA used, its files, its stationarity with the
     largest force and the criterion, its modes and removed motions, its
-    SIESTA -- then every mode's frequency at every stage with the change, the
-    overlap and the matched mode, the force-constant changes, and the stages
-    without a result, each with its state (`engines/vibration.md` § 5.9)."""
+    SIESTA, and its run's state where it is not *complete* -- then every
+    mode's frequency at every stage with the change, the overlap and the
+    matched mode, the force-constant changes, and the stages without a
+    result, each with its state (`engines/vibration.md` § 5.9)."""
+    from ..parse.dirs.job import its_run_words
     stages = record["stages"]
     names = [s["name"] for s in stages]
     ref = record["reference_stage"]
@@ -579,7 +587,11 @@ def sweep_table_text(record: Dict[str, Any]) -> str:
         lines.append(
             f"{pad}{s['attempt']}: {Path(s['spectrum']).name}"
             + (f", {Path(s['fc_file']).name}" if s.get("fc_file") else
-               ", no force-constant file"))
+               ", no force-constant file")
+            # ITS RUN'S STATE where not *complete*, in the one wording,
+            # its joiner with it.
+            + (its_run_words(s['state'], s.get('detail'))
+               if s.get("state") else ""))
         lines.append(
             f"{pad}stationary: "
             + ("yes" if st else "NO" if st is False else "--")
@@ -640,6 +652,6 @@ def row_words(row: Mapping[str, Any]) -> str:
 
 
 __all__ = ["SweepError", "sweep_path", "match_modes", "mode_rows",
-           "why_no_sweep", "collect_sweep",
-           "write_sweep",
+           "why_no_sweep",
+           "collect_sweep", "write_sweep",
            "sweep_table_text", "row_words"]

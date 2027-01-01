@@ -54,6 +54,7 @@ from ..runfiles import (JOB_REQUEST_FILE, MACHINE_RECORD_FILE, ROLE_HEADER,
 # EVERY ENGINE MOLBUILDER KNOWS, the catalogue's (`runfiles.engines`) -- the
 # one list `--engine` offers, never restated here.
 from ..engine_table import engines as _engines
+from ..kind_table import kind as _kind
 
 
 def _sweeps_in(base: Path) -> list:
@@ -502,9 +503,9 @@ def _bias_of(bias_opt: str) -> tuple:
                    "REQUIRED -- never assumed.")
 @click.option("--slot", "slots_opt", multiple=True, metavar="NAME=CITATION",
               help="a composite input (transport only): "
-                   "--slot junction=<path> -- a finished relaxation run's "
-                   "folder, or a structure pair's .xyz that records its "
-                   "optimization.  Named "
+                   "--slot junction=<path> -- "
+                   + _kind("transport").citation_said()
+                   + ".  Named "
                    "explicitly, never picked.  Beside --reuses, a frame "
                    "set whose frame 0 is the finished calculation's "
                    "junction, cited in its place (2a.16).")
@@ -575,7 +576,7 @@ def describe_cmd(structure, bundle: str,
     except DescribeError as exc:
         raise click.ClickException(str(exc))
 
-    from ..kind_table import KindTableError, carrying, kind as _kind
+    from ..kind_table import KindTableError, carrying
     try:
         _rec = _kind(calculation)
     except KindTableError as exc:
@@ -1453,7 +1454,6 @@ def summarize_cmd(kind: str, words, bundle: str, **given) -> None:
         # WHAT ADDS UP, AND WHAT READS AN OPTION: the pairs whose record
         # names a summary (`summarize.summaries`), never a list here.
         from ..engine_table import engine as _engine
-        from ..kind_table import kind as _kind
         return ", ".join(
             f"{_kind(k).with_article} on {_engine(e).words}"
             for k, e, got in summaries()
@@ -1486,7 +1486,6 @@ def summarize_cmd(kind: str, words, bundle: str, **given) -> None:
                 raise click.ClickException(_not_read(name))
         if _sum is None:
             from ..engine_table import engine as _engine
-            from ..kind_table import kind as _kind
             _what = (f"{_kind(_tt.calculation).with_article} on "
                      f"{_engine(_tt.engine).words}" if _tt is not None
                      else "this folder")
@@ -1823,6 +1822,7 @@ def _how_runs_ended(results, plan, calc, sweep):
     from dataclasses import replace
     from ..identity import jobs_as_typed, stage_key
     from ..joblist import forget
+    from ..parse.dirs.job import status_words
     from .runstatus import jobset_status
     try:
         # THE ROWS ARE THE DESCRIPTION'S LADDER (A16: the calculation as
@@ -1855,8 +1855,7 @@ def _how_runs_ended(results, plan, calc, sweep):
             if row is None:
                 said.append(f"{name}: not in the status")
             elif row.state != "finished":
-                said.append(f"{name}: {row.state}"
-                            + (f" -- {row.detail}" if row.detail else ""))
+                said.append(f"{name}: {status_words(row.state, row.detail)}")
         # THE LAUNCH'S OWN WORDS STAY: an address not kept, a record not
         # written, said after how its runs ended.
         out.append(replace(r, status="failed", detail="; ".join(

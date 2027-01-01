@@ -63,11 +63,16 @@ _UNMAPPED = {
     "a run of points' root": (
         "CO2", "01_freq/run-0", None,
         "run-0 is a run of points: each point lists its atoms by its own "
-        "deck -- name one of its points: relax, fc"),
+        "deck -- name one of its points: relax, fc, optical/f000, "
+        "optical/f001, optical/f002, optical/f003, optical/f004, "
+        "optical/f005 and 3 more"),
     "the stage above a run of points": (
         "CO2", "01_freq", None,
         "01_freq is no run's folder: each run lists its atoms by its own "
-        "deck -- name one of its runs: run-0/relax, run-0/fc"),
+        "deck -- name one of its runs: run-0/relax, run-0/fc, "
+        "run-0/optical/f000, run-0/optical/f001, run-0/optical/f002, "
+        "run-0/optical/f003, run-0/optical/f004, run-0/optical/f005 and 3 "
+        "more"),
 }
 
 
@@ -164,8 +169,6 @@ def test_a_folder_below_a_run_of_points_names_its_points_in_the_runs_order(
         (folder / "calcdir.json").write_text(json.dumps(
             {"schema": "molbuilder/calcdir@1", "role": role, "of": of}))
     stated(run / "optical", "container", "../../..")
-    for call in ("f000", "f003"):
-        stated(run / "optical" / call, "run", "../../../..")
     monkeypatch.chdir(isolated_projects_root)
     folder = (run / "optical" if typed == "absolute"
               else Path("P/spectrum/CO2/01_freq/run-0/optical"))
@@ -173,5 +176,82 @@ def test_a_folder_below_a_run_of_points_names_its_points_in_the_runs_order(
     with pytest.raises(AtomIndexUnknown) as refused:
         atom_index_map(folder)
 
-    assert str(refused.value).endswith("name one of its runs: f003, f000"), \
-        str(refused.value)
+    # THE NAMES SHOWN, in the run's order as its index keeps it, the first
+    # of its calls, then how many more: every call counted, whatever number
+    # is shown.
+    order = [Path(e["rel"]).name for e in kept["points"]
+             if Path(e["rel"]).parent.name == "optical"]
+    said = str(refused.value)
+    head = ("optical is no run's folder: each run lists its atoms by its own "
+            "deck -- name one of its runs: ")
+    assert said.startswith(head), said
+    names, _, more = said[len(head):].partition(" and ")
+    shown = names.split(", ")
+    assert shown == order[:len(shown)], (said, order)
+    assert len(shown) + (int(more.removesuffix(" more")) if more else 0) \
+        == len(order), (said, order)
+
+
+def test_a_result_named_by_a_relative_path_reads_the_view_named_in_full(
+        isolated_projects_root, monkeypatch):
+    """`engines/vibration-frames.md` § 1's one rule the views' doors ask
+    (`vibration_frames.result_file_of`): the result file a person's script
+    names, with the reading of the run of points it belongs to -- named as
+    a person types it, relative to where they stand, the Raman view of the
+    carried CO2 the one named in full.
+
+    THE SILENT FAILURE: a result file named relative whose run's reading
+    crashed the view (`RunRef.at` on a relative folder), where 2.119.0
+    returned it."""
+    from molbuilder.postprocess import raman_view
+    from support.real_runs import carried
+    run = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0"
+    monkeypatch.chdir(isolated_projects_root)
+    full = raman_view(run / "CO2.spectra.json", laser_nm=633.0).to_wire()
+
+    typed = raman_view(Path("P/spectrum/CO2/01_freq/run-0/CO2.spectra.json"),
+                       laser_nm=633.0).to_wire()
+
+    assert typed == full
+
+
+def test_a_result_file_in_no_run_is_refused_and_read_as_a_record(
+        isolated_projects_root, web_client):
+    """`engines/vibration-frames.md` § 1 and `model/parse.md` § 3's two
+    kinds of door *(the person, 2026-12-31: "reading a .json outside a
+    result dir without any sign of additional information is simply not
+    the right way to do it")*: the carried CO2's result copied outside any
+    run, named to a run's doors -- `vibration`, `raman_view`, and the
+    Spectra page's load (`web/web-api.md` § 5a) -- is refused by name, in
+    one sentence naming its run's folder and the record readers; the record
+    reader reads the copy as the record it is.
+
+    THE SILENT FAILURE: a copy read as a run's result with nothing of its
+    run -- each Raman side said *finished* where no run answers it, the
+    page served it with no run (2.119.0)."""
+    import json
+    import shutil
+    from molbuilder.postprocess import parse, raman_view, vibration
+    from molbuilder.sidecars.spectra import SpectraJsonError
+    from support.real_runs import carried
+    run = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0"
+    copy = isolated_projects_root / "P" / "copies" / "CO2.spectra.json"
+    copy.parent.mkdir(parents=True)
+    shutil.copy(run / "CO2.spectra.json", copy)
+    words = (f"{copy}: a result file in no run -- a vibration result is "
+             f"read in its run: name its run's folder (…/01_freq/run-0) or "
+             f"the result file there; or read this file as a record, as it "
+             f"is -- postprocess.read_spectra_data for a .spectra.nc, "
+             f"postprocess.parse for a .spectra.json")
+
+    with pytest.raises(SpectraJsonError) as refused:
+        vibration(copy)
+    assert str(refused.value) == words
+    with pytest.raises(SpectraJsonError) as refused:
+        raman_view(copy, laser_nm=633.0)
+    assert str(refused.value) == words
+    r = web_client.post("/api/spectra/load", json={"path": str(copy)})
+    assert (r.status_code, r.get_json().get("kind"),
+            r.get_json()["error"]) == (400, "parse_error", words)
+
+    assert parse(copy).payload == json.loads(copy.read_text())

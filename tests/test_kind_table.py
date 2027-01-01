@@ -419,7 +419,7 @@ _KIND_ROWS = [
     ("a run of points that picks and names no finish",
      '[k]\nnoun = "k"\ntopic = "k"\n[k.on.siesta.points]\n'
      'declaration = "m:D"\nunit = "point"\nfinished = "done"\n'
-     'wall = "each"\ncount = "m:C"\noutcome = "m:O"\n'
+     'wall = "each"\ncount = "m:C"\noutcome = "m:O"\nqueue = "m:Q"\n'
      'steps = { pick = "pick" }\n',
      "steps names a pick and no finish"),
     ("an export ask named as a surface's own",

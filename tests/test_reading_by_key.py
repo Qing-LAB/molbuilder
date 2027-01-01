@@ -768,6 +768,13 @@ def _pair_of(version: int, **more):
     return made
 
 
+def _older_optical(path: Path) -> None:
+    """The carried CO2's optical calls' data file as 2.119.0 shipped it,
+    written by 2.115.0's own writer (`data/older/CO2_2_115_0.optical.nc`):
+    each frame's state stated, every call *finished*."""
+    path.write_bytes((_OLDER / "CO2_2_115_0.optical.nc").read_bytes())
+
+
 def _older_pair(name: str):
     """A pair an older molbuilder's own writer wrote (`data/older/pairs/`,
     its commit in its name) in place of the road's: its geometry and its
@@ -846,6 +853,33 @@ def _result_of(version: int, by: str, *, without=(), **more):
     return made
 
 
+def _relaxation_ending_as_run_state(path: Path) -> None:
+    """A vibration result whose relaxation record is as molbuilder 2.119.0
+    wrote it: what its relax call's output said of its end under
+    ``run_state``, no ``file_ending`` beside it."""
+    def edit(d):
+        rec = d["relaxation"]["record"]
+        rec["run_state"] = rec.pop("file_ending")
+    _json_edit(path, edit)
+
+
+def _pair_relaxed_as_2_119(path: Path) -> None:
+    """The road's pair carrying a relaxation record as molbuilder 2.119.0
+    wrote one: the carried CO2 run's, what its relax call's output said of
+    its end moved under ``run_state``, no ``file_ending`` beside it, as
+    :func:`_relaxation_ending_as_run_state` moves a result's."""
+    from molbuilder import data_dir
+    rec = dict(json.loads((data_dir() / "examples" / "vibration-frames-run"
+                           / "CO2" / "01_freq" / "run-0"
+                           / "CO2.spectra.json").read_text(
+        encoding="utf-8"))["relaxation"]["record"])
+    rec["run_state"] = rec.pop("file_ending")
+
+    def edit(d):
+        d.setdefault("info", {})["relaxation"] = rec
+    _json_edit(path, edit)
+
+
 _SINCE_19 = ("degenerate_sets",
              "modes[].polarizability_derivative_ang2_per_amu12")
 #: WHAT A RESULT GAINED FROM VERSION 15 ON (the version audit's table): a
@@ -873,6 +907,21 @@ def _activity_by_the_widest_gap(path: Path) -> None:
 
     def edit(d):
         d["modes"][-1]["raman_active"] = not d["modes"][-1]["raman_active"]
+    _json_edit(path, edit)
+
+
+def _stopped_in_its_optical_calls(path: Path) -> None:
+    """A result as molbuilder 2.119.0 wrote it of a run stopped in its
+    optical calls: as its force constants' record step wrote it -- the one
+    write before the run's finish, which a stopped run never reaches -- its
+    Raman phase *running* and every call *pending*, the equilibrium's and
+    each mode's two sides' -- each call's state a copy the result no longer
+    holds (`engines/vibration.md` § 4.9, § 6.2)."""
+    def edit(d):
+        d["phase_raman"] = "running"
+        d["optical"]["reference"] = "pending"
+        for m in d["optical"]["modes"]:
+            m["plus"] = m["minus"] = "pending"
     _json_edit(path, edit)
 
 
@@ -1620,6 +1669,13 @@ _ROWS.update({
         file=_pair,
         read=((lambda met: "frozen_atoms" in (met.answer.labels() or {}),
                False),)),
+    "pair: 2.119.0's relaxation record, its run_state its output file's "
+    "own ending, read as its file_ending": Row(
+        _h2, _pair_relaxed_as_2_119, _script(_read_structure), file=_pair,
+        noted=("read as its file_ending; the run's state not stated",),
+        read=((lambda met: (met.answer.info["relaxation"]["file_ending"],
+                            "run_state" in met.answer.info["relaxation"]),
+               ("ended", False)),)),
     "pair: version 9's origin, retired, said and not read": Row(
         _h2, _pair_of(9, cell_origin=[0.0, 0.0, 0.0]),
         _script(_read_structure), file=_pair,
@@ -1759,6 +1815,18 @@ _ROWS.update({
         _script(_read_result), file=_run_file("CO2.spectra.json"),
         noted=("not stated before version 17: hessian_eh_per_bohr2",),
         not_noted=("a PySCF mode's probe",)),
+    "vibration result: 2.119.0's, of a run stopped in its optical calls, "
+    "read": Row(
+        _co2, _stopped_in_its_optical_calls, _script(_read_result),
+        file=_run_file("CO2.spectra.json"),
+        noted=("optical.reference is not read",
+               "optical.modes[].plus is not read",
+               "optical.modes[].minus is not read")),
+    "vibration result: 2.119.0's relaxation record, its run_state its "
+    "output file's own ending, read as its file_ending": Row(
+        _co2, _relaxation_ending_as_run_state, _script(_read_result),
+        file=_run_file("CO2.spectra.json"),
+        noted=("read as its file_ending",)),
     "vibration result: version 19's stating no force constants, refused":
         Row(_co2, _set_json(hessian_eh_per_bohr2=None),
             _script(_read_result), file=_run_file("CO2.spectra.json"),
@@ -1805,6 +1873,13 @@ _ROWS.update({
                "/frames/homo_lumo_gap_ev"),
         read=((lambda met: all(f["homo_lumo_gap_ev"] is None
                                for f in met.answer["frames"]), True),)),
+    "optical calls: 2.119.0's, each frame's state stated, said and not "
+    "read": Row(
+        _co2, _older_optical, _script(_read_with("read_optical_data")),
+        file=_run_file("CO2.optical.nc"),
+        noted=("/frames/state is not read", "finished"),
+        read=((lambda met: any("state" in f
+                               for f in met.answer["frames"]), False),)),
     "optical calls: a later molbuilder's, read": Row(
         _co2_optical_written(schema="molbuilder/optical-data@7"), None,
         _script(_read_with("read_optical_data")),

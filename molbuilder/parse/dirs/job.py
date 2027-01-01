@@ -438,6 +438,51 @@ NOT_ENDED_STATES: "tuple[str, ...]" = ("pending",) + LIVE_STATES
 FINAL_STATES: "tuple[str, ...]" = ("finished", "failed", _re.NOT_RUN,
                                    _re.LEFT_OUT)
 
+#: WHAT A RUN'S RESULT IS FIT FOR, by its state -- its completeness
+#: (`execution/running-a-job.md` § 4.2, *What a run's result is fit for*):
+#: one word of a closed set, each with the states it holds, every state in
+#: one.  *Complete* is what a hand-over takes by default and a citation
+#: composes from; a result *partial* may be shown, its state beside it, and
+#: is never built on by default; *none* is no result to read.
+COMPLETE = "complete"
+PARTIAL_FINAL = "partial, final"
+NO_RESULT = "none"
+COMPLETENESS: "Dict[str, tuple[str, ...]]" = {
+    COMPLETE: ("finished",),
+    "partial, still arriving": LIVE_STATES,
+    PARTIAL_FINAL: ("failed",),
+    NO_RESULT: ("pending", "unreadable", _re.NOT_RUN, _re.LEFT_OUT),
+}
+
+
+def completeness_of(state: str) -> str:
+    """The completeness of a run in ``state``, one of :data:`RUN_STATES`
+    (:data:`COMPLETENESS`) -- what a reader holding a state word asks, as
+    :attr:`RunStatus.completeness` answers it."""
+    return next(word for word, states in COMPLETENESS.items()
+                if state in states)
+
+
+def status_words(state: str, detail: "Optional[str]") -> str:
+    """A state and its detail in one line, as the status door says them
+    -- the detail only where it adds to the state: ``running -- <its
+    detail>``.  The one rule for a run's state in a column, a line, a
+    refusal or the line a page draws as served (`running-a-job.md`
+    § 4.2)."""
+    return state if not detail or detail == state else f"{state} -- {detail}"
+
+
+def its_run_words(state: str, detail: "Optional[str]") -> str:
+    """A RUN'S STATE SAID BESIDE WHAT IT HOLDS -- a record's clause, a
+    stage's row or note, a result's line -- the one wording every line and
+    page says it in, its joiner with it (`running-a-job.md` § 4.2), so a
+    caller appends it as given: *; its run: <state>* for a run still going
+    (:data:`LIVE_STATES`), what it is doing its follow's own line; *; its
+    run: <status words>* (:func:`status_words`) for one that is not."""
+    return ("; its run: "
+            + (state if state in LIVE_STATES
+               else status_words(state, detail)))
+
 
 @dataclass(frozen=True)
 class RunStatus:
@@ -488,15 +533,25 @@ class RunStatus:
                 f"got {self.state!r}")
 
     @property
+    def completeness(self) -> str:
+        """What the run's result is fit for, one word of
+        :data:`COMPLETENESS` -- asked before the result is read
+        (`execution/running-a-job.md` § 4.2)."""
+        return completeness_of(self.state)
+
+    @property
     def verdict(self) -> "Optional[Tuple[str, bool]]":
         """What the run says it converged -- ``("geometry", ok)`` for a
         relaxation, else ``("SCF", ok)`` -- or ``None`` when it says neither
         yet: the one scan's answer (:attr:`endings`), which a reader decides
-        on (:attr:`converged_words` says it).  The speaking output's word
-        first, then each other output of the same run's (:attr:`speakers`):
-        a PySCF relaxation states its verdict in its progress log's footer,
-        `# relaxed:`, beside a stdout that states none (`model/parse.md`
-        § 2b, P-S1)."""
+        on (:attr:`converged_words` says it).  A FINISHED RUN'S RESULT: for
+        any other state, what its output has reported so far -- a relaxation
+        still going reports its SCF's -- never what the run is, which is its
+        calculation's kind (`execution/running-a-job.md` § 4.2).  The
+        speaking output's word first, then each other output of the same
+        run's (:attr:`speakers`): a PySCF relaxation states its verdict in
+        its progress log's footer, `# relaxed:`, beside a stdout that states
+        none (`model/parse.md` § 2b, P-S1)."""
         if not self.active_source:
             return None
         ends = self.endings or {}

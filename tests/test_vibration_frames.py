@@ -494,11 +494,12 @@ def test_a_recipes_set_is_written_with_the_rows_of_its_kind(tmp_path, kind):
         # THE BACKGROUND SAID WHERE A MODE KEEPS IT -- none where every
         # mode is set apart.
         assert ("each mode set apart" in assumptions) == (kind == "snapshots")
-    assert any("not read from its run's folder" in w and (
-        "so this frame set names no vibration run and carries no relaxation "
-        "settings, and a transport calculation, which takes its settings "
-        "from that relaxation, cannot cite the set") in w
-        for w in written.said), written.said
+    assert any(w.startswith(
+        "this frame set names no vibration run and carries no record of "
+        "its relaxation, so a transport calculation, which takes its "
+        "settings from that relaxation, cannot cite the set: the vibration "
+        "was not read from its run's folder") for w in written.said), \
+        written.said
 
 
 def _bound_said(distributions):
@@ -1721,12 +1722,12 @@ def test_a_set_from_a_result_file_says_the_way_to_a_citation(tmp_path):
     said = write_frame_set(tmp_path / "set.xyz",
                            v.mode(1).bind(_WARM).frames(3)).said
     assert (
-        "the vibration was not read from its run's folder (read from "
-        "v.spectra.json), so this frame set names no vibration run and "
-        "carries no relaxation settings, and a transport calculation, which "
-        "takes its settings from that relaxation, cannot cite the set -- "
-        "read the run's folder, vibration(run_folder), to write one it can "
-        "cite") in said, said
+        "this frame set names no vibration run and carries no record of "
+        "its relaxation, so a transport calculation, which takes its "
+        "settings from that relaxation, cannot cite the set: the vibration "
+        "was not read from its run's folder but from v.spectra.json. To "
+        "write one it can cite, read the run's folder, "
+        "vibration(run_folder).") in said, said
 
 
 def test_a_set_of_a_pyscf_run_says_why_no_transport_calculation_can_cite_it(
@@ -1999,12 +2000,13 @@ def test_the_run_door_refuses_a_path_it_cannot_read_by_name(
     read (a result, at the command line's and the page's door), naming the
     folder of the run it lies in; nothing there; and, its one stage renamed
     through the description's own writer as Task setup's Save writes it,
-    the old stage's folder, a stage the description no longer holds -- by
-    a script, and by the command line in words, exit 1, never a traceback
-    -- the run's own folder in it still read, and the calculation's folder
-    its new stage's, which has no run yet.  THE SILENT FAILURES: *no run
-    of ours* said of a file in a run; a stage removed from the description
-    answered by a traceback or by another stage's run."""
+    the old stage's folder and a run in it, a stage the description no
+    longer holds -- by a script, and by the command line in words, exit 1,
+    never a traceback -- its runs' state read through the description, so
+    put the stage back to read them; and the calculation's folder its new
+    stage's, which has no run yet.  THE SILENT FAILURES: *no run of ours*
+    said of a file in a run; a stage removed from the description answered
+    by a traceback or by another stage's run."""
     import re
     from dataclasses import replace
     from click.testing import CliRunner
@@ -2026,18 +2028,22 @@ def test_the_run_door_refuses_a_path_it_cannot_read_by_name(
     described = T.of(calc)
     T.write_task(calc, replace(described, stages=(
         replace(described.stages[0], name="relaxed"),)))
-    gone = ("CO2/01_freq is a folder of the stage freq, which CO2's "
-            "description no longer holds -- name the folder of a run in it")
-    with pytest.raises(FrameSetError) as refused:
-        vibration(calc / "01_freq")
-    assert str(refused.value) == gone
-    r = CliRunner().invoke(cli, ["frameset", "from-mode",
-                                 "P/spectrum/CO2/01_freq", "--mode", "3",
-                                 "--temperature", "300", "--out",
-                                 "P/structure/m3.xyz"])
-    assert isinstance(r.exception, SystemExit) and r.exit_code == 1, r.output
-    assert f"Error: {gone}" in r.output.splitlines(), r.output
-    assert vibration(run).said == ()
+
+    def gone(folder):
+        return (f"{folder} is a folder of the stage freq, which CO2's "
+                f"description no longer holds -- put the stage back in the "
+                f"description to read its runs")
+    for named, said in ((calc / "01_freq", "CO2/01_freq"),
+                        (run, "CO2/01_freq/run-0")):
+        with pytest.raises(FrameSetError) as refused:
+            vibration(named)
+        assert str(refused.value) == gone(said)
+        r = CliRunner().invoke(cli, [
+            "frameset", "from-mode", f"P/spectrum/{said}", "--mode", "3",
+            "--temperature", "300", "--out", "P/structure/m3.xyz"])
+        assert (isinstance(r.exception, SystemExit)
+                and r.exit_code == 1), r.output
+        assert f"Error: {gone(said)}" in r.output.splitlines(), r.output
     with pytest.raises(FrameSetError, match=r"^CO2/\d+_relaxed has no run "
                                             r"yet: there is no result to "
                                             r"read$"):

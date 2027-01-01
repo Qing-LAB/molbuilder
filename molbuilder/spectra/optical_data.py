@@ -1,5 +1,5 @@
 """A SIESTA VIBRATION'S OPTICAL CALLS AS STRUCTURED DATA -- ``<label>.optical.nc``
-at the run's root, the record of the Raman phase so far
+at the run's root, every call computed so far
 (`engines/vibration-siesta-run.md` § 8; every name it holds,
 `model/datafiles.md` § 9.3).
 
@@ -30,14 +30,16 @@ zero-point fraction under the second -- and the optical deck's whole text
 and sha256; ``/structure`` the reference geometry -- the result's own
 layout (`ncdata.write_structure_group`), its atom axis listed by
 user index; ``/frames`` one row per optical call: its mode, frequency, side
-and ``δQ``, the geometry it computed at, its state and the run that computed
-it, its output's SCF facts -- the Fermi level per spin channel -- the
+and ``δQ``, the geometry it computed at and the run it ran in, its
+output's SCF facts -- the Fermi level per spin channel -- the
 Kohn-Sham HOMO-LUMO gap per spin channel from its ``<label>.EIG``, its
 ``.EPSIMG`` header's, and ε₂ over ``frame × photon_energy_ev × spin``; the
 spin channels the optical deck's spin computes.
 
-**A frame not yet run is a row of fills** beside its state: the file is
-rewritten after each call, so it is the Raman phase so far.  Every frame
+**A frame no call computed yet is a row of fills**: the file is rewritten
+after each call, so it holds every call computed so far; each call's
+state is its run's, read from the run's calls, never the file's
+(`engines/vibration-siesta-run.md` § 8).  Every frame
 that holds a spectrum holds it on one grid of photon energies -- the calls
 share one deck -- and a frame on another grid is refused by name.
 """
@@ -55,26 +57,25 @@ try:                                        # inside molbuilder
                           coordinate, copy_stated, empty, in_memory, key_of,
                           json_attrs, read_variables,
                           scf_cycles_var, state, unjson_attr, unnumber_attr,
-                          write_group)
+                          values_stated, write_group)
     from ..persist import (FLOOR, RESULT_WRITTEN_BY, Family, FileRefused,
-                           unknown_keys, write_bytes)
+                           Retired, unknown_keys, write_bytes)
     from ..runfiles import ROLE_SIESTA_OUT, SIESTA_EIG, SIESTA_EPSIMG, compose
     from ..structure import Structure as _Structure
     from ..ncdata import read_structure_group, write_structure_group
     from .datafile import UNSTATED
-    from .result_keys import REFUSED_WAY
-    from .results import (DATED_STEP, OPTICAL_FINISHED, OPTICAL_PENDING,
-                          dated_step_row)
-    from ..runpoints import FAILED, LEFT_OUT, NOT_DONE, NOT_RUN
+    from .result_keys import CALL_STATES_RETIRED, REFUSED_WAY
+    from .results import DATED_STEP, dated_step_row
 except ImportError:                         # beside a job, in mb_vibration.pyz
     from atom_permutation import AtomIndexMap  # type: ignore[no-redef]
     from ncdata import (NC_LOCK, Var, as_bytes,  # type: ignore[no-redef]
                         axis_values, checked, coordinate, copy_stated, empty,
                         key_of, in_memory, json_attrs,
                         read_variables, scf_cycles_var, state,
-                        unjson_attr, unnumber_attr, write_group)
+                        unjson_attr, unnumber_attr, values_stated,
+                        write_group)
     from persist import (FLOOR,  # type: ignore[no-redef]
-                         RESULT_WRITTEN_BY, Family, FileRefused,
+                         RESULT_WRITTEN_BY, Family, FileRefused, Retired,
                          unknown_keys, write_bytes)
     from runfiles import (  # type: ignore[no-redef]
         ROLE_SIESTA_OUT, SIESTA_EIG, SIESTA_EPSIMG, compose)
@@ -82,11 +83,10 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from ncdata import (  # type: ignore[no-redef]
         read_structure_group, write_structure_group)
     from spectra_datafile import UNSTATED  # type: ignore[no-redef]
-    from result_keys import REFUSED_WAY  # type: ignore[no-redef]
-    from results import (DATED_STEP,  # type: ignore[no-redef]
-                         OPTICAL_FINISHED, OPTICAL_PENDING, dated_step_row)
-    from runpoints import (  # type: ignore[no-redef]
-        FAILED, LEFT_OUT, NOT_DONE, NOT_RUN)
+    from result_keys import (  # type: ignore[no-redef]
+        CALL_STATES_RETIRED, REFUSED_WAY)
+    from results import (  # type: ignore[no-redef]
+        DATED_STEP, dated_step_row)
 
 #: The file's schema, stated in it (`model/datafiles.md` § 2b): every
 #: version read by key (:data:`FAMILY`).
@@ -121,7 +121,7 @@ RECORD_ATTRS = ("keywords", "direction", "selection")
 #: key (`ncdata.copy_stated`); its eps2, stored by photon energy then spin
 #: where the record holds it by spin then photon energy, is the writer's.
 _FROM_FRAME = ("call", "mode", "frequency_cm1", "side", "dq_amu12_ang",
-               "position_ang", "state", "computed_in", "scf_cycles",
+               "position_ang", "computed_in", "scf_cycles",
                "total_energy_ev", "fermi_level_ev", "homo_lumo_gap_ev",
                "engine_elapsed_s", "f_sum", "drude_wp2_eh2")
 
@@ -178,15 +178,19 @@ STEP_RULE_ATTR = "step_rule"
 #: floor, its version and its writer stated in its root's attributes; the
 #: Raman step of a file that states no rule -- dated, the vibration
 #: result's row (`spectra.results.dated_step_row`), read from version 6;
-#: and each frame's HOMO-LUMO gap, a variable added at 2.110.0 with no
+#: each frame's HOMO-LUMO gap, a variable added at 2.110.0 with no
 #: version moved, said missing in a file written before (its frames' gaps
-#: not recorded).
+#: not recorded); and each frame's state an older file holds, said with
+#: the value it held and not read (`result_keys.CALL_STATES_RETIRED`) --
+#: a variable holding only its fill held nothing (`ncdata.values_stated`).
 FAMILY = Family.of(
     DATA_SCHEMA, stated_in="attrs", written_by_key=RESULT_WRITTEN_BY,
     oldest=FLOOR, oldest_way=REFUSED_WAY,
     added={("groups", "frames", "variables", "homo_lumo_gap_ev"): "2.110.0"},
     changes=(dated_step_row(("groups", "settings", "attrs", STEP_RULE_ATTR),
-                            6, DATED_STEP["rule"]),))
+                            6, DATED_STEP["rule"]),),
+    retired={("groups", "frames", "variables", "state"): Retired(
+        CALL_STATES_RETIRED, value_at=values_stated)})
 
 
 def step_attrs(step: Mapping[str, Any]) -> Dict[str, str]:
@@ -239,21 +243,10 @@ def _frame_vars(label: str) -> Tuple[Var, ...]:
             "the atom's position",
             "the geometry the call computed at, in the user order; NaN for a "
             "call that wrote none", source=out),
-        # THE STATES IN THEIR OWN WORDS -- the file's two
-        # (`results.OPTICAL_FINISHED`, `OPTICAL_PENDING`), a point's
-        # (`runpoints`).
-        Var("state", ("frame",), "state", "", "the call's state",
-            "by the run's one done rule (engines/vibration-siesta-run.md "
-            "§ 6): "
-            f"{OPTICAL_FINISHED}; {NOT_DONE} -- it ran to its end and is not "
-            f"done; {FAILED} -- it ran and ended with an error; {NOT_RUN} -- "
-            f"its run's walk ended before starting it; {LEFT_OUT} -- its "
-            f"mode was off, the run ended without picking it; "
-            f"{OPTICAL_PENDING} -- "
-            f"no result yet, its row the fill", dtype=str),
-        Var("computed_in", ("frame",), "state", "", "the run that computed it",
-            "the run's folder below the calculation -- this run's, or the "
-            "one a warm launch took the call over from; empty while pending",
+        Var("computed_in", ("frame",), "state", "", "the run the call ran in",
+            "the run's folder below the calculation where the call ended "
+            "-- this run's, or the one a warm launch took the call over "
+            "from; empty for a call not ended",
             dtype=str),
         scf_cycles_var(("frame",), whose="the call's SCF",
                        key="scf_iterations"),
@@ -403,8 +396,8 @@ def write_optical_data(payload: Mapping[str, Any], path) -> Path:
                 values["eps2"][k] = e.T
         write_group(g, dims, vars_, values,
                     title="one row per optical call: its mode, side and "
-                          "dQ, the geometry it computed at, its state, its "
-                          "SCF facts and its eps2")
+                          "dQ, the geometry it computed at, the run the "
+                          "call ran in, its SCF facts and its eps2")
         data = as_bytes(ds)
     write_bytes(p, data)
     return p
@@ -415,9 +408,9 @@ def read_optical_data(path, *, data=None) -> Dict[str, Any]:
     engine apart (the file says it in its ``source``, in the engine table's
     words) -- the file's door (`runfiles.WRITTEN`), read by key
     (:data:`FAMILY`: another schema refused by name, one below the floor
-    with its way on, `execution/job-contracts.md` § 6.1b).  A frame not run
-    reads its fills as ``None``.  ``data``, the file's bytes already in
-    hand, is read from memory (`ncdata.reading`)."""
+    with its way on, `execution/job-contracts.md` § 6.1b).  A frame no call
+    computed reads its fills as ``None``.  ``data``, the file's bytes
+    already in hand, is read from memory (`ncdata.reading`)."""
     out: Dict[str, Any] = {}
     with checked(path, family=FAMILY, error=OpticalDataUnreadable,
                  data=data) as (ds, read):
@@ -470,7 +463,6 @@ def read_optical_data(path, *, data=None) -> Dict[str, Any]:
                 "dq_amu12_ang": unnumber_attr(fv["dq_amu12_ang"]["data"][k]),
                 "position_ang": (pos.tolist() if np.isfinite(pos).all()
                                  and pos.size else None),
-                "state": str(fv["state"]["data"][k]),
                 "computed_in": str(fv["computed_in"]["data"][k]),
                 key_of(FRAME["scf_cycles"]): None if iters < 0 else iters,
                 **{name: unnumber_attr(fv[name]["data"][k])
@@ -513,7 +505,6 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.ncdata",
                 "molbuilder.persist",
                 "molbuilder.runfiles",
-                "molbuilder.runpoints",
                 "molbuilder.spectra.datafile",
                 "molbuilder.spectra.result_keys",
                 "molbuilder.spectra.results",

@@ -69,7 +69,8 @@ from ..scheduler.quantities import slurm_time as _slurm_time
 
 from .agreement import TrialNotCold, check_trial_starts_cold
 from .model import KIND_LADDER, KIND_SWEEP, Job, JobSet, Resources
-from .continuation import Continuation, left_nothing, relaunch, warm_left
+from .continuation import (Continuation, ended_with_nothing, relaunch,
+                           warm_left)
 from .commands import left_nothing_said
 from .ledger import rel_to
 from .planned import Plan, found, named_by
@@ -1179,8 +1180,10 @@ def _launch_again(calc, job, *, member, container: Path,
     opened is filled anew), a run of points taking over
     each point done there -- or ``cold``, taking nothing from a run of its
     own: the next run opened empty but for the stage's files and the inputs
-    its kind gathered.  A newest run that left nothing to go on from starts
-    it from the beginning, said so.  It takes its inputs anew when
+    its kind gathered.  A newest run that has ended and left nothing to go
+    on from starts it from the beginning, said so; one still going that
+    holds none of the files it takes yet is refused by the opener, named
+    still going (R-L47).  It takes its inputs anew when
     asked -- ``--from`` a run of the stage it builds on, ``--gather`` a
     rung's upstream -- checked against the description as a first launch
     is."""
@@ -1247,17 +1250,23 @@ def _launch_again(calc, job, *, member, container: Path,
         got = _gathered_now(calc, stage)
         inputs = [(src, fn) for _pt, ins in got for src, fn in ins]
     nothing = None
-    if source is not None and not named_by and left_nothing(calc, stage, ran):
-        # ITS LATEST RUN LEFT NOTHING TO GO ON FROM: it starts from the
-        # beginning, said so (`job-system.md` § 5.4, the one definition).
+    if (source is not None and not named_by
+            and ended_with_nothing(calc, stage, ran, state=cont.state)):
+        # ITS LATEST RUN HAS ENDED AND LEFT NOTHING TO GO ON FROM, its state
+        # asked first: it starts from the beginning, said so (`job-system.md`
+        # § 5.4, the one definition).  One still going goes on from what it
+        # has left so far -- the opener refuses it holding none yet (R-L47).
         nothing, source, cont = source, None, None
     try:
         # THE ONE OPENER, planned (`project-layout.md` § 1.6.2): the next
         # run, the stage's files and what it carries from ``source`` --
         # nothing, cold.
+        # Its state as the launch read it, handed on: asked once.
         opened = prepare_attempt(calc, stage,
                                  continue_from=source, cold=source is None,
-                                 named=named_by, carry=carry, plan=writes)
+                                 named=named_by, carry=carry, plan=writes,
+                                 state=cont.state if cont else None,
+                                 detail=cont.detail if cont else None)
     except ValueError as e:
         raise SubmitError(f"{stage}: {e}") from e
     # WARM, THE STAGE'S OWN FILES STAND: what it carries from its own run
@@ -2952,9 +2961,10 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     START, one hand-over recorded now and copied by the walk just before it
     runs -- a *continue* point its last run left none of its warm files, or
     one its kind says cannot go on from what it left, among them, its
-    kind's reason said.  A run that took nothing -- no point done, no point
-    going on from what it left -- LEFT NOTHING TO GO ON FROM: its sentence
-    said first (``_Member.left_nothing_in``, `job-system.md` § 5.4).
+    kind's reason said.  A run that has ended and took nothing -- no point
+    done, no point going on from what it left -- LEFT NOTHING TO GO ON FROM:
+    its sentence said first (``_Member.left_nothing_in``, `job-system.md`
+    § 5.4); one still going is not said so.
     Cold, or at a first launch, nothing is taken over; a first launch of a
     calculation that reuses a finished one takes that one's points over by
     the reuse's own rule (`engines/transport-reuse.md`).  A run CONTINUING FROM
@@ -2988,7 +2998,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     from .continuation import continues_at, point_done, warm_files_in
     from .materialize import (bring_files, open_run, take_over,
                               write_deck_line)
-    from .points import points_of, record_of
+    from .points import points_of, record_of, record_part
     base, task = Path(calc.base), calc.task
     job, names, stage = m.job, m.names, m.job.name
     stage_dir, run, prev = m.container, m.run_dir, m.ran
@@ -3386,14 +3396,15 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                   outcome=e.get("outcome"))
     # THE DRY PICK (§ 1.2, *The kind's pick*, rule 10): the kind's pick
     # asked here, as the next walk will see the run -- the done points
-    # taken over, none picked yet.  Nothing to pick and no other point to
-    # walk: NO POINT RUNS -- a finished run refused, in the kind's words of
-    # why nothing is left; any other run's end run alone, in the container,
-    # the pick's end recorded so it stamps the rest *left out*.
+    # taken over, none picked yet -- by the record's `queue` part, resolved
+    # here (§ 2.1).  Nothing to pick and no other point to walk: NO POINT
+    # RUNS -- a finished run refused, in the kind's words of why nothing is
+    # left; any other run's end run alone, in the container, the pick's end
+    # recorded so it stamps the rest *left out*.
     if (picks and containers and walked and not plans_again
             and all(pt.rel in is_planned for _p, pt in walked)):
-        dry = declared.queue(rows_of(index, run), index.get("facts"),
-                             stage_dir)
+        dry = record_part(task, "queue")(rows_of(index, run),
+                                         index.get("facts"), stage_dir)
         if not dry.turns:
             if own:
                 _all_done(calc, stage, prev, names, record, prev_launch,
@@ -3436,10 +3447,15 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                                else containers[0].point.prepared)
     member = dataclasses.replace(
         m, read_from=read_from, walk=walk,
-        # A RUN THAT LEFT NOTHING TO GO ON FROM, said as a run of one's is
-        # (`runs-of-points.md` § 3).
-        left_nothing_in=(str(RunRef.at(base, prev)) if own and not takes
-                      else None),
+        # A RUN THAT HAS ENDED AND LEFT NOTHING TO GO ON FROM, said as a run
+        # of one's is (`runs-of-points.md` § 3), by the one door
+        # (`continuation.ended_with_nothing`) handed what the walk takes --
+        # its state asked first: one still going has not left what it will
+        # leave (`job-system.md` § 5.4).
+        left_nothing_in=(str(RunRef.at(base, prev))
+                         if own and ended_with_nothing(
+                             calc, stage, prev, took_nothing=not takes)
+                         else None),
         # THE RUN IT CONTINUES FROM, said by its launch record alone
         # (`job-system.md` § 5.4, *One hand-over*): a hand-over of no file.
         hands=tuple(m.hands) + ((HandOver(run, CONTINUED, source=source),)

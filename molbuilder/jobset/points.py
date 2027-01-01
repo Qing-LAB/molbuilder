@@ -181,20 +181,13 @@ class PointsOf:
     #: for the run of a rung whose folder opens its calculation's report at
     #: a point; ``None`` for a kind with none.
     one_point: Callable = lambda: None
-    #: ``(rows, facts, stage_dir) -> runpoints.Queue``: WHAT IS TO COME in
-    #: a picking kind's containers (`runs-of-points.md` § 1.2, *The kind's
-    #: pick*, rule 4) -- the points its pick would run, in order, from the
-    #: run's rows, its index's facts and the stage's files as they are now:
-    #: the kind's composer, the rule its pick step runs on the job, asked
-    #: here by launch's dry pick (rule 10), the status door and ``status
-    #: <stage>``; ``None`` for a kind that does not pick.
-    queue: Optional[Callable] = None
     #: ``(calc, stage) -> [row]``: WHAT A STAGE NOT LAUNCHED YET, OR
     #: LAUNCHED TAKING ITS PLANNERS OVER AND NOT PLANNED YET, WILL RUN,
     #: where its kind knows its planned points before its run plans them --
     #: a *Refine Raman* stage's optical calls, from the force constants it
-    #: takes over -- each row as :attr:`queue` reads it, with its turn and
-    #: what the kind says beside it; ``[]`` where it cannot know them yet.
+    #: takes over -- each row as the kind table's record's ``queue`` part
+    #: reads it (`runs-of-points.md` § 2.1), with its turn and what the kind
+    #: says beside it; ``[]`` where it cannot know them yet.
     #: Asked through the one door to a stage's points,
     #: `continuation.stage_rows` (`execution/runs-of-points.md` § 2.2).
     to_come: Callable = lambda calc, stage: []
@@ -217,6 +210,19 @@ def record_of(task):
     a pair whose every rung runs once."""
     from ..kind_table import run_of_points
     return run_of_points(str(task.calculation), str(task.engine))
+
+
+def record_part(task, key: str):
+    """THE PART ``task``'s RUN-OF-POINTS RECORD NAMES UNDER ``key`` --
+    ``count``, ``queue`` -- resolved on this machine
+    (`runs-of-points.md` § 2.1; `execution/architecture.md` § 3.3, *on
+    this machine by* `kind_table.part`), refused in the record's words
+    where it does not resolve.  Beside the job the index's copy is
+    resolved by `runpoints.part`."""
+    from ..kind_table import part
+    return part(getattr(record_of(task), key),
+                record=f"{task.calculation} on {task.engine}",
+                key=f"points.{key}")
 
 
 def points_of(task) -> Optional[PointsOf]:
@@ -309,5 +315,6 @@ def runs_points(calc, stage: str) -> bool:
 
 
 __all__ = ["Start", "Container", "ContinuesAt", "PartRead", "PointsOf",
-           "record_of", "points_of", "walls_of", "carried_of", "point_of",
+           "record_of", "record_part", "points_of", "walls_of",
+           "carried_of", "point_of",
            "rung_points_of", "runs_points"]

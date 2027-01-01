@@ -446,9 +446,10 @@ class WatchedRun:
     #: The part of the run last read underway, and when this monitor first
     #: read it (`run-reports.md` § 2.8).
     _part_seen: Optional[Tuple[Optional[str], float]] = None
-    #: A member's run, read once per version of its index: ``(the index's
-    #: mtime, the index, its rows by the one done rule)``.
-    _run_cache: Optional[Tuple[int, Dict[str, Any], List[Dict[str, Any]]]] = None
+    #: A member's run's index, read once per version of it: ``(the index's
+    #: mtime, the index)`` -- its rows, and what is to come, composed on
+    #: every wake (:meth:`_read_run`).
+    _run_cache: Optional[Tuple[int, Dict[str, Any]]] = None
 
     @property
     def label(self) -> str:
@@ -531,12 +532,16 @@ class WatchedRun:
         """A MEMBER'S RUN (`run-reports.md` § 2.8; `execution/
         runs-of-points.md` § 3, op. 15): its count and this point, in its
         kind's words, from the run's one index and its one rule each
-        (`runpoints`); the run's clock from its first point this run
-        computed, this point's from this monitor's start; and the pace of
-        the phase underway's points, once one has finished.  An index that
-        does not read -- being rewritten, or none -- leaves the line
-        without them.  The index is the run's, in its folder
-        (``launched_in``), named on its stage's stem."""
+        (`runpoints`) -- what is to come, where its kind picks, composed now
+        from the stage's files through the one door
+        (`runpoints.rows_and_queue`), never kept from an earlier wake; the
+        run's clock from its first point this run computed, this point's
+        from this monitor's start; and the pace of the phase underway's
+        points, once one has finished.  An index that does not read --
+        being rewritten, or none -- leaves the line without them, as does
+        what is to come that cannot be composed.  The index is the run's, in
+        its folder (``launched_in``), named on its stage's stem, read again
+        only when it changes."""
         try:
             idx = _rp.index_of(self.launched_in, self.names)
             if idx is None:
@@ -546,12 +551,14 @@ class WatchedRun:
             return
         if self._run_cache is None or self._run_cache[0] != version:
             try:
-                index = _rp.read_index(idx)
-                rows = _rp.rows_of(index, self.launched_in)
+                self._run_cache = (version, _rp.read_index(idx))
             except (OSError, ValueError, KeyError, TypeError):
                 return
-            self._run_cache = (version, index, rows)
-        _version, index, rows = self._run_cache
+        _version, index = self._run_cache
+        try:
+            rows, _queue = _rp.rows_and_queue(index, self.launched_in)
+        except (OSError, ValueError, KeyError, TypeError):
+            return
         rel = _point_of(self.directory)[1]
         me = next((r for r in rows if r["rel"] == rel), None)
         try:
@@ -588,7 +595,8 @@ class WatchedRun:
         st.units_done = sum(1 for r in same
                             if r["ran"] and not r.get("taken_from"))
         # LEFT: what the walk will still run of this phase, by the one rule
-        # -- in a run its kind picks, the points with a turn.
+        # -- in a run its kind picks, the point its pick named and those
+        # with a turn.
         st.units_left = sum(1 for r in _rp.left_to_run(rows)
                             if r["phase"] == me["phase"])
         if took:
@@ -2519,7 +2527,7 @@ def run_monitor(watched: "WatchedRun", *,
             _append(log, f"[{_iso(now)}] [STATUS] {st.as_text()}")
 
         # THE ONE WARNING (§ 2.1b): a run of points whose units left need
-        # more than the wall leaves at the measured pace (§ 2.8, plan § 1af);
+        # more than the wall leaves at the measured pace (§ 2.8);
         # else the step underway that may not finish before the wall.
         if (not wall_warned and st.wall_left_s is not None
                 and st.left_at_pace_s is not None and st.units_left
@@ -3277,14 +3285,15 @@ def _notify_main(argv) -> int:
     _set_wall(st, wall, job_started, now)
     # THE RUN'S COUNT AND CLOCK, from its index (§ 2.4, § 2.8), which
     # the step sending the event has just written -- the start's, its
-    # points before any has ended (plan § 1af).
+    # points before any has ended -- and, where its kind
+    # picks, what is to come, composed now (`runpoints.rows_and_queue`).
     try:
         idx = _rp.index_of(watched.directory, watched.names)
         if idx is None:
             raise ValueError("the run's folder holds no index of its "
                              "points")
         index = _rp.read_index(idx)
-        rows = _rp.rows_of(index, watched.directory)
+        rows, _queue = _rp.rows_and_queue(index, watched.directory)
         st.run_words = _rp.count(index, rows)
         clock = _run_clock(rows, now)
     except Exception as exc:                       # noqa: BLE001

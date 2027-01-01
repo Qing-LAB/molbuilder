@@ -1947,6 +1947,7 @@ those files are not read.
 | structure pair | `pbc`, in a file whose `axis_kind` is absent or `null` | the axis kinds (2026-07-04) | the periodicity, before the axis kinds said it — no file then knew the transport axis | the axis kinds, one to one: periodic where it repeats, isolated where not — as molbuilder read it from 2026-07-04 to 2026-09-22 |
 | structure pair | `geometry_hash`, absent | v13 | none: the pair was pinned by its file's bytes (`structure_hash`) | unpinned — its geometry not checked against it, said |
 | structure pair | `atom_index_map`, absent | v15 | none stated | worked out by the one rule ([`model/atom-index.md`](?doc=model/atom-index.md) § 5.2, F4): listed by engine index from its order record, else by user index |
+| structure pair | `info.relaxation.run_state`, in a record with no `file_ending` | — (`file_ending` added beside it) | the output file's own ending ([`model/parse.md`](?doc=model/parse.md) § 2b) | read as its `file_ending`; the run's state not stated, said |
 | template | `item.optical_energy_max`, `item.optical_broaden` | @3 (2.101.0) | Ry, the item's `unit` stating it | converted by the unit it states |
 | template | `item.es_mode_selection`, a SIESTA vibration's | — (a SIESTA template holding it: 2.42.0–2.44.1 wrote it) | its Raman modes chosen by the probe's selector (2.42.0–2.44.1) | Compute IR intensities on, and Compute Raman intensities and Raman for as it chose them — `skip`, or `explicit` with no mode listed, no Raman; `all`, every mode, or the window its `freq_min_cm1` / `freq_max_cm1` state — as 2.100.0 read it; an `explicit` list of modes, which has no range to become, refused at acting |
 | template | `item.displacement_amplitude_ang`, a PySCF vibration's | molbuilder 2.89.0 — the template's writer | the orbital probe's fixed push | the probe at the nodes of each mode's thermal state, its temperature the thermochemistry's — the template's `temperature_K`, else its default — stated as `probe_temperature_K`; the push not read *(the user, 2026-11-22)* |
@@ -1959,12 +1960,13 @@ those files are not read.
 | plan | `jobs[].carried`, absent, in a plan run in phases | molbuilder 2.110.0 — the plan's writer | a later stage took over the relaxation alone, the one phase carried before *Refine Raman* | the relaxation alone; in any other plan, none, unsaid |
 | prepared-with | `stages.<s>.flags`, absent | — | a stage prepared before 2.101.0 recorded no command-line values | none recorded |
 | vibration result | `atom_index_map`, absent | `.spectra.json` v10 (2.32.0) | none stated: the result was in the user order | listed by user index, its engine index its stages' deck's — as 2.32.0's reader made it |
-| vibration result | an optical call's `failed` | `.spectra.json` v14 (2.56.0) | any call that ended without its spectrum, not only one that ended in an error | read as written, said |
+| vibration result | `relaxation.record.run_state`, in a record with no `file_ending` | — (`file_ending` added beside it) | the relax call's output file's own ending ([`model/parse.md`](?doc=model/parse.md) § 2b) | read as its `file_ending`; the run's state not stated, said |
 | vibration result, vibration data | a PySCF mode's probe (`electronic_structure`), where a mode holds one | `.spectra.json` v16, `spectra-data@12` (2.89.0) | measured at a fixed push, not the nodes of the mode's thermal state | said, not read |
 | vibration result, vibration data | `ir_active`, `raman_active`, `activity_class` | `.spectra.json` v18, `spectra-data@14` (2.92.0) | the widest-gap rule | worked out again by today's rule from the file's own strengths |
 | vibration result, optical calls | the Raman step's rule, where the file holds optical calls | `.spectra.json` v18, `optical-data@6` (2.92.0) | the force-constant step, the only rule there was | the force-constant step |
 | template | `item.raman_step`, absent from a SIESTA vibration's | molbuilder 2.92.0 — the template's writer | the force-constant step, the only rule there was | the force-constant step, not chosen |
 | runs' steps | `/runs/continued_from`, where the file holds point rows | @2 (2.102.0) | possibly where the point started | *continued from or started from*, said |
+| runs' steps | `/runs/run_state`, in a file with no `/runs/file_ending` | — (`file_ending` added beside it) | the run's output file's own ending ([`model/parse.md`](?doc=model/parse.md) § 2b) | read as its `file_ending`; the run's state not stated, said |
 | displacement sweep | a degenerate set's modes' `overlap` | molbuilder 2.95.0 (`@2` unchanged) | matched mode by mode | read, said; `jobset summarize task` writes it again |
 | transport data | a point's device facts; `d_change_from_0v_e` | @13 (2.76.1) | possibly another point's device run, a change taken against an unconverged 0 V point | read, said; `jobset summarize task` writes them again |
 | Raman view | `/verdict/relative_threshold` | @6 (2.93.0) | none stated: the verdict cut at the default share, the only one there was | the default share |
@@ -2040,6 +2042,12 @@ meant:
   run card's `continue_retries`;
 - a template item's catalogue declarations no reader takes from the file
   (`at_least`, `run_card`, `required`);
+- the optical calls' states a vibration's files copied from their run, to
+  molbuilder 2.119.0 — the result's `optical.reference` and
+  `optical.modes[].plus` / `minus`, its `.spectra.nc`'s copy of them, and
+  the optical calls' data file's `/frames/state`: each call's state is its
+  run's, read from the run's calls
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2);
 - a transport data file's frame-set rows before @14 (2.81.0) — `/structure`'s
   `mode_index_1based`, `frequency_cm1`, `temperature_k`, `mean_quanta`,
   `zero_point_amplitude_amu12_ang`, `max_displacement_ang`,
@@ -2079,6 +2087,14 @@ meant:
   § 6) — at its launch, first or again, warm or `--cold`: its
   group prepared again, said as the job above is, by launch's refusal and
   `status`'s step (`calculation.Calculation.older_prep`);
+- a run of points' job prepared before the time check — its files beside its
+  deck (`beside_deck`) hold no fits script, the step the walk its launch
+  writes runs before every point
+  ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2,
+  *The time check*; § 4.8) — at its launch, first or again, warm or
+  `--cold`: its group prepared again, said as the two jobs above are
+  (`calculation.Calculation.older_prep`); what its runs did is kept, and the
+  next launch takes its done points over;
 - the rows above that say so: the structure pair's `vacuum` before v5
   holding a padding; the composition record @1.
 
@@ -2179,7 +2195,8 @@ is read at its own schema and made again at any other (TBtrans's digest,
   file's label (`whole`, every key handed back), then `check_keys`; every
   refusal names the file. A data file is read the same way —
   `ncdata.checked(path, family=)` asks `by_key` over its root attributes and
-  variables' paths, a row there reading an attribute or a group;
+  variables' paths, a row there reading an attribute or a group, a variable
+  the family retires handed with its values;
   `ncdata.read_file` over its values, a row there reading a variable's
   values.
 - **Whose file a note is**: `persist.file_label(path)` — its path from the

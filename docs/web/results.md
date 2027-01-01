@@ -46,7 +46,7 @@ flowchart LR
 | **a benchmark** | its `job-set.json` (`kind: sweep` — a ladder's `job-set.json` is not openable) | the bench summary: its trials compared ([`web/bench-summary.md`](?doc=web/bench-summary.md)) | `/api/bench/summary` (`jobset/summarize.py`) |
 | **a transport calculation** | its **`task.json`** — the description is the report's handle, as a benchmark's `job-set.json` is (the registry's `transport-task` parser claims only a transport calculation's); `<label>.transport.json` is `summarize task`'s copy for the command line; no viewer here lists it, and the sidebar's file viewer shows it. A **transmission run's** result is this report at its point, as its kind's record declares ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3): its ladder row opens the report with that bias selected (§ 2.4), and so does the run's own folder — the run door answers it with the calculation's `task.json`, the run of points' view with the point (§ 2) | the transport report: each stage's state (the ladder's own answer, its chip and detail), the I–V table, each point pending or failed in its run's words, and what is not drawn | `/api/transport/record` — composed on read from the stages as they are now ([`engines/transport-results.md`](?doc=engines/transport-results.md) § 11), never the copy `summarize task` wrote |
 | **a SIESTA vibration with a displacement sweep** | its `<label>.fc-sweep.json`, once `summarize task` has written it | the sweep: each force-constant stage and what it varied, each mode's frequency per stage, the force-constant changes, the paths of each stage's own files ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | `/api/spectra/sweep`, the record read through its reader |
-| **a folder no calculation claims** — the page says *not marked as part of a calculation* | nothing: no file in it is claimed as a run's, so none opens on its own — the files a viewer shows read alone are listed, and you pick one ([`model/parse.md`](?doc=model/parse.md) § 5.0) | as above, for the file picked | as above |
+| **a folder no calculation claims** — the page says *not marked as part of a calculation* | nothing: no file in it is claimed as a run's, so none opens on its own — the files a viewer shows read alone are listed, and you pick one ([`model/parse.md`](?doc=model/parse.md) § 5.0); a vibration result there, in no run, is refused by the Spectra page's load, its way on said ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1) | as above, for the file picked | as above |
 | **a folder whose own record does not read** — its `calcdir.json`, or its calculation's description | as a folder no calculation claims: none of its files opens on its own, and you pick one — but the page says that record's words where it says what the folder is (`place.says`), never *not marked* ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1) | as above | as above |
 | **a device run's `tsgf/`** (role `scratch`, [`engines/transport.md`](?doc=engines/transport.md) § 2a.11) | nothing: the page says *the engine's scratch of the run above*, and the sidebar lists what it holds; no file in it opens | — | — |
 | **a transmission point's `shared/`** (role `shared`, [`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 8) | the point's report, as the point above it opens: the sidebar says *the energies this point shares with* the point its `.copied-from` names | — | — |
@@ -1290,19 +1290,35 @@ the run's state, and that state has one door: `run_status`, built on how the
 run's process ended (`runrecord.ending` —
 [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2,
 [`execution/architecture.md`](?doc=execution/architecture.md) § 3.2), the answer the
-Run panel and `jobset status` give. The server sends it with the file:
+Run panel and `jobset status` give.
+
+**What the field is.** The server sends it with the file:
 `/api/watch/load`, `/api/watch/data` and `/api/spectra/load` each carry
-`run: {state, detail, live, engine_elapsed_s}` for the run the file
-belongs to — its folder, and the run its name reads back to
-(`runstatus.run_answer`: the run door's state for a run's file, the run
-of points' one reading for a file at a run of points' root; once it is not live, its
-own length, the engine's wall time from launch to exit its record states — the
-Run panel's — or `null`) — or `null` for
-a file that belongs to no run, an upload. A run whose launch record does not
-read — or a run of points whose records do not, at its root — is
-`unreadable`, never live, the file named in its `detail` — the
-viewer stops and says it. **A viewer never decides from the
-file's own ending**: an output that states its end belongs to a job that may
+`run: {state, detail, completeness, its_run_words, live, engine_elapsed_s}`
+for the run the file belongs to — `completeness` what its result is fit
+for (`job.completeness_of`), `its_run_words` its state said beside the
+file in the one wording, its joiner with it — *; its run: failed -- …*
+(`job.its_run_words`) — and, once it is not live,
+`engine_elapsed_s` its own length, the engine's wall time from launch to
+exit its record states — the Run panel's — or `null`
+([`web/web-api.md`](?doc=web/web-api.md) § 5a gives each key).
+
+**How it is read.** By one door, `runstatus.run_answer`: the run door's
+state for a run's file, the run of points' one reading for a file of a
+run of points no call's own — its folder, and the run its name reads back
+to — and, on the Spectra page's load, for its result wherever it was
+written, a force-constant call's folder by hand among them
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5). A run whose
+launch record does not read — or a run of points whose records do not, at
+its root — is `unreadable`, never live, the file named in its `detail` —
+the viewer stops and says it.
+
+**When it is `null`.** On the watch routes, for a file that belongs to no
+run — an upload, a folder no calculation claims. The Spectra page's load
+never answers `null`: a result in no run is refused
+([`web/web-api.md`](?doc=web/web-api.md) § 5a).
+
+**A viewer never decides from the file's own ending**: an output that states its end belongs to a job that may
 still be deriving its result, and one killed mid-step states nothing at all,
 so a viewer that decided by the file would follow it until the page closed.
 

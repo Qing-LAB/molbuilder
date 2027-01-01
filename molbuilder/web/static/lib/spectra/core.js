@@ -181,11 +181,12 @@
             // results: SpectraResults dict from /api/spectra/load.
             // Replaced atomically inside transition('APPLY').
             results: null,
-            // HOW THE RUN THIS FILE BELONGS TO IS DOING -- `{state, detail,
-            // live}`, the one door's answer, sent with every load
-            // (web/results.md § 4.1).  The viewer follows while `live`.
-            // null = the file belongs to no run.
+            // HOW THE RUN THIS FILE BELONGS TO IS DOING, and WHERE EACH
+            // PHASE STANDS by it -- the load's `run` and `phases`, as
+            // web-api.md § 5a gives them.  The viewer follows while
+            // `run.live`; the page draws `phases` and works none out.
             run: null,
+            phases: null,
         },
 
         viewState: {
@@ -547,7 +548,7 @@
     //                 keep.
     //   'IDLE'     -> {}:       full reset on dispose -- the animation
     //                 temperature's pause and ask among it.
-    //   'APPLY'    -> {path, results?, run?}: atomic fileState write,
+    //   'APPLY'    -> {path, results?, run?, phases?}: atomic fileState write,
     //                 the one fileState writer; it starts the poll's
     //                 count of passing failures again.
     function transition(target, payload) {
@@ -586,6 +587,7 @@
             state.fileState.path    = payload.path || null;
             state.fileState.results = null;
             state.fileState.run     = null;
+            state.fileState.phases  = null;
             // Reset viewState per matrix.  selectedMode = null
             // forces _pickDefaultMode on the next renderResults.
             state.viewState.selectedMode = null;
@@ -678,8 +680,8 @@
             }
             state.fileState.path    = payload.path;
             // Each field is written when the payload carries it: the results
-            // by `renderResults`, how the run is doing by the load and the
-            // tick that fetched them.
+            // by `renderResults`, how the run is doing and where each phase
+            // stands by the load and the tick that fetched them.
             // NEW RESULTS DO NOT STOP AN UPDATE: its answer is the views at
             // the choices it commits, laid on the results then on screen
             // (`onViewUpdate`).
@@ -687,6 +689,8 @@
                 state.fileState.results = payload.results;
             if (payload.run !== undefined)
                 state.fileState.run = payload.run;
+            if (payload.phases !== undefined)
+                state.fileState.phases = payload.phases;
             // AN ANSWER LAID ends a run of passing failures: the poll's
             // count starts again (`watchTick`).
             state.lifecycle.watchErrors = 0;
@@ -702,13 +706,12 @@
     // web/spectra.md § 3.4), for its callers, loadByPath, watchTick, a
     // weights write and Update: either live -> transition('WATCHING')
     // (FOLLOWED,
-    // web/spectra.md § 7), else -> transition('LOADED') (finished, failed,
-    // never launched, or no run: nothing more will arrive).  The phase
-    // flags are the file's facts, drawn as the dots; the follow is the
-    // runs'.
+    // web/spectra.md § 7), else -> transition('LOADED') (finished, failed
+    // or never launched: nothing more will arrive) -- the load's `run`,
+    // never null (web-api.md § 5a).  Where each phase stands is the load's
+    // `phases`, drawn as the dots; the follow is the runs'.
     function _settlePostLoad() {
-        const run = state.fileState.run;
-        transition((run && run.live) || _weightsLive().length
+        transition(state.fileState.run.live || _weightsLive().length
                    ? "WATCHING" : "LOADED");
     }
 
@@ -1280,9 +1283,10 @@
             return;
         }
         const body = a.body;
-        // How the run is doing, from the answer, before anything is drawn.
-        transition("APPLY", { path: path,
-                              run: body.run !== undefined ? body.run : null });
+        // How the run is doing and where each phase stands, from the
+        // answer, before anything is drawn.
+        transition("APPLY", { path: path, run: body.run,
+                              phases: body.phases });
         renderResults(body.results, path);
         updatePhaseIndicator(body.results);
         // WATCHING while the run is live, else LOADED: a run still going is
@@ -1363,11 +1367,11 @@
     /** The status line for a result: finished, or where the run is now --
      *  and "following" only while the poll actually runs, read off the
      *  machine the settle just moved, never re-derived beside it.  By ROLE,
-     *  like the rest of the viewer: it names the phases the file's own
-     *  flags carry, never a switch only one engine has. */
+     *  like the rest of the viewer: it names the phases underway the load
+     *  serves (`phases`), never a switch only one engine has. */
     function _showRunStatus(results) {
         const run = state.fileState.run;
-        if (state.machine === "WATCHING" && run && run.live) {
+        if (state.machine === "WATCHING" && run.live) {
             // THE RUN'S OWN COUNT beside it (`runs-of-points.md` § 1.4):
             // the server's words, never counted here.
             setStatus(els.watchStatus, _watchProgressLine(results)
@@ -1375,7 +1379,7 @@
                       + _followingWords(""), "muted");
             return;
         }
-        const [line, kind] = _runOwnLine(results, run);
+        const [line, kind] = _runOwnLine(results);
         if (state.machine === "WATCHING") {
             // FOLLOWING ANOTHER STAGE'S RUN -- a weight column's
             // (web/spectra.md § 3.4): the shown run's own line kept, the
@@ -1394,24 +1398,27 @@
         return " — following" + (what ? " " + what : "") + ", every "
             + (WATCH_INTERVAL_MS / 1000) + " s.";
     }
-    /* THE SHOWN RUN'S OWN LINE once it is not live: ``[words, kind]``. */
-    function _runOwnLine(results, run) {
-        if (run && run.state === "unreadable") {
+    /* THE SHOWN RUN'S OWN LINE once it is not live: ``[words, kind]`` --
+     * the run and where each phase stands as the page holds them
+     * (`state.fileState`). */
+    function _runOwnLine(results) {
+        const run = state.fileState.run;
+        if (run.state === "unreadable") {
             // A record that does not read, in its reader's words.
             return ["Run record unreadable — " + run.detail, "error"];
         }
-        if (run && run.state === "failed") {
-            // THE RUN STOPPED, in its own words -- between phases, the dot
-            // for the one it was in still reads running.
-            return ["Run stopped — " + run.detail + ". "
-                    + _watchProgressLine(results) + ".", "error"];
+        if (run.state === "failed") {
+            // THE RUN STOPPED, in its own words: no phase is underway
+            // (engines/vibration.md § 4.9).
+            return ["Run stopped — " + run.detail + ".", "error"];
         }
-        if (allPhasesComplete(results)) {
+        if (state.fileState.phases.whole) {
             const n = (results.modes || []).length;
             return ["Run complete ✓ — " + n + " mode" + (n === 1 ? "" : "s")
                     + ".", "ok"];
         }
-        return [_watchProgressLine(results) + ".", "muted"];
+        const line = _watchProgressLine(results);
+        return [line ? line + "." : "", "muted"];
     }
 
     // ----- Live-watch poller (web/spectra.md § 7) ---------------
@@ -1513,11 +1520,14 @@
         }
         const body = a.body;
         _keepWrittenWeights(body.results, leftAt);
-        // How the run is doing, then whatever phases are populated so far
-        // -- the count of passing failures started again by the write.
-        transition("APPLY", { path: myPath,
-                              run: body.run !== undefined ? body.run : null });
-        renderResults(body.results, myPath);
+        // How the run is doing and where each phase stands, then whatever
+        // phases are populated so far -- the count of passing failures
+        // started again by the write; the drawing compared with the run it
+        // was made beside.
+        const runBefore = state.fileState.run;
+        transition("APPLY", { path: myPath, run: body.run,
+                              phases: body.phases });
+        renderResults(body.results, myPath, runBefore);
         updatePhaseIndicator(body.results);
         // The same settle as a load: the run no longer live -> LOADED (the
         // timer stops), else WATCHING (keeps polling).
@@ -1526,33 +1536,32 @@
         _askAgainIfChanged(asked);
     }
 
+    /* WHERE THE RUN IS RIGHT NOW, one line: the phases underway as the
+     * load serves them (`phases.underway`, engines/vibration.md § 4.9); a
+     * live run with none underway, *Still running*; a run not live, no
+     * line.  Relaxation runs FIRST: frequencies of an unrelaxed structure
+     * would be wrong, so it gates the rest.  The run and the phases as the
+     * page holds them (`state.fileState`). */
     function _watchProgressLine(results) {
-        // One-line summary of where the run is RIGHT NOW so the
-        // user knows what to expect.  Relaxation runs FIRST
-        // (engines/vibration.md § 4.9): frequencies of an unrelaxed
-        // structure would be wrong, so it gates the rest.
-        const rx = results.relaxation || {};
-        if (rx.enabled && results.phase_relaxation !== "complete") {
+        const open = state.fileState.phases.underway;
+        if (open.includes("relaxation")) {
+            const rx = results.relaxation || {};
             const n = (rx.n_steps != null)
                 ? " (step " + rx.n_steps + ")" : "";
             return "Relaxing the geometry" + n;
         }
-        const f = results.phase_frequencies;
-        const r = results.phase_raman;
-        const e = results.phase_es;
-        if (f !== "complete") return "Computing vibrational frequencies (Hessian)";
-        // A PHASE STILL TO FINISH, by its own record (`_running`): `not
-        // requested` is terminal (vibration.md § 4.9).
+        if (open.includes("frequencies"))
+            return "Computing vibrational frequencies (Hessian)";
         // SIESTA's route in the load door's words (`raman_route_words`),
         // recorded once its calls were planned; PySCF records its route
         // only at its end.
-        if (_running(r))
+        if (open.includes("raman"))
             return _ramanOptical(results)
                 ? "Computing Raman (" + results.raman_route_words + ")"
                 : "Computing Raman activities (polarizability derivatives)";
-        if (_running(results.phase_ir))
+        if (open.includes("ir"))
             return "Computing infrared intensities (dipole derivatives)";
-        if (_running(e)) {
+        if (open.includes("es")) {
             const haveES = (results.modes || [])
                 .filter(m => m.electronic_structure).length;
             const planned = (results.selected_mode_idxs_1based || []).length;
@@ -1560,26 +1569,11 @@
                                     : "";
             return "Computing per-mode orbital energies (displaced SCFs)" + planTxt;
         }
-        return "Still running";
+        return state.fileState.run.live ? "Still running" : "";
     }
 
-    function allPhasesComplete(results) {
-        // A run is "complete" when no phase its record states is still
-        // to finish.  The frequencies are always required.
-        // Relaxation counts only when the deck ran it (`already_relaxed`
-        // runs carry enabled: false).
-        const rx = results.relaxation || {};
-        if (rx.enabled && results.phase_relaxation !== "complete")
-            return false;
-        if (results.phase_frequencies !== "complete") return false;
-        // EACH PHASE STILL TO FINISH, by its own record (vibration.md
-        // § 4.9): `not requested` is terminal, no reason to wait.
-        for (const ph of ["raman", "ir", "es"]) {
-            if (_running(results["phase_" + ph])) return false;
-        }
-        return true;
-    }
-
+    /* THE FIVE DOTS (web/spectra.md § 3.1): each its phase as the load
+     * serves it said (`_phase`). */
     function updatePhaseIndicator(results) {
         if (!els.phaseIndicator) return;
         els.phaseIndicator.hidden = false;
@@ -1593,7 +1587,7 @@
                 ? _asked(results, ph) : true;
             const wrap = dot.closest(".spectra-phase");
             if (wrap) wrap.hidden = !has;
-            const v  = results["phase_" + ph] || "empty";
+            const v = _phase(ph).said;
             // the state is a phrase (`not requested`); the class is one token
             dot.className = "spectra-phase-dot spectra-phase-" + String(v).replace(/\s+/g, "-");
             dot.title = ph + ": " + v;
@@ -1738,9 +1732,26 @@
      * engines/vibration-siesta-run.md § 8): the column, the CSV, the sentence
      * and the summary read it, never `phase_ir`. */
     function _irAsked(r) { return !!(r && r.infrared_asked); }
-    /* A PHASE STILL TO FINISH, by its own record: `empty` or `running`
-     * (engines/vibration.md § 4.9). */
-    function _running(v) { return v === "empty" || v === "running"; }
+    /* WHERE A PHASE STANDS, as the load serves it beside the run
+     * (`phases.each`, web-api.md § 5a) and the page holds it
+     * (`state.fileState.phases`, read where the run is, `_runStands`):
+     * `{standing, said, yet}` from the one door
+     * (`spectra.results.phases_of`, engines/vibration.md § 4.9), which
+     * every reader of the phase underway draws -- the dots, the status
+     * line, the summary, the sentence under the mode positions, the
+     * infrared line, the probe -- and none works out. */
+    function _phase(phase) {
+        return state.fileState.phases.each[phase];
+    }
+    /* HOW THE SHOWN RUN STANDS, where its result is not complete -- the
+     * run's state said beside the file, its joiner with it, as the load
+     * serves it (`run.completeness`, `run.its_run_words`, web-api.md § 5a)
+     * and the page holds it (`state.fileState.run`, read where the phases
+     * are, `_phase`); "" for a result complete. */
+    function _runStands() {
+        const run = state.fileState.run;
+        return run.completeness === "complete" ? "" : run.its_run_words;
+    }
     /* RAMAN ASKED AND NONE COMPUTED: the phase ended with no route -- a
      * SIESTA run with no mode on, every optical call left out (engines/
      * vibration-raman.md § 3); the Methods paragraph says why.  The load
@@ -1847,9 +1858,10 @@
         const v = _irModeOf(m, state.results);
         return v ? v.intensity_km_mol_words : m.ir_intensity_km_mol_words;
     }
-    /* A MODE'S RAMAN NOT GIVEN: the view's state for it -- a side still
-     * pending, failed or left out -- with its reason, or null where the view
-     * gave a number or holds no such mode (engines/vibration-raman.md § 2). */
+    /* A MODE'S RAMAN NOT GIVEN: the view's state for it -- a side not
+     * ended, failed, not run, not done or left out -- with its reason, or
+     * null where the view gave a number or holds no such mode
+     * (engines/vibration-raman.md § 2). */
     function _ramanStateOf(m) {
         const v = _ramanModeOf(m, state.results);
         return v && v.state !== "finished" ? v : null;
@@ -1932,7 +1944,8 @@
     /* The one sentence under the mode positions, saying why there are no
      * heights -- which of the four cases it is (web/spectra.md § 2): the
      * route computes no strengths; the run asked for none; they are still
-     * being computed; the run asked and recorded none. */
+     * being computed -- a phase underway or still to come (`_phase`); the
+     * run asked and recorded none. */
     function _noSpectrumSentence(r) {
         const ir = _irAsked(r), raman = _ramanAsked(r);
         // THE RUN ASKED FOR NONE -- its own record, on either engine.
@@ -1948,7 +1961,7 @@
         // ...and a result asked for one that carries none, its phase
         // ended: why is the door's, in the bar's place.
         if (_irFromCharges(r) || _ramanOptical(r) || _ramanNoneComputed(r)
-            || (ir && r.infrared_absent && !_running(r.phase_ir))) {
+            || (ir && r.infrared_absent && !_phase("ir").yet)) {
             const irWords = !ir ? "no infrared was requested in this run"
                 : r.infrared_said
                     ? "the infrared asked of the run's charges could not "
@@ -1957,23 +1970,29 @@
                     ? "the result carries no infrared (why: above the chart)"
                     : "no real mode has an infrared strength";
             // THE BAR'S LINE'S WORDS (`_ramanWait`); a view
-            // shown with no number yet is a run whose modes on have not
-            // both sides done.  None computed: no mode was on -- its
+            // shown with no number is a run whose modes on have not both
+            // sides done -- *yet* only while its Raman is underway or still
+            // to come (`_phase`, engines/vibration.md § 4.9).  None
+            // computed: no mode was on -- its
             // weights, or a Raman for that kept none
-            // (engines/vibration-raman.md § 3).
+            // (engines/vibration-raman.md § 3).  A Raman the run computes
+            // itself (PySCF's sweep) that it does not hold: case 4's words,
+            // its log says why (web/spectra.md § 2).
             const ramanWords = !raman ? "no Raman was requested in this run"
                 : _ramanNoneComputed(r)
                     ? "no mode was on, so no optical calculation ran (the "
                       + "Methods paragraph says why)"
+                : !_ramanOptical(r)
+                    ? "the run recorded no Raman (its log says why)"
                 : _ramanWait(r)
                     ? _ramanWait(r).words + " (in the bar above the chart)"
-                    : "no mode on has both of its sides done yet";
+                    : "no mode on has both of its sides done"
+                      + (_phase("raman").yet ? " yet" : "");
             return "Each line marks where a mode is -- "
                  + irWords + "; " + ramanWords
                  + ".  Click a line to pick its mode.";
         }
-        if (_running(r.phase_frequencies) || _running(r.phase_raman)
-            || _running(r.phase_ir)) {
+        if (["frequencies", "raman", "ir"].some(ph => _phase(ph).yet)) {
             return "The intensities are still being computed; until the "
                  + "first ones land each line marks where a mode is.";
         }
@@ -2090,8 +2109,9 @@
                       + "beside its number." : ".") : "")];
     }
     /* THE RAMAN ACROSS THE STAGES, in words (web/spectra.md § 3.3;
-     * engines/vibration-raman.md § 4, item 5): each stage's run, what it
-     * computed to, its step and its width -- a refinement's force constants
+     * engines/vibration-raman.md § 4, item 5): each stage's run -- and its
+     * run's state where not complete -- what it computed to, its step and
+     * its width -- a refinement's force constants
      * and where they came from, a stage listed apart and why -- a molecule's
      * HOMO-LUMO gap, and what the cuts lower say of each stage, or why they
      * say nothing.  The server's words and numbers, its sentences drawn as the
@@ -2103,7 +2123,13 @@
             + "the others on hover; the move is an estimate of what that "
             + "stage's cutoff still leaves out, never a bound."];
         for (const s of stages.stages || []) {
-            parts.push(" " + s.stage + " (" + s.run
+            // ITS RUN'S STATE where that run is not complete -- still going,
+            // or failed, holding its result -- in the words the server
+            // serves by the one wording, its joiner with it
+            // (`job.its_run_words`, web/spectra.md § 3.3).
+            parts.push(" " + s.stage + " (" + s.run);
+            if (s.its_run_words) parts.push(said(s.its_run_words));
+            parts.push(""
                 + (s.cutoff_words ? ", spectra to " + s.cutoff_words : "")
                 + (s.step_words ? ", pushed by " + s.step_words : "")
                 + (s.broaden_words ? ", smoothed by " + s.broaden_words
@@ -2174,7 +2200,8 @@
 
     /* The run summary's infrared line -- module scope, so a change of the
      * infrared view rewrites it without rebuilding the page.  Its route in
-     * the load door's words (`ir_route_words`, `spectra.methods`). */
+     * the load door's words (`ir_route_words`, `spectra.methods`); where
+     * its phase stands, as the load serves it (`_phase`). */
     function _irRouteLabel(r) {
         // A SIESTA RESULT'S INFRARED is its free atoms' charges'
         // (web/spectra.md § 3.2, § 9b.3).
@@ -2187,7 +2214,7 @@
         // A RESULT CARRYING NONE though asked: why is the door's, said once
         // in the bar's place (`infrared_absent`).
         if (r.infrared_absent) {
-            return _running(r.phase_ir) ? "being computed"
+            return _phase("ir").yet ? "being computed"
                 : "none in this result (why: above the chart)";
         }
         // A HELD MOLECULE'S COLUMN is its stored dipole change along the
@@ -2201,7 +2228,9 @@
      * module scope, so a change of the Raman view rewrites it without
      * rebuilding the page; its route in the load door's words
      * (`raman_route_words`).  A phase flag says a step finished, not whether
-     * it computed anything. */
+     * it computed anything; where its phase stands and how the run stands
+     * are the load's, as the page holds them (`_phase`, `_runStands`,
+     * web/spectra.md § 3.3). */
     function _ramanRouteLabel(r) {
         // SIESTA'S OPTICAL CALLS (web/spectra.md § 3.3): the route, the
         // step, and the view at the laser and width asked with the cut the
@@ -2218,21 +2247,23 @@
                 + (step != null ? ", pushed by " + step
                    : ", each stage pushed by its own step");
             const width = _ramanAlike(r, "broaden_words");
+            // HOW THE RUN STANDS where it is not complete -- its state as
+            // the load serves it, never the result's phase word.
             if (v) return head + "; at " + v.laser_nm + " nm, "
                 + (width != null
                    ? "broadened to " + width + " eV (the run's "
                      + _ramanAlike(r, "run_broaden_words") + " eV)"
                    : "each stage broadened to its own width")
-                + (judged.cut.words ? "; " + judged.cut.words : "");
-            if (r.phase_raman !== "complete" && !r.raman_said)
-                return head + " \u2014 " + r.phase_raman;
-            return head + " \u2014 " + _ramanWait(r).words;
+                + (judged.cut.words ? "; " + judged.cut.words : "")
+                + _runStands();
+            return head + " \u2014 " + _ramanWait(r).words + _runStands();
         }
         // A RUN THAT DID NOT ASK, by its own record, on either engine.
         if (!_ramanAsked(r)) return "not requested";
-        // A SWEEP STILL RUNNING has no route yet: its phase says where it
-        // is.
-        return _running(r.phase_raman) ? r.phase_raman : r.raman_route_words;
+        // A SWEEP NOT HELD YET has no route: the phase as the page says it
+        // -- underway while its run runs.
+        const raman = _phase("raman");
+        return raman.standing === "held" ? r.raman_route_words : raman.said;
     }
     /* THE INFRARED'S COLUMNS (web/spectra.md § 3.2): titled short, the
      * view in their notes under the table; and, for a result that carries
@@ -2544,11 +2575,18 @@
         }
     }
     /* THE RUN SUMMARY'S LINES A VIEW CHANGES -- each keyed, so a change of
-     * view rewrites its line, never found by its label. */
-    const VIEW_LINES = [["ir",    "IR intensities", r => _irRouteLabel(r)],
-                        ["raman", "Raman",          r => _ramanRouteLabel(r)]];
+     * view rewrites its line, never found by its label; the Raman's with
+     * the run's state the load served beside the file. */
+    const VIEW_LINES = [
+        ["ir",    "IR intensities", r => _irRouteLabel(r)],
+        ["raman", "Raman", r => _ramanRouteLabel(r)]];
 
-    function renderResults(results, path) {
+    /* THE RESULTS DRAWN, beside how the run the file belongs to is doing
+     * and where each phase stands (`state.fileState.run`, `.phases`, the
+     * load's answer, web/spectra.md § 7), which the summary's lines and the
+     * sentence under the mode positions read too -- ``runBefore`` the run
+     * the drawing on screen was made beside, a poll's (`watchTick`). */
+    function renderResults(results, path, runBefore) {
         if (results && results.constants) Object.assign(K, results.constants);
         if (!results) {
             els.resultsSummary.hidden = true;
@@ -2568,8 +2606,10 @@
         // phase markers, and currently-selected mode.  Same fingerprint
         // = nothing to redraw, bail.
         const prev = state.results;
-        const newFp = _resultsFingerprint(results, state.selectedMode);
-        const prevFp = prev ? _resultsFingerprint(prev, state.selectedMode) : null;
+        const newFp = _resultsFingerprint(results, state.selectedMode,
+                                          state.fileState.run);
+        const prevFp = prev ? _resultsFingerprint(prev, state.selectedMode,
+                                                  runBefore) : null;
         if (prevFp !== null && prevFp === newFp) {
             // Keep state.results pointing at the freshest object so any
             // downstream reads see the latest references (runtime_info
@@ -2629,7 +2669,7 @@
                      + "along a mode, the projected DOS)";
             }
             if (r.config.es_mode_selection === "skip") return "not requested";
-            return r.phase_es;
+            return _phase("es").said;
         }
         const meta = [
             // THE ENGINE AS THE ENGINE TABLE NAMES IT (served with the
@@ -2658,7 +2698,7 @@
             ["CPU / threads",      cpu],
             ["GPU",                gpu],
             ["Relaxation",                _relaxSummary(results)],
-            ["Frequencies (Hessian)",     results.phase_frequencies],
+            ["Frequencies (Hessian)", _phase("frequencies").said],
             ...VIEW_LINES.map(([key, label, words]) =>
                 [label, words(results), key]),
             ["Per-mode orbital energies",  _esRouteLabel(results)],
@@ -2767,9 +2807,9 @@
                      + (rx.warning ? " \u2014 " + rx.warning : "") + force;
             }
             return (rx.warning ? "none \u2014 " + rx.warning
-                               : (results.phase_relaxation || "\u2014")) + force;
+                               : _phase("relaxation").said) + force;
         }
-        let out = results.phase_relaxation || "empty";
+        let out = _phase("relaxation").said;
         // THE RECORD'S OWN WORDS where the result carries its `relax`
         // call's record (SIESTA): the run it ran in named, so a relaxation
         // taken over names the run it came from (web/spectra.md, the run
@@ -2788,8 +2828,11 @@
         return out;
     }
 
-    function _resultsFingerprint(results, selectedMode) {
-        // Compact key over the fields renderResults branches on.  Any
+    function _resultsFingerprint(results, selectedMode, run) {
+        // Compact key over the fields renderResults branches on -- how the
+        // run stands among them, as said beside the file
+        // (``run.its_run_words``: a run going its state, one ended its
+        // detail too): the phase underway and the Raman line are its.  Any
         // change here means "user-visible viewer state needs to update".
         // Stable string makes equality cheap — bail without rerendering
         // when the live-watch poll returned an unchanged snapshot.
@@ -2843,7 +2886,7 @@
                 ? results.raman_stages.modes.map(m => m.stage + ":"
                       + m.state + ":" + m.strength_laser_a4_amu).join(",")
                   + "/" + results.raman_stages.stages.map(s => s.stage + ":"
-                      + s.run).join(",")
+                      + s.run + ":" + (s.its_run_words || "")).join(",")
                   + "/" + (results.raman_stages.pending || [])
                       .concat(results.raman_stages.failed || [])
                       .map(p => p.stage + ":" + p.state + ":" + p.words)
@@ -2875,6 +2918,7 @@
             results.raman_route || "",
             results.phase_es || "",
             results.phase_relaxation || "",
+            run ? run.its_run_words : "",
             String((results.relaxation
                     && results.relaxation.n_steps) || ""),
             (((results.thermo || {}).grid || {}).temperatures_K
@@ -3759,11 +3803,14 @@
              * with no probe is told what its electronic response will be,
              * never an item it has no way to set. */
             const r = state.results || {};
-            const running = _running(r.phase_es);
-            // The selection is in the file from the first probed mode on, so
-            // a mode it left out is told so while the probe still runs.
+            // A MODE THE SELECTOR LEFT OUT, by the selection alone: in the
+            // file from the first probed mode on, and whole once the probe's
+            // phase is held -- so a mode it left out is told so while the
+            // probe still runs, or after its run stopped.
             const sel = r.selected_mode_idxs_1based || [];
-            const leftOut = sel.length > 0 && !sel.includes(m.index_1based);
+            const leftOut = (sel.length > 0
+                             || _phase("es").standing === "held")
+                && !sel.includes(m.index_1based);
             const why = !_routeHas(r, "es_mode_selection")
                 ? "This route computes the modes, not the electrons' "
                   + "response along them.\nThat response is the projected "
@@ -3772,10 +3819,14 @@
                 : r.config.es_mode_selection === "skip"
                 ? "The per-mode orbital check was not requested in this run "
                   + "(Mode selection: skip)."
-                : (running && !leftOut)
-                ? "The per-mode orbital check has not reached this mode yet."
-                : "This mode was not in the run's selection for the per-mode "
-                  + "orbital check.";
+                : leftOut
+                ? "This mode was not in the run's selection for the per-mode "
+                  + "orbital check."
+                // ANY OTHER MODE the check has not reached -- *yet* only
+                // while its run runs (engines/vibration.md § 4.9).
+                : "The per-mode orbital check has not reached this mode"
+                  + (_phase("es").yet ? " yet" : "")
+                  + ".";
             showNotice(els.esBarDiagram, why, "muted");
             els.esSummary.innerHTML = "";
             return;

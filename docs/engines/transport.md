@@ -2370,6 +2370,12 @@ walk's end:  tsgf/ emptied
   `jobset scratch --empty` removes it once that
   run is no longer going (each run going keeps its own, [`execution/job-system.md`](?doc=execution/job-system.md)
   § 5.3), and a launch again opens the next run with an empty folder.
+- **A walk that ends before its time limit** — its time check before a point
+  finding the time the job has left cannot hold it, at the pace of the
+  points this run computed — starts no further point and goes to its end:
+  the pair emptied as at any end, the points not started *not run*, the run's
+  `finish` said
+  ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.8).
 - **Launched again**, warm or cold, a run computes the pair of each voltage
   it walks once more; a point taken over never needed the file again. The
   files are an engine's scratch, which `warm-files.toml` `[transport]
@@ -2917,8 +2923,8 @@ A bare structure is not citable: it brings no pseudopotentials and no record
 of how it was relaxed. A relaxation SIESTA was given by hand brings no record
 of how it ended.
 
-A transport calculation starts by pointing at one of two things: **a
-relaxation run of molbuilder's own that has finished** — a folder — or **a
+A transport calculation starts by pointing at one of two things: **an
+optimization's run of molbuilder's own that has finished** — a folder — or **a
 structure pair that records the optimization its geometry came from** — its
 `.xyz` — one frame, or a frame set (§ 2a.9) whose every frame states its
 weight, their sum 1 ([`model/structure.md`](?doc=model/structure.md) § 2.2f).
@@ -2931,7 +2937,7 @@ leads and the device.
 
 | what you point at | it holds | you get | the settings come from |
 |---|---|---|---|
-| **a finished relaxation run** — its folder, `<calc>/<NN>_<stage>/run-<n>` | the run the folder is (`runs.run_of`), read as the Results tab reads a run: its result (`runs.openable`) parsed by the registry — every geometry step with its cell — its labels, held atoms and box (`runs.declared`), its record (`run_info`: `info.calculation`, `info.relaxation`), all through `runs.view_of`; its launch record and the run script's conclusion (`runrecord.ending`); its pseudopotentials | geometry · labels · **settings** · how it ended and what it converged | the deck that actually ran, its record through `parse.contract.contract_of` |
+| **a finished optimization's run** — its folder, `<calc>/<NN>_<stage>/run-<n>` | the run the folder is (`runs.run_of`), read as the Results tab reads a run: its result (`runs.openable`) parsed by the registry — every geometry step with its cell — its labels, held atoms and box (`runs.declared`), its record (`run_info`: `info.calculation`, `info.relaxation`), all through `runs.view_of`; its launch record and the run script's conclusion (`runrecord.ending`); its pseudopotentials | geometry · labels · **settings** · how it ended and what it converged | the deck that actually ran, its record through `parse.contract.contract_of` |
 | **a structure pair** — `<name>.xyz` and its `<name>.molstruct.json` | the frames; the labels; `info.calculation`, the record of the optimization frame 0 came from — its engine, its deck and the deck's `contract` (basis, functional, mesh cutoff, k-point grid, temperature, spin, charge, and how its SCF converged), written by `contract_of` when the pair was saved (the Results tab, `molbuilder xv2xyz --from-run`) | geometry (every frame) · labels · **settings** | the pair's `info.calculation.contract`; the pseudopotentials from the directory you give that holds them all |
 
 **What is refused, and the way on** — each by name, at describe where it
@@ -2940,9 +2946,10 @@ below):
 
 | what you cite | how it is refused | the way on |
 |---|---|---|
-| a run whose verdict is not a geometry relaxation — a vibration run, whose last geometry is a displacement, or a transport stage, whose output reports a self-consistent field alone | as a run that *relaxed no geometry* | cite a relaxation run |
+| a folder of a calculation of another kind — a vibration's stage, run or call (its `relax` call among them), or a transport stage's — however it stands | as *not an optimization's run*, its calculation's kind named (*How the citation is read*) | cite an optimization's run, or a pair saved from one |
+| a finished optimization whose output reports a self-consistent field alone — it relaxed no geometry | as a run that *relaxed no geometry* | cite an optimization's run that relaxed the junction |
 | a folder no calculation claims, or one where nothing was launched | as holding no run of ours | relax the junction through `molbuilder describe` → `prep task` → `launch task`, then cite that run; its name and where it sits in the tree never matter |
-| a run that ended with an error (exit code ≠ 0) *(the user, 2026-10-25)*, or whose job ended without concluding — killed outright, cancelled, its process gone, a point its walk never started *(the user, 2026-11-11: "refuse at describe too")* | at describe, before anything is written, and at prep; the Transport tab answers it *not citable*, in that refusal's words, the citation it holds staying held ([`web/tabs.md`](?doc=web/tabs.md) § 4) | launch the relaxation again and cite the run that finishes, or cite another relaxation |
+| a run that ended with an error (exit code ≠ 0) *(the user, 2026-10-25)*, or whose job ended without concluding — killed outright, cancelled, its process gone *(the user, 2026-11-11: "refuse at describe too")* | at describe, before anything is written, and at prep | launch the relaxation again and cite the run that finishes, or cite another optimization's run |
 | a run cited while still going that then fails | at prep, the same way | a new folder citing the run that finishes |
 | a run still going | not refused at describe — describing ahead of a finishing relaxation is legal — but composing from it is: you may plan against a run in flight, but you may not build a deck from a geometry that is still moving | prep once it has finished |
 | a run whose deck was written before the order was recorded | by name ([`model/atom-index.md`](?doc=model/atom-index.md) § 4.2, I9) | — |
@@ -3078,11 +3085,25 @@ conclusion say how it ended (`runrecord.ending`); a folder with neither holds
 no run of ours (refused, the table above). Every deck molbuilder writes from
 a labelled structure carries the labels' block.
 
-**A cited run in an engine's order, and a run that is not a relaxation**
-*([`model/atom-index.md`](?doc=model/atom-index.md) § 4)*. A run whose verdict
-is not a geometry relaxation — the section's opening asks a *relaxation* run,
-finished — is refused (the table above) through the verdict `_classify_run`
-reads (`runs.state_of`). **A cited run's geometry crosses back first** —
+**A cited folder is read in one order: what it is, then how it stands, then
+what it left** ([`execution/running-a-job.md`](?doc=execution/running-a-job.md)
+§ 4.2, *What a run's result is fit for*). **What it is** is the kind of the
+calculation that claims it, read from its description (`task.json`, through
+`runs.place_of`) for any folder a calculation claims, a run or not, never
+from its output: a transport calculation cites the kind its row of the kind
+table names (`cited_kind`, an optimization — the kind its cited deck's order
+is judged by too, `atom_index`); a folder of any other kind is refused as
+the table above says *(the person, 2026-12-30, asked whether a vibration's
+`relax` call stays citable: "Refuse it")*. **How it stands** is its state
+(*Classifying is not composing*, below), asked of the run door
+(`runs.state_of`) — a run of one, once its kind has passed. **What it left**
+is read last: a finished run's verdict, *geometry yes* or *geometry NO*,
+carried knowingly (*What is said about how it ended*), or a run that
+*relaxed no geometry* (the table above); `compose._classify_run` asks no
+verdict before the kind and the state.
+
+**A cited run in an engine's order** *([`model/atom-index.md`](?doc=model/atom-index.md) § 4)*.
+**A cited run's geometry crosses back first** —
 its relaxed structure and its starting geometry (the leads' *unmoved* gate
 compares the two), restored to the user order through the run's own
 order record by the run door's one read of a run's geometry,
@@ -3107,12 +3128,12 @@ default a template differently.
 **Classifying is not composing.** A relaxation still running has a launch
 record and no conclusion; classification RECORDS that, and composing from it
 refuses (the table above). A run whose job ended with an error or without
-concluding — whatever the run door reads neither finished nor still going
-(`runs.state_of`) — left no relaxed junction, and a folder citing it could
-never be prepared — nor pointed at another run, one calculation being one
-structure. One rule, `compose.refuse_failed_citation`, which describe asks
-and prep asks before it composes, refuses it in the words the Transport tab
-shows (the table above).
+concluding — its completeness *partial, final* (`failed`) — left no relaxed
+junction, and a folder citing it could never be prepared — nor pointed at
+another run, one calculation being one structure. One rule,
+`compose.refuse_failed_citation`, which describe asks and prep asks before it
+composes, refuses it in its words (the table above); the Transport tab shows
+them ([`engines/transport-tab.md`](?doc=engines/transport-tab.md) § 2).
 
 ---
 

@@ -13,7 +13,9 @@ ROLE    the keys of each block the reader reads key by key
         :data:`OPTICAL_MODE_KEYS`), the four the data file lays out key
         by key (:data:`WRITTEN_KEYS`) and those of them a writer states only
         where known (:data:`STATED_WHERE_KNOWN`); the way on for a
-        vibration's file below its floor (:data:`REFUSED_WAY`).  The
+        vibration's file below its floor (:data:`REFUSED_WAY`); why an
+        older file's optical call states are not read
+        (:data:`CALL_STATES_RETIRED`).  The
         `relaxation`, `thermo`, `modes_thermal` and `degenerate_sets`
         blocks are their
         builders' (`results.relaxation_block`, `normal_modes.thermo_block`
@@ -31,7 +33,8 @@ USED-BY the result's reader (`spectra.results`), which says a key
         :data:`FORCE_CONSTANTS_KEY`; the families of the result, its data
         file and the optical calls' file (`spectra.results.FAMILY`,
         `spectra.datafile.FAMILY`, `spectra.optical_data.FAMILY`), which
-        name :data:`REFUSED_WAY`
+        name :data:`REFUSED_WAY` -- the result's and the optical calls'
+        :data:`CALL_STATES_RETIRED` too
 
 A format of ours keeps its words in one module (`model/parse.md` § 4a): a key
 that starts being written is a row in § 6.2-6.4 first, then here -- and then a
@@ -115,19 +118,25 @@ PARTIAL_CHARGES_KEYS = frozenset({"displacement_ang", "steps", "charges_e"})
 CHARGE_STEP_KEYS = frozenset({"atom", "axis", "side"})
 #: The optical citation's keys (`engines/vibration.md` § 6.2).
 OPTICAL_KEYS = frozenset({"data_file", "data_sha256", "direction",
-                          "displacement_ang", "step", "selection",
-                          "reference", "modes"})
+                          "displacement_ang", "step", "selection", "modes"})
 #: ...its Raman step's: the rule each mode's δQ was taken by, and the
 #: share of the zero-point amplitude under the second (`vibration.RAMAN_STEPS`).
 OPTICAL_STEP_KEYS = frozenset({"rule", "zero_point_fraction"})
 #: ...and each of its mode rows'.
-OPTICAL_MODE_KEYS = frozenset({"mode", "frequency_cm1", "dq_amu12_ang",
-                               "plus", "minus"})
+OPTICAL_MODE_KEYS = frozenset({"mode", "frequency_cm1", "dq_amu12_ang"})
 
 #: THE WAY ON for a vibration's file below its floor -- the result's, its
 #: data file's and the optical calls' (their families, `execution/
 #: job-contracts.md` § 6.1b): the vibration's one wording of it.
 REFUSED_WAY = "run the vibration again"
+
+#: WHY AN OLDER FILE'S OPTICAL CALL STATES ARE NOT READ -- the result's
+#: citation's (frame 0's and each mode's two sides') and the optical calls'
+#: data file's (each frame's): each call's state is its run's, read from the
+#: run's calls (`engines/vibration-siesta-run.md` § 8;
+#: `execution/running-a-job.md` § 4.2) -- both families' one wording of it.
+CALL_STATES_RETIRED = ("each optical call's state is its run's, read from "
+                       "the run's calls, never the file's copy of it")
 
 #: WHAT A WRITER STATES OF EACH BLOCK -- every key the reader takes.  The
 #: data file states each, and checks so as it loads (`spectra.datafile`), so
@@ -160,7 +169,7 @@ __all__ = ["ES_KEYS", "MODE_KEYS", "EQUILIBRIUM_KEYS", "RESULT_KEYS",
            "OPTICAL_STEP_KEYS",
            "OPTICAL_MODE_KEYS", "WRITTEN_KEYS",
            "STATED_WHERE_KNOWN",
-           "REFUSED_WAY"]
+           "REFUSED_WAY", "CALL_STATES_RETIRED"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

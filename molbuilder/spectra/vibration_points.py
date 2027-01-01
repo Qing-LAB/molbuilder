@@ -24,8 +24,7 @@ from ..runfiles import (COORDINATES_FILE, ROLE_SPECTRA,
                         compose)
 from ..runpoints import index_at
 from ..siesta.vibration_phases import (FC, OPTICAL, Call, calls_of,
-                                       must_hold, phase, point_entry,
-                                       queue_of)
+                                       must_hold, phase, point_entry)
 from ..jobset.points import (Container, ContinuesAt, PartRead, PointsOf,
                              Start)
 
@@ -140,22 +139,22 @@ def _to_come(calc, stage: str) -> list:
     THE FORCE CONSTANTS OVER AND NOT PLANNED YET, WILL RUN
     (`engines/vibration-raman.md` § 3, the queue row): its optical calls as its
     run will plan them -- the equilibrium and both calls of every mode of the
-    newest result of the stage it takes the force constants over from -- each
-    with its turn and its mode's weight, by the stage's `raman-order` as it is
-    now and its own *Raman for*, read off its prepared force-constant deck
-    (:func:`_run_facts`).  ``[]`` for a stage that takes no force constants
-    over -- its modes are its own, to come -- and where its source holds no
-    result yet."""
+    force constants it takes over (:func:`_modes_taken`) -- each with its
+    turn and its mode's weight, by the stage's `raman-order` as it is now and
+    its own *Raman for*, read off its prepared force-constant deck
+    (:func:`_run_facts`), through the kind table's record's ``queue`` part
+    (`runs-of-points.md` § 2.1).  ``[]`` for a stage that takes no force
+    constants over -- its modes are its own, to come -- and where no run of
+    its source has its force constants done yet."""
     from ..jobset.continuation import source_stage
-    from ..jobset.materialize import newest_on_label
+    from ..jobset.points import record_part
     from ..runpoints import with_queue
     from ..sidecars.spectra import parse_spectra_json
     from ..siesta.vibration_phases import optical_calls
     if not _carried(calc, stage, Call(FC, FC)):
         return []
     src = source_stage(calc, stage)
-    _run, result = (newest_on_label(calc.home(src).dir, ROLE_SPECTRA)
-                    if src is not None else (None, None))
+    result = _modes_taken(calc, src) if src is not None else None
     if result is None:
         return []
     calls = optical_calls([(m.index_1based, m.frequency_cm1, None)
@@ -164,10 +163,42 @@ def _to_come(calc, stage: str) -> list:
              "phase": OPTICAL, "point": c.words(), "state": "pending",
              "done": False, "ended": False, "picked": None, "why": None}
             for c in calls]
-    home = calc.home(stage)
+    home, task = calc.home(stage), calc.task
     facts = _run_facts(calc, stage, carried=None,
                        deck=str(calc.job(stage).script))
-    return with_queue(rows, queue_of(rows, facts, home.dir))
+    return with_queue(rows, record_part(task, "queue")(rows, facts,
+                                                       home.dir))
+
+
+def _modes_taken(calc, src: str) -> Optional[Path]:
+    """THE RESULT WHOSE MODES A *REFINE RAMAN* STAGE NOT PLANNED YET WILL
+    RUN (`engines/vibration-raman.md` § 3.2, note 2): of ``src``, the stage
+    it takes the force constants over from, its newest run whose `fc` call
+    is done by the done door (`continuation.point_done`) -- that run's
+    result, or, where it holds none yet (a run launched again warm, its
+    `fc` taken over and its finish still to come), the result of the run
+    its `fc` was taken from (`runpoints.taken_from`).  ``None`` where no
+    run's `fc` is done, or the run it names holds no result."""
+    from ..jobset.continuation import point_done
+    from ..paths import attempt_dir, attempts_in, run_folder_of
+    from ..runpoints import taken_from, taken_from_folder
+    from ..runs import on_label_at
+    home, fc = calc.home(src), Call(FC, FC)
+    for n in reversed(attempts_in(home.dir)):
+        run = attempt_dir(home.dir, n)
+        folder = RunPlace.of(run).point(fc.rel)
+        if not (folder.is_dir()
+                and point_done(calc, src, run, folder, fc, home.names)[0]):
+            continue
+        result = on_label_at(run, ROLE_SPECTRA)
+        if result is None:
+            origin = run_folder_of(taken_from(run, fc.rel) or "")
+            where = (taken_from_folder(calc.base, origin.as_posix())
+                     if origin is not None else None)
+            result = (on_label_at(where, ROLE_SPECTRA) if where is not None
+                      else None)
+        return result
+    return None
 
 
 def _carried(calc, stage: str, point) -> bool:
@@ -285,11 +316,8 @@ POINTS = PointsOf(rung_points=_declared_rung_points,
                   run_facts=_run_facts,
                   also_needs=_also_needs,
                   carried=_carried,
-                  # WHAT IS TO COME, by the stage's weights
-                  # (`engines/vibration-raman.md` § 3) -- the pick's own rule
-                  # on the job, asked here.
-                  queue=queue_of,
-                  # WHAT A REFINE RAMAN STAGE NOT PLANNED YET WILL RUN.
+                  # WHAT A REFINE RAMAN STAGE NOT PLANNED YET WILL RUN, by
+                  # the stage's weights (`engines/vibration-raman.md` § 3).
                   to_come=_to_come,
                   # WHERE THE FORCE CONSTANTS GO ON, and the runs they are
                   # read across (`engines/vibration-siesta-run.md` § 6).

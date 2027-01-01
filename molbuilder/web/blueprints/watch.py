@@ -260,16 +260,17 @@ def _frame0_structure(
 
 
 def _load_view(data: Optional[Dict[str, Any]], *,
-               output: Optional[str] = None, traj: Any = None):
+               output: Optional[str] = None, traj: Any = None,
+               run_state: Optional[str] = None):
     """THE VIEW OF THE RUN the opened file belongs to (`runs.view_of`): its
     labels and box from its own deck, its record from `run_info` -- the one
     view every door that builds a structure from a run asks, built once per
-    load.  No run of ours, as for an upload: the output's own lattice and
-    record alone."""
+    load, ``run_state`` how the run stands where the load asked it.  No run
+    of ours, as for an upload: the output's own lattice and record alone."""
     frames = (data or {}).get("frames")
     return view_of(run_of(output) if output else None, output=output,
                    traj=traj, n_atoms=len(frames[0]) if frames else None,
-                   lattice=(data or {}).get("lattice"))
+                   lattice=(data or {}).get("lattice"), run_state=run_state)
 
 
 def _run_notices(view) -> List[Dict[str, Any]]:
@@ -542,10 +543,14 @@ def api_load():
     # notice alike, with the file this load opened and its parse handed on:
     # the relaxation record is of the file on screen.  The parse rides only when it is of that file -- a load racing this
     # one can swap the state between the parse and here.
+    # How the run stands rides too, so the view asks it once with this
+    # answer: the run's answer above, where it is of that file.
     _parsed = state.get("parsed")
     view = _load_view(state["data"], output=path,
                       traj=(_parsed[1] if _parsed and _parsed[0] == path
-                            else None))
+                            else None),
+                      run_state=(run["state"] if run is not None
+                                 and state.get("path") == path else None))
     try:
         frame0 = _frame0_structure(state["data"], view)
     except ValueError as exc:
