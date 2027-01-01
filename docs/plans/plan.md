@@ -31,9 +31,9 @@ row's id in the 2026-12-17 consolidation's files.
 
 ---
 
-## ▶ Where we are *(2026-12-29)*
+## ▶ Where we are *(2026-12-31)*
 
-**2.118.0** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.119.1** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -85,7 +85,9 @@ then the group's tabs, JupyterLab at the right end; 2.118.0 JupyterLab beside a 
 window — a tab on the left, Lab on the right, the boundary dragged, or Lab the whole width, the tab line
 following the left side; 2.119.0 code help while typing in JupyterLab,
 each example notebook in marimo's form too, the layout's switch on the tab line in two tones, and the vibration
-API named for what it does, in the documents (its code is item 4's next step). The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
+API named for what it does, in the documents (its code is item 6's next step); 2.119.1 a run's state read before
+its result, one truth for each call, and what is to come composed each time it is asked — a weight changed between
+picks showing at once — and the time limit's design written (its code is item 3). The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
 can show*).
 What remains before the finish line is below, in order; everything after it, in its own section.
 
@@ -106,23 +108,190 @@ closes*).
    for the walk")*, on 2.116.0, 2026-12-23: they passed (H₂ optimized;
    water's vibration by SIESTA and by PySCF; a hydrogen chain's transport,
    G = 0.9999 G0 at 0 and 0.2 V), and the walk's five findings are fixed in
-   2.116.1. Left: the whole-system round, one stage a week beside the other
-   work (below), then the person's word on the finish line.
-2. **A relaxation not yet finished, cited, refused for the wrong reason**
-   (found 2026-12-28 by the audit the person asked for: *"will the
-   citation/reference work when transport tries to use structure
-   optimization and spectrum work with continuation done?"*) — a run that
-   stopped, or is still going, between a converged SCF and the next one reads
-   the verdict "SCF", and `compose._classify_run` asks *relaxed no geometry*
-   before how the run stands: describe, the Transport tab's pick and its
-   schema route refuse it as a run that relaxed no geometry, pointing at a
-   new relaxation, where `engines/transport.md` § 3.1's table says a run
-   still going is legal at describe and one that ended unfinished is refused
-   with *launch the relaxation again and cite the run that finishes*. The
-   same in 2.116.5. Fix: ask that question of a finished run only. Its own
-   small change, next. *Owner:* `engines/transport.md`
-   § 3.1; `transport/compose.py`
-3. **Snapshots of the molecule's motion drawn from the page** (the person,
+   2.116.1. Left: the whole-system round, in stages, long-term (below), then
+   the person's word on the finish line.
+2. **A SIESTA vibration's infrared from SIESTA's own dipole where a dipole
+   exists; the free atoms' charges, said as an approximation, where it does
+   not** (the person, 2026-12-31, after isopropanol's infrared by SIESTA was
+   set beside PySCF's: *"why the fuck does siesta have a different result
+   for an isolated molecule with no metal complication in it"*; *"You cannot
+   let code just follow a procedure without understand when things applies.
+   Fix this shit with clear message and correct calculation and
+   documentation update"*; *"Investigate if it is fixed atom or metal that
+   makes dipole wrong. Don't take my word for it"*; *"So clarify and use
+   correct framework and principle design to correct your code for both
+   cases. This needs careful holistic review"*; *"Go ahead"*). **What was
+   found**: SIESTA computes a structure's dipole only along the axes where
+   it ends in vacuum — `shaper.f` sorts it molecule, chain, slab or bulk by
+   the atoms that reach across the box's faces, `dhscf.F` computes the
+   dipole for all but bulk, `siesta_analysis.F90` prints none for bulk
+   (SIESTA 5.4.2); held atoms play no part. The person's gold–BDT–gold
+   junction is *bulk* in all 40 of its outputs: no dipole exists there.
+   SIESTA's other route, the polarization (`BornCharge` with
+   `PolarizationGrids`, the change written to `<label>.BC`), needs a gap
+   (the manual's *Macroscopic polarization*) and refuses non-collinear and
+   spin-orbit spin (`born_charge.F`). On isopropanol (PBE, DZP, 6 Å of
+   vacuum), the infrared from SIESTA's polarization at every nudge (grid 5 1
+   1 / 1 5 1 / 1 1 5) matched SIESTA's own dipole at the Raman calls within
+   1 % on the 8 modes both hold, and PySCF's (PBE/def2-SVP) — the same five
+   strongest modes, rank agreement 0.84 over 30 — at the cost of a plain
+   force-constant run; the free atoms' charges reached 0.52, the C–H
+   stretches nearly dark by Hirshfeld. **The design (agreed)**: one rule, at
+   the deck, from the structure and its spin, held as data: a molecule —
+   every axis it is computed on isolated (`cell.computes_a_molecule`) — with
+   restricted or unrestricted spin gets SIESTA's polarization at every
+   nudge, which the job turns into each mode's
+   `dipole_derivative_d_per_ang_amu12` and `ir_intensity_km_mol`, the fields
+   PySCF fills, drawn by the dipole view — no charges asked, no partition;
+   anything else — a periodic or transport axis (a junction), or
+   non-collinear or spin-orbit spin — gets the free atoms' charges as now,
+   and wherever that infrared shows it is said to be an approximation: why
+   this structure has no dipole change of its own, the positions exact, the
+   heights approximate (each atom's own polarization missed). A molecule's
+   result that keeps charges alone is shown as it is, with the same words
+   and the way to SIESTA's dipole (launch the stage again with `--cold`).
+   **Documents first**: `science/vibrational-optical-response.md` (the rule,
+   SIESTA's source, the isopropanol comparison),
+   `engines/vibration-siesta-run.md` and the Compute IR item's text,
+   `engines/vibration.md` § 4.6 (the field both engines fill),
+   `web/spectra.md` (the infrared's words); the CO₂ example, a molecule,
+   made again with SIESTA's dipole — the chapter's worked Hirshfeld /
+   Voronoi examples need a structure that is not a molecule, settled in the
+   documents step. Then the review, the code with its tests, a second
+   review. *Owner:* `science/vibrational-optical-response.md` § 1a, § 2.1;
+   `engines/vibration-siesta-run.md`; `engines/vibration.md` § 4.6
+3. **The time limit said before it comes, and no point started that the
+   time left cannot hold** (the person, 2026-12-30, after a SIESTA
+   vibration's optical calls on Sol reached their 3-day time limit 34 hours
+   after the run's only warning: *"the monitor failed to send out a wall
+   message - probably because the timer did not trigger withint the wall at
+   the last run on sol. maybe the monitor should have always a timer
+   triggered close to wall time?"*; on the proposal, *"yes, write the
+   time-limit design into the documents"*; on its first documents, which
+   asked only before a picked point, *"agree with all except 2: this sounds
+   like a hack or patch for one specific case rather than a framework
+   support for predicted time out"*; *"would this break existing tasks?"*)
+   — today a job hears `wall_near` once a run, only where the pace or the
+   steps say why, its message saying none of it; a member reads any
+   `wall_near` in the run's record as said; the walk starts an optical call
+   with 2h 36m left at a pace near 4h, SIESTA's optical part checks no
+   clock, and the scheduler stops the job with no `finish`. The step adds
+   **A**, an hour before the time limit, always: `wall_near` again, once a
+   job, from the monitor watching then, every kind, a run of one's with no
+   clause of what a launch again does; and the early warning's message
+   saying its words (`execution/run-reports.md` § 2.1b); and **B**, one
+   door asked before every point any walk starts, every kind — the time
+   check, `point fits`: where the time left less the slack cannot hold the
+   point at its phase's pace this run measured, the walk ends there, the
+   points not started *not run*, the run *failed*, its `finish` said
+   (`execution/runs-of-points.md` § 4.8). The documents written
+   2026-12-30, shipped in 2.119.1; the code next, its release the
+   person's. **For the code step**: A — `monitor.WALL_LEAD_S`, 3600;
+   `run_monitor`'s policy saying the hour's `wall_near` at its first wake with the lead or less left,
+   where its run's clock began with more than the lead left and the run's
+   record holds no hour's entry, the early warning's guard
+   (`warned_before`) counting only a `wall_near` with no reason; the
+   record's entry with its reason (`watched.note` → `runrecord.note_notified
+   (..., reason=...)`, the hour's words one constant); each `wall_near`'s
+   summary line with its words in the state's detail (`st.detail` before
+   `_said`) — the early warning's two sentences as its `[WALL]` line has
+   them, the hour's the time left and, for a run of points,
+   `runrecord.took_over_said` over `commands.every_done_in`, that one
+   composer made reachable in the monitor's bundle (`jobset/commands.py`
+   does not travel), its callers asking it where it then lives; the hour's
+   `[WALL]` line. B — `runpoints.pace`, the mean of § 4.7, asked by the
+   monitor's line (`WatchedRun._read_run`, which computes it inline today)
+   and by `point fits`; the index's `out_of_time` (`_INDEX_BODY`,
+   `empty_index`, `runpoints.out_of_time`), `close` stamping each point not
+   ended *its time limit: …* where it is set; the report step `point fits
+   <folder>` (`monitor.POINT_FITS`): the point by its folder
+   (`calcdirs.where`), its phase from its entry, the pace, the time left by
+   the monitor's count (`_wall_of`) and `MB_WALL_SLACK_S` — out of time:
+   `out_of_time`, the run's end (`_the_run_ends`), a line in the walk's
+   log, exit 1; else, or where it cannot judge (said), exit 0; the fits
+   script (`runwrap.render_step_alone`, report `fits`, for every kind: its
+   `--finish` and `--bundle` rendered only where the kind has them — a
+   transport sweep has no steps — where today the renderer refuses a
+   report with no step and always renders `--bundle`), written beside every
+   point's run script of every run of points as the finish script is; the
+   slack's export one module-level door, `runwrap.wall_slack_export
+   (wall_slack)`, that the run script (`render_run_wrapper`, where a local
+   string spells it today) and the fits script both render, as
+   `notify_policy_exports` is; the fits script's catalogue row (`runfiles`,
+   a role `.fits.sh`, travelling, one copy in a container) listed beside the
+   deck (`beside_the_deck`), `execution/project-layout.md` § 5's table
+   regenerated from it (`tools.manifest`); the walk (`submit._walk_script`)
+   running it before every point a run of points' walk starts — a walk
+   step's from the point's folder, a picked point's from its container, the
+   named folder its argument (`WalkLoop` naming it, `_points_walk` handing
+   it) — a non-zero exit, and no further point starts while the walk goes
+   to its end (the scratch emptied, the loop's `point finish` finding the
+   run's end ran); the job's own `not_run` reason one door,
+   `runpoints.own_not_run(index, entry)` — the entry's `not_run` where the
+   walk's end was the job's own decision, its pick failed or `out_of_time`
+   set, else none — that `runs._as_a_point` and
+   `jobset.continuation.point_rows` both ask, each gating on the pick's
+   failure by hand today. **Existing tasks**: a job already running keeps
+   the job code its prep copied; no result file changes its form —
+   `notified.json`'s `reason` is a key it has, and an
+   older index holds no `out_of_time`, read as none; a run of points'
+   job prepared before the time check — its `beside_deck` holding no fits
+   script — is refused at launch, first or again, its group prepared again,
+   a third case of `calculation.Calculation.older_prep`, its sentence
+   beside `Job.older_prep_words` and `not_continuing_words`
+   (`execution/job-contracts.md` § 6.1b), no compatibility code. **Tests**,
+   each seen failing on 2.119.1: B, a vibration's picked call — in
+   `tests/test_raman_order.py`, on the road's H2 run (`_launched_h2`) with
+   its launch record a queue's and a time limit, the equilibrium call ended
+   here and the time left less the slack under its pace: `point fits` on
+   the next call the pick names exits non-zero and `out_of_time` is
+   recorded, the calls not ended *not run* with that reason, the run
+   *failed* and its `finish` recorded — failing where today nothing asks
+   before the call; B, a transport sweep's prepared point — a sweep
+   prepared and launched on the road, its first point ended here and the
+   time left under its pace: `point fits` on its next prepared point ends
+   the run alike; the walk — in `tests/test_walk_script.py`, a run of
+   points' walk whose time check answers no before its second point starts
+   neither that point nor any after it and still goes to its end; A — in
+   `tests/test_monitor_watches_a_live_run_e2e.py`, a run sent with a time
+   limit and a fake clock crossing the hour: one `wall_near` with the
+   hour's reason, also where the record already holds the early warning,
+   and none from a member started after it; the early warning's message —
+   the `[NOTIFY]` record of a run whose step outlasts the time left saying
+   *the step underway may not finish before the time limit*; existing tasks
+   — in `tests/test_a_file_that_does_not_read.py`, a run of points' stage
+   whose plan lists no fits script refused at launch naming its group's
+   prep. *Owner:* `execution/run-reports.md` § 2, § 2.1b, § 2.4, § 2.5,
+   § 2.6, § 2.8, § 2.9, § 5; `execution/runs-of-points.md` (the short
+   version), § 1.2, § 1.2a rules 3, 5, 6, 8, § 2.3, § 3 (op. 18), § 4.5,
+   § 4.8, § 5, § 6; `execution/job-contracts.md` § 6.1b;
+   `execution/running-a-job.md` § 3.6, § 4.2;
+   `engines/vibration-siesta-run.md` § 2, § 3, § 7a;
+   `engines/vibration-raman.md` § 3.1 (item 4); `engines/transport.md`
+   § 2a.11
+4. **An Export tab — a full run folder packaged, the person choosing what
+   to include** (the person, 2026-12-31, on a result file read in no run:
+   *"i think we should, for these situations where a user would need a
+   light package for conslidate the final results, we can add a tab
+   specifically for "exporting a full dir" with options what to include and
+   what not to include. this would give a standard way to do this. reading
+   a .json outside a result dir without any sign of additional information
+   is simply not the right way to do it. the user would have to work with
+   his own parser or read the raw record instead of relying on api
+   specifically designed for a complete dir or a correctly exported
+   package"*) — today a run's doors read a result in its run alone and
+   refuse a result file in no run by name, its way on the run's folder or
+   the file read as a record (`engines/vibration-frames.md` § 1;
+   `model/parse.md` § 3); a run's export writes its data files, never the
+   run. The tab: a light package consolidating a run's final results, the
+   one standard way — a run folder packaged whole, the person choosing what
+   goes in and what stays out; the same doors then read a package molbuilder
+   exported, each call's state as it stood when exported, and refuse
+   anything else. Its design written for the person to read before any
+   code; nothing designed further now. Its release the person's. *Owner:*
+   to find — `web/tabs.md`; the export's own chapter (`model/datafiles.md`
+   § 5a); `execution/project-layout.md`
+5. **Snapshots of the molecule's motion drawn from the page** (the person,
    2026-12-29, after asking how a snapshot of a thermally vibrating
    molecule's atoms is made once its normal modes are found: *"put it in a
    plan for UI operation"*) — today only a script draws them
@@ -139,9 +308,9 @@ closes*).
    `web/spectra.md` § 4.3 and `engines/vibration-frames.md` § 6 first, for
    the person's reading. *Owner:* `web/spectra.md` § 4.3;
    `engines/vibration-frames.md` § 3, § 6
-4. **A short notebook template for snapshots** (the person, 2026-12-29:
+6. **A short notebook template for snapshots** (the person, 2026-12-29:
    *"yes, add the template notebook to the plan"*, answering whether to plan
-   one beside item 3) — today the one example notebook
+   one beside item 5) — today the one example notebook
    (`vibration-frames.ipynb`, § 6.1) shows every piece — thermal snapshots,
    a mode given a quantum, the set written and read back — as a tutorial and
    check of about 160 cells on two carried runs, not a fill-in. The template:
@@ -225,7 +394,7 @@ closes*).
    § 9.7; `web/spectra.md` (the CSV);
    `web/web-api.md` § 5a; `execution/job-contracts.md` § 2.5, § 6.1b
 
-5. **marimo in the notebook tab: a selector, JupyterLab or marimo** (the
+7. **marimo in the notebook tab: a selector, JupyterLab or marimo** (the
    person, 2026-12-29: *"add marimo now, integrate with jupyerlab and expose
    molbuilder env for the jupyternoteboos"* — molbuilder's API usable in its
    notebooks). Held out of Lab in 2.119.0 (the person, 2026-12-30: *"hold
@@ -245,7 +414,7 @@ closes*).
    (the person, 2026-12-30: *"keep __marimo__ beside the notebook"*); its
    design written for the person to read before any code. *Owner:*
    `web/jupyter.md` § 4, § 6, § 7; `web/tabs.md`
-6. **Code help in the notebooks** (the person, 2026-12-29: *"agree to your
+8. **Code help in the notebooks** (the person, 2026-12-29: *"agree to your
    recommendation"*) — first, the calls a notebook uses described for the
    person using them (what each does, its arguments and units, what it
    returns, an example, the chapter last) and their argument types made
@@ -270,7 +439,9 @@ step … it needs to be done gradually".)* The round as the profile defines it r
 80–110M with the fixes and their review. In stages it costs the same and is paid one stage at a time: **one stage a
 week, beside the other work** *(the person, 2026-12-25: "let's make a weekly plan so each weeek we can do one step.
 meanwhile, there are other planned item we need to focus now. i think the document and code are in reasonable shape,
-with potential issues but manageable")*.
+with potential issues but manageable")*. **It waits for now** *(the person, 2026-12-31: "we should avoid start right now, because this is a long-term
+review project for the whole. So I would think it is not an urgent thing")*: the work under way is wrapped up and
+reviewed first, and a stage's week is set when it is proposed.
 
 **How a stage runs.** It is proposed in its week, its cost said first, and starts on the person's word. Its chapters and code are read whole,
 in slices of about 8,000 lines: each slice by a correctness reader and a discipline reader, its tests by a
@@ -282,20 +453,20 @@ breaks a road now. A stage closed stays closed: a later change to its part is re
 **The order** is the layers', bottom up, so each stage reads on parts already read. The lines are documents and code;
 the tests are the stage's own. The tokens are estimates (about 0.45M a reader), the fixes included.
 
-| stage | week of | part (profile, *Parts*) | lines | readers | tokens |
-|---|---|---|---|---|---|
-| 1 | 2026-12-28 | **structures** — `docs/model/` but parse and datafiles | 16,500 | about 7 | about 5M |
-| 2 | 2027-01-04 | **reading results** — `model/parse.md`, `model/datafiles.md` | 23,000 | about 7 | about 5M |
-| 3 | 2027-01-11 | **science** — `docs/science/` | 20,000 | about 7 | about 5M |
-| 4 | 2027-01-18 | **engines** — builders, SIESTA, PySCF, the template, settings | 35,000 | about 12 | about 9M |
-| 5 | 2027-01-25 | **the vibration and its spectra** | 37,000 | about 12 | about 9M |
-| 6 | 2027-02-01 | **transport** | 21,000 | about 7 | about 5M |
-| 7 | 2027-02-08 | **jobs and runs of points** — the jobset, prep, the run scripts | 45,000 | about 14 | about 10M |
-| 8 | 2027-02-15 | **run files, the monitor, the scheduler, the benchmark** | 32,000 | about 10 | about 7M |
-| 9 | 2027-02-22 | **installing and serving** — `docs/ops/` | 20,000 | about 7 | about 5M |
-| 10 | 2027-03-01 | **the viewers** — MolView, VibrationView, the trajectory, the spectrum chart | 58,000 | about 21 | about 14M |
-| 11 | 2027-03-08 | **the tabs and the server** — the other `docs/web/` chapters | 52,000 | about 18 | about 12M |
-| 12 | 2027-03-15 | **the spine, and across the parts** — the CLI, process, tools; the three roads walked through every part, the shared answers | 18,000 | about 11 | about 8M |
+| stage | part (profile, *Parts*) | lines | readers | tokens |
+|---|---|---|---|---|
+| 1 | **structures** — `docs/model/` but parse and datafiles | 16,500 | about 7 | about 5M |
+| 2 | **reading results** — `model/parse.md`, `model/datafiles.md` | 23,000 | about 7 | about 5M |
+| 3 | **science** — `docs/science/` | 20,000 | about 7 | about 5M |
+| 4 | **engines** — builders, SIESTA, PySCF, the template, settings | 35,000 | about 12 | about 9M |
+| 5 | **the vibration and its spectra** | 37,000 | about 12 | about 9M |
+| 6 | **transport** | 21,000 | about 7 | about 5M |
+| 7 | **jobs and runs of points** — the jobset, prep, the run scripts | 45,000 | about 14 | about 10M |
+| 8 | **run files, the monitor, the scheduler, the benchmark** | 32,000 | about 10 | about 7M |
+| 9 | **installing and serving** — `docs/ops/` | 20,000 | about 7 | about 5M |
+| 10 | **the viewers** — MolView, VibrationView, the trajectory, the spectrum chart | 58,000 | about 21 | about 14M |
+| 11 | **the tabs and the server** — the other `docs/web/` chapters | 52,000 | about 18 | about 12M |
+| 12 | **the spine, and across the parts** — the CLI, process, tools; the three roads walked through every part, the shared answers | 18,000 | about 11 | about 8M |
 
 Findings carried to a later stage: none yet.
 
@@ -307,7 +478,7 @@ None open.
 
 ---
 
-## Only the person's Sol runs can show (11)
+## Only the person's Sol runs can show (12)
 
 **The validation runs of 2026-12-18** (`molbuilder-proof`, prepared from the browser at 2.112.0, run on Sol): every one
 finished. The benchmark's own queue and time limit (2.112.0) on real headers — its trials `-p htc -q debug -t 0-00:15:00`, the
@@ -353,6 +524,7 @@ The field tier on Sol, 2026-12-24: 16 passed, 7 skipped, 1 failed — `test_the_
 - **F0b-M7, K2678-9 one field test** (V5, V6) — `tests/field/test_a_forgotten_job_is_written_down.py` has never run. It is the only test that reaches the reader of a scheduler's stderr (`find_fixed(…, SCHEDULER_STDERR)`), since the basic suite fabricates no scheduler output, by its rule; the basic suite's `test_a_sent_run_the_scheduler_forgot.py` keeps its hand-written launch record until then, by the person's decision (B4-2). *Owner:* execution/running-a-job.md § 4.2; process/testing.md § 0 (tier 2)
 - **K2674-8** (V6) — The probe's `_parse_lscpu` and `_parse_scontrol_node` have no test of their own. The field tier reads the record they write, and Slurm's node reader runs only on Sol. The build flags (`CMAKE_IGNORE_PATH`, the Fortran fence) show in the builds done here (envs audited 2026-12-10). `sniff5` is gone. *Owner:* execution/job-contracts.md (the probed record)
 - **F2-R-3 what only a GPU node shows** (`check.md`; 2.110.2's *Untested*) — a TBtrans run on GPUs; a PySCF GPU run's script on a GPU node; the GPU SIESTA install's card check on a real card. No test here reaches them: this machine has no NVIDIA GPU. *Owner:* execution/running-a-job.md; ops/installation.md § 6
+- **A requeued job read as failed** (2026-12-30, from the audit behind 2.119.1's reading of a run's state first; not seen, read in the code) — a job SLURM requeues (a lost node, `JobRequeue`) keeps its id and its error file; where that file holds SLURM's framed line from its first start, the status door may read the run `failed` while the scheduler lists it pending again: it reads the scheduler's line before it asks the scheduler (`parse/dirs/job.py`, the job's word; `scheduler/queue.py`, the line's reader), and `runs.concluded` asks the scheduler again only for a run read live or failed by its time limit. `execution/running-a-job.md` § 4.2 (*Past its time limit*) says such a job reads `running — the scheduler lists it: PENDING (…)` on the machine that sent it. To check on Sol, the person's: a short job requeued while it runs, read by `jobset status` from the machine that sent it; a fix only if it reads `failed`. *Owner:* `execution/running-a-job.md` § 4.2
 
 ---
 
@@ -451,8 +623,9 @@ comes from where the project's record shows it, else is marked and listed here)*
 - **One focus look for every control** (2026-12-24, from `web/ui-contract.md` § 4) — the sidebar's rows and create buttons glow, its drawer toggle and the load monitor's toggle change their ground with no ring, other buttons and links take the browser's ring. *Owner:* `web/ui-contract.md` § 4
 - **The projects sidebar's unbuilt conveniences** (2026-12-24; only those the person wants) — two open browser tabs kept in step; a lock that lasts a reload; upload progress; per-operation time limits; a modified-time column; a sort control; a `.md` opened straight in the Documents tab. *Owner:* `web/projects.md`
 
-### Inside — code and tests no one sees change (23)
+### Inside — code and tests no one sees change (24)
 
+- **`run_state` with one meaning** (2.119.1's last review; later, by the person's choice of 2026-12-31) — `parse(out).run_state` is the output file's own ending, `read_steps(run).run_state` and a relaxation record's `run_state` the run's state; the parsers' field renamed `file_ending` (the name the relaxation record already reads it by), so `run_state` means the run's alone. A script reading a parse result's `run_state` reads `file_ending`. *Owner:* `model/parse.md`; `execution/running-a-job.md` § 4.2
 - **the hover's time written by hand** (2.117.1) — `--hover-time` (`tokens.css`) is a hover's one length (`ui-contract.md` § 4), which the tab line reads; `page-shell.css` and the other sheets still write `120ms` or `0.12s` themselves. Each should read the token. No effect a person sees. *Owner:* `web/ui-contract.md` § 4
 - **one drawer of a calculation's next step on the pages** (the Jobs tab's round 2, 2026-12-28) — Results, Task setup and the Jobs tab each draw `ladder.steps`' rows with their own string arithmetic (`results/viewer.js` `_renderSteps`, `task-setup/viewer.js` `nextSteps`, `jobs/page.js`); one shared drawer, the shape `jobset status` ends with. No effect a person sees. *Owner:* `web/tabs.md` § 4a; `web/results.md` § 2.4
 - **one owner for a control that arms, then acts** (the Jobs tab's round 2, 2026-12-28) — This machine's clean-up and the Jobs tab's Stop, Forget and Cancel each keep their own capture listeners for *disarmed by anything else* (`this-machine/page.js`, `jobs/page.js`); ui-contract § 11 states the behaviour once and names no shared owner. One module both ask. No effect a person sees. *Owner:* `web/ui-contract.md` § 11
