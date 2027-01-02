@@ -31,9 +31,9 @@ row's id in the 2026-12-17 consolidation's files.
 
 ---
 
-## ▶ Where we are *(2026-12-31)*
+## ▶ Where we are *(2027-01-01)*
 
-**2.119.1** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.120.0** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -85,9 +85,10 @@ then the group's tabs, JupyterLab at the right end; 2.118.0 JupyterLab beside a 
 window — a tab on the left, Lab on the right, the boundary dragged, or Lab the whole width, the tab line
 following the left side; 2.119.0 code help while typing in JupyterLab,
 each example notebook in marimo's form too, the layout's switch on the tab line in two tones, and the vibration
-API named for what it does, in the documents (its code is item 6's next step); 2.119.1 a run's state read before
+API named for what it does, in the documents (its code is item 7's next step); 2.119.1 a run's state read before
 its result, one truth for each call, and what is to come composed each time it is asked — a weight changed between
-picks showing at once — and the time limit's design written (its code is item 3). The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
+picks showing at once — and the time limit's design written (its code is item 4); 2.120.0 monitor plugins — a run's
+result kept current as it goes by one writer, one line for each stage, and `jobset consolidate`. The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
 can show*).
 What remains before the finish line is below, in order; everything after it, in its own section.
 
@@ -110,7 +111,12 @@ closes*).
    G = 0.9999 G0 at 0 and 0.2 V), and the walk's five findings are fixed in
    2.116.1. Left: the whole-system round, in stages, long-term (below), then
    the person's word on the finish line.
-2. **A SIESTA vibration's infrared from SIESTA's own dipole where a dipole
+2. **The Sol run after 2.120.0, and what the release left** — with the person: 2.120.0 on Sol, then `jobset
+   consolidate` on the gold–BDET–gold vibration's newest run, and again once its job has ended. **The person's to
+   decide**: the catalogue's help texts of `WriteForces` and `WriteCoorStep` still say *a vibration's finish reads
+   the reference step's* forces and geometry; the shipped example decks carry the same words, made again with the
+   example run (item 3).
+3. **A SIESTA vibration's infrared from SIESTA's own dipole where a dipole
    exists; the free atoms' charges, said as an approximation, where it does
    not** (the person, 2026-12-31, after isopropanol's infrared by SIESTA was
    set beside PySCF's: *"why the fuck does siesta have a different result
@@ -160,7 +166,7 @@ closes*).
    documents step. Then the review, the code with its tests, a second
    review. *Owner:* `science/vibrational-optical-response.md` § 1a, § 2.1;
    `engines/vibration-siesta-run.md`; `engines/vibration.md` § 4.6
-3. **The time limit said before it comes, and no point started that the
+4. **The time limit said before it comes, and no point started that the
    time left cannot hold** (the person, 2026-12-30, after a SIESTA
    vibration's optical calls on Sol reached their 3-day time limit 34 hours
    after the run's only warning: *"the monitor failed to send out a wall
@@ -269,7 +275,7 @@ closes*).
    `engines/vibration-siesta-run.md` § 2, § 3, § 7a;
    `engines/vibration-raman.md` § 3.1 (item 4); `engines/transport.md`
    § 2a.11
-4. **An Export tab — a full run folder packaged, the person choosing what
+5. **An Export tab — a full run folder packaged, the person choosing what
    to include** (the person, 2026-12-31, on a result file read in no run:
    *"i think we should, for these situations where a user would need a
    light package for conslidate the final results, we can add a tab
@@ -291,7 +297,7 @@ closes*).
    code; nothing designed further now. Its release the person's. *Owner:*
    to find — `web/tabs.md`; the export's own chapter (`model/datafiles.md`
    § 5a); `execution/project-layout.md`
-5. **Snapshots of the molecule's motion drawn from the page** (the person,
+6. **Snapshots of the molecule's motion drawn from the page** (the person,
    2026-12-29, after asking how a snapshot of a thermally vibrating
    molecule's atoms is made once its normal modes are found: *"put it in a
    plan for UI operation"*) — today only a script draws them
@@ -308,9 +314,9 @@ closes*).
    `web/spectra.md` § 4.3 and `engines/vibration-frames.md` § 6 first, for
    the person's reading. *Owner:* `web/spectra.md` § 4.3;
    `engines/vibration-frames.md` § 3, § 6
-6. **A short notebook template for snapshots** (the person, 2026-12-29:
+7. **A short notebook template for snapshots** (the person, 2026-12-29:
    *"yes, add the template notebook to the plan"*, answering whether to plan
-   one beside item 5) — today the one example notebook
+   one beside item 6) — today the one example notebook
    (`vibration-frames.ipynb`, § 6.1) shows every piece — thermal snapshots,
    a mode given a quantum, the set written and read back — as a tutorial and
    check of about 160 cells on two carried runs, not a fill-in. The template:
@@ -394,7 +400,7 @@ closes*).
    § 9.7; `web/spectra.md` (the CSV);
    `web/web-api.md` § 5a; `execution/job-contracts.md` § 2.5, § 6.1b
 
-7. **marimo in the notebook tab: a selector, JupyterLab or marimo** (the
+8. **marimo in the notebook tab: a selector, JupyterLab or marimo** (the
    person, 2026-12-29: *"add marimo now, integrate with jupyerlab and expose
    molbuilder env for the jupyternoteboos"* — molbuilder's API usable in its
    notebooks). Held out of Lab in 2.119.0 (the person, 2026-12-30: *"hold
@@ -414,7 +420,7 @@ closes*).
    (the person, 2026-12-30: *"keep __marimo__ beside the notebook"*); its
    design written for the person to read before any code. *Owner:*
    `web/jupyter.md` § 4, § 6, § 7; `web/tabs.md`
-8. **Code help in the notebooks** (the person, 2026-12-29: *"agree to your
+9. **Code help in the notebooks** (the person, 2026-12-29: *"agree to your
    recommendation"*) — first, the calls a notebook uses described for the
    person using them (what each does, its arguments and units, what it
    returns, an example, the chapter last) and their argument types made
@@ -719,7 +725,8 @@ and what only the user's Sol runs can show, come after it.
    yes); the code; each new test seen failing on the last release at its
    assertion.
 2. The fast batch (`tools/testrun.py run none2e` where a targeted set cannot
-   bound the change); the package pyflakes-clean.
+   bound the change); no failing test left unexplained
+   ([`process/testing.md`](?doc=process/testing.md) § 7); the package pyflakes-clean.
 3. **Review**: round 1 and round 2 by new readers each (correctness, one home
    and the tests, a sweep of the whole repository where the rule is
    repository-wide, the pages where a page changed, the layer a person imports
@@ -732,7 +739,8 @@ and what only the user's Sol runs can show, come after it.
    Every finding judged against the chapters — *does it break molbuilder's own workflow?* —
    and re-read in the code before it is fixed; a design change goes to the
    user first.
-4. One e2e run, last: the e2e files whose roads the code touches.
+4. One e2e run, last: the e2e tests, by node id, that check what the change
+   altered ([`process/testing.md`](?doc=process/testing.md) § 7).
 5. The deletions listed for the user before the commit; the plan, the
    changelog row and the review record (`archive/audits/<date>-<name>.md`,
    listed in `archive/README.md`) brought current; a secret scan of the
