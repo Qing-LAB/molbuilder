@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from collections import Counter
 
+from support.tooling import PageTimeout
+
 #: Each row the one renderer drew inside the page's ``scopes`` (CSS selectors
 #: of its panel and its form), as `lib/validation-findings.js` writes a row:
 #: its severity, its message, its ``where``.  A row inside two scopes is one.
@@ -30,7 +32,6 @@ def assert_every_finding_drawn(page, scopes, issues):
     ``scopes``, a row each and nothing besides: waited for until the rows
     there are those findings (`support.sidebar.WAIT_MS`), then compared row
     for row."""
-    from playwright.sync_api import TimeoutError as PlaywrightTimeout
     from support.sidebar import WAIT_MS
     want = _said(issues)
     try:
@@ -42,7 +43,7 @@ def assert_every_finding_drawn(page, scopes, issues):
                 return got.length === exp.length
                     && got.every((k, i) => k === exp[i]); }}""",
             arg=[scopes, want], timeout=WAIT_MS)
-    except PlaywrightTimeout:
+    except PageTimeout:
         pass                    # the comparison below says what differs
     drawn = page.evaluate(_DRAWN, scopes)
     said, got = (Counter(map(tuple, want)), Counter(map(tuple, drawn)))

@@ -8,12 +8,12 @@ import colorsys
 import re
 
 import pytest
-from playwright.sync_api import expect
 
 pytestmark = pytest.mark.e2e
 
 
 from support.sidebar import WAIT_MS  # noqa: E402
+from support.tooling import expect  # noqa: E402
 
 #: Two tones are a hue apart by at least this, in degrees: the group's on the
 #: far side of the colour wheel from the blue (`web/tabs.md` § 1), so two

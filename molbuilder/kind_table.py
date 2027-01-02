@@ -26,8 +26,9 @@ structure first, a stage older versions wrote that it no longer holds, and
 its run of points (its record, `execution/runs-of-points.md` § 2.1), the
 order its decks list atoms in, and the code parts the pair names -- its own
 tiers, its run of points' declaration, its rung's builder, the inputs its rungs take and
-their gather, what `summarize task` adds up, and what a scratch folder's
-status line reads.  The engines a kind
+their gather, what `summarize task` adds up, its monitor plugins and the
+facts of its result (`execution/monitor-plugins.md` § 3, § 5), and what a
+scratch folder's status line reads.  The engines a kind
 runs on are its parts -- no second list says which engine runs which kind
 -- and each is the engine table's (`engine_table`).
 
@@ -38,16 +39,20 @@ resolved by the floor it lives on, through :func:`part`.
 from __future__ import annotations
 
 import importlib
+import re
 import tomllib
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple
 
 from . import data_dir
 from .identity import (COMPUTES_PRODUCT, COMPUTES_SCF, electrode_hs_stem,
                        stage_key)
 from .persist import unknown_keys
 from .units import finite_number_in_text, given_words
+
+if TYPE_CHECKING:
+    from .run_plugins import Entry
 
 #: The file, beside the parameter catalogue.
 TABLE_FILE = data_dir() / "kind_table.toml"
@@ -84,13 +89,25 @@ _KIND_KEYS = ("noun", "topic", "roles", "results", "description",
 _PART_KEYS = ("words", "stage_roles", "points", "rung",
               "inputs", "gather", "continues", "phases", "carried",
               "own_job", "sum", "retired", "ladder",
-              "presets", "relaxation", "atom_order", "scratch_status")
+              "presets", "relaxation", "atom_order", "scratch_status",
+              "plugins", "result_facts", "result_line", "no_result")
+
+#: THE TABLE THAT IS NO KIND: what every run has, whatever its kind -- its
+#: ``plugins`` (`execution/monitor-plugins.md` § 3).
+EVERY_RUN = "every_run"
+#: What a plugin's entry states, and what it must.
+_PLUGIN_KEYS = ("run", "when", "every", "timeout")
+_PLUGIN_NEEDS = ("run", "when", "timeout")
+#: How an entry states a time: a whole number of seconds, minutes or hours.
+_SPAN = re.compile(r"([1-9][0-9]*)([smh])")
+_SPAN_S = {"s": 1, "m": 60, "h": 3600}
 
 #: The parts a pair may name, each ``module:NAME`` (:func:`part_of`) --
 #: ``points`` its run of points' declaration (:attr:`RunOfPoints.declaration`).
 PART_REFS = ("points", "rung", "inputs", "gather", "continues", "phases",
              "carried", "own_job", "sum",
-             "scratch_status", "presets")
+             "scratch_status", "presets",
+             "result_facts", "result_line", "no_result")
 
 #: The parts a kind's description may name for the shared doors that ask of
 #: a kind that cites or extends (:func:`description_part`): the limits of
@@ -145,12 +162,11 @@ WHOLE_MODULE_PARTS = {"describe": DESCRIBE_DOORS, "reuse": REUSE_DOORS,
 WALL_ONE, WALL_EACH = "one", "each"
 WALLS = (WALL_ONE, WALL_EACH)
 #: The moments a kind's own steps run at, around a point's engine
-#: (`runs-of-points.md` § 1.2): before it, after it, the run's finish, and
-#: the kind's pick before each point of a container -- a kind that names
-#: ``pick`` picks (*The kind's pick*), and names its ``finish``, the run's
-#: end its walk runs once the pick finds nothing, and its ``queue``, the
-#: rule its pick runs (:attr:`RunOfPoints.queue`).
-STEP_MOMENTS = ("before", "after", "finish", "pick")
+#: (`runs-of-points.md` § 1.2): before it, after it, and the kind's pick
+#: before each point of a container -- a kind that names ``pick`` picks
+#: (*The kind's pick*), and names its ``queue``, the rule its pick runs
+#: (:attr:`RunOfPoints.queue`).
+STEP_MOMENTS = ("before", "after", "pick")
 _POINTS_KEYS = ("declaration", "unit", "finished", "wall", "count",
                 "outcome", "queue", "steps")
 #: The record's keys a kind may leave out: ``steps``, for a kind that works
@@ -382,6 +398,29 @@ class KindOnEngine:
     #: ``module:NAME`` of the line Status shows about a rung's scratch
     #: folder, for a pair whose rung keeps one, or ``None``.
     scratch_status: Optional[str] = None
+    #: ITS OWN MONITOR PLUGINS (`run_plugins.Entry`;
+    #: `execution/monitor-plugins.md` § 3), in the table's order -- ``()``
+    #: for a pair whose engine writes its own result.  A pair that declares
+    #: one refuses at launch its jobs prepared before the release that
+    #: brought it (`calculation.Calculation.older_prep`).
+    plugins: "Tuple[Entry, ...]" = ()
+    #: ``module:NAME`` of THE FACTS OF ITS RESULT -- ``(run, names, reading)
+    #: -> Optional[dict]``, numbers and names, ``run`` the run's folder,
+    #: ``names`` its stage's (`runfiles.RunNames`), ``reading`` a call that
+    #: answers the run's output as the monitor reads it (`monitor.JobStatus`)
+    #: -- a part that travels with the job (`execution/monitor-plugins.md`
+    #: § 5), asked by the ``summary`` plugin -- or ``None``: it has none.
+    result_facts: Optional[str] = None
+    #: ``module:NAME`` of the line its stage's ladder row says of its
+    #: result -- ``(calc, got, facts) -> Optional[str]``, ``got`` the stage's
+    #: newest run's `continuation.RunResult` and ``facts`` those its summary
+    #: holds (`web/results.md` § 2.4) -- or ``None``: its row says none.
+    result_line: Optional[str] = None
+    #: ``module:NAME`` of why its stage's newest run holds no result --
+    #: ``(calc, got) -> Optional[str]``, the sentence the stage's folder and
+    #: its ladder row say (`web/results.md` § 0.1, § 2.4), ``None`` where
+    #: the run holds its result -- or ``None``.
+    no_result: Optional[str] = None
 
     @property
     def points(self) -> Optional[str]:
@@ -600,10 +639,6 @@ def _run_of_points(where: str, body: object) -> RunOfPoints:
     if odd:
         _refuse(where, f"steps names {', '.join(odd)} -- its moments are "
                        f"{', '.join(STEP_MOMENTS)}")
-    if "pick" in steps and "finish" not in steps:
-        _refuse(where, "steps names a pick and no finish -- a kind that "
-                       "picks names the run's end its walk runs once the "
-                       "pick finds nothing")
     if "pick" in steps and "queue" not in body:
         _refuse(where, "steps names a pick and no queue -- a kind that "
                        "picks names what is to come, the rule its pick runs")
@@ -617,6 +652,48 @@ def _run_of_points(where: str, body: object) -> RunOfPoints:
                        queue=(str(body["queue"]) if "queue" in body
                               else None),
                        steps={k: str(v) for k, v in steps.items()})
+
+
+def _span(where: str, key: str, value: object) -> int:
+    """A time an entry states -- ``30s``, ``5m``, ``1h`` -- in seconds."""
+    m = _SPAN.fullmatch(value) if isinstance(value, str) else None
+    if m is None:
+        _refuse(where, f"{key} is {value!r} -- a whole number of seconds, "
+                       f"minutes or hours: 30s, 5m, 1h")
+    return int(m.group(1)) * _SPAN_S[m.group(2)]
+
+
+def _plugins(where: str, body: object) -> "Tuple[Entry, ...]":
+    """A table's plugins read and checked (`execution/monitor-plugins.md`
+    § 3), each refusal naming its entry; a part's resolving is prep's."""
+    from .run_plugins import EVENTS, Entry  # the framework's own
+    if not isinstance(body, dict) or not all(
+            isinstance(e, dict) for e in body.values()):
+        _refuse(where, "plugins is a table, one entry for each plugin")
+    out = []
+    for name, entry in body.items():
+        at = f"{where[:-1]}.plugins.{name}]"
+        said = unknown_keys(entry, _PLUGIN_KEYS)
+        if said:
+            _refuse(at, said)
+        missing = [k for k in _PLUGIN_NEEDS if k not in entry]
+        if missing:
+            _refuse(at, f"no {', '.join(missing)} -- a plugin states each")
+        if not (isinstance(entry["run"], str) and ":" in entry["run"]):
+            _refuse(at, f"run is {entry['run']!r} -- a part is "
+                        f"\"module:NAME\"")
+        when = entry["when"]
+        odd = ([w for w in when if w not in EVENTS]
+               if isinstance(when, list) else [when])
+        if odd or not when:
+            _refuse(at, f"when names {', '.join(map(repr, odd)) or 'none'} "
+                        f"-- a list of the events {', '.join(EVENTS)}")
+        out.append(Entry(
+            name=name, run=entry["run"], when=tuple(when),
+            timeout=_span(at, "timeout", entry["timeout"]),
+            every=(_span(at, "every", entry["every"]) if "every" in entry
+                   else None)))
+    return tuple(out)
 
 
 def _part(kind: str, engine: str, body: object,
@@ -716,7 +793,11 @@ def _part(kind: str, engine: str, body: object,
                         own_job=body.get("own_job"),
                         sum=body.get("sum"), retired=retired,
                         relaxation=relaxation, atom_order=atom_order,
-                        scratch_status=body.get("scratch_status"))
+                        scratch_status=body.get("scratch_status"),
+                        plugins=_plugins(where, body.get("plugins") or {}),
+                        result_facts=body.get("result_facts"),
+                        result_line=body.get("result_line"),
+                        no_result=body.get("no_result"))
 
 
 def _kind(name: str, body: object, engines: Tuple[str, ...]
@@ -926,12 +1007,28 @@ def _kind(name: str, body: object, engines: Tuple[str, ...]
                            parts=parts)
 
 
+def _raw() -> Dict[str, Any]:
+    """The file as it parses: its kinds and what every run has
+    (:data:`EVERY_RUN`)."""
+    return tomllib.loads(TABLE_FILE.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def every_run() -> "Tuple[Entry, ...]":
+    """The plugins every run has, whatever its kind (:data:`EVERY_RUN`)."""
+    where, body = f"[{EVERY_RUN}]", _raw().get(EVERY_RUN) or {}
+    said = unknown_keys(body, ("plugins",))
+    if said:
+        _refuse(where, said)
+    return _plugins(where, body.get("plugins") or {})
+
+
 @lru_cache(maxsize=1)
 def _table() -> Dict[str, CalculationKind]:
     from .engine_table import engines
-    raw = tomllib.loads(TABLE_FILE.read_text(encoding="utf-8"))
     known = engines()
-    table = {name: _kind(name, body, known) for name, body in raw.items()}
+    table = {name: _kind(name, body, known) for name, body in _raw().items()
+             if name != EVERY_RUN}
     # A CITATION'S KIND IS A KIND OF THE TABLE.
     for name, rec in table.items():
         cited = rec.description.cited_kind
@@ -999,6 +1096,13 @@ def run_of_points(calculation: str, engine: str) -> Optional[RunOfPoints]:
     once, or no such pair."""
     got = pair(calculation, engine)
     return got.run_of_points if got is not None else None
+
+
+def plugins_of(calculation: str, engine: str) -> "Tuple[Entry, ...]":
+    """THE MONITOR PLUGINS OF ``calculation`` ON ``engine``
+    (`execution/monitor-plugins.md` § 3), in the order they run: the pair's
+    own, then those every run has."""
+    return kind(calculation).on(engine).plugins + every_run()
 
 
 def own_structure(calculation: str, stage: Optional[str]) -> Optional[str]:
@@ -1274,7 +1378,7 @@ __all__ = ["ExportAsk", "EXPORT_ASK_TYPES", "EXPORT_KEYWORDS",
            "export_asks", "export_asks_of", "engine_tabs",
            "TABLE_FILE", "COMPUTES", "DESCRIPTION_FIELDS", "ROOT_OPENS",
            "ROLE_OPENS", "PART_REFS", "WALL_ONE", "WALL_EACH", "WALLS", "STEP_MOMENTS",
-           "RunOfPoints", "run_of_points", "Description", "FixedCharge", "carrying", "KindTableError", "Role", "Result",
+           "RunOfPoints", "run_of_points", "plugins_of", "every_run", "EVERY_RUN", "Description", "FixedCharge", "carrying", "KindTableError", "Role", "Result",
            "Retired", "KindOnEngine", "CalculationKind", "kinds", "kind",
            "pair", "lead_of", "rung_label", "role_set", "part_of", "part",
            "export_of", "Region", "DESCRIPTION_PARTS", "DESCRIBE_DOORS", "REUSE_DOORS", "EXPORT_DOORS", "WHOLE_MODULE_PARTS", "own_structure", "atom_order", "labels", "description_part"]

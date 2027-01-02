@@ -14,14 +14,16 @@
  * shown); a field the table has no label for shows under its own name, so
  * nothing the record states is hidden, and its label is the whole change.
  *
- * A RUN OF POINTS' ROOT has no record of its own: the panel shows its point
+ * A RUN OF POINTS' ROOT, or a stage's folder whose newest run is one, has
+ * no record of its own: the panel shows its point
  * at work -- the run of points' view the scan carries (`points`, § 3a) --
  * under the run's count, the point named in the page's one wording
  * (`lib/results/point-words.js`).
  *
  * RE-READ WITH THE DIRECTORY, never on a timer: the picker's scan is the one
  * source (§ 2.1) -- the switch of the run's messages too, until the panel's
- * own switch answers, whose state is the server's.  Hidden where there is no record -- a container, a folder
+ * own switch answers, whose state is the server's.  Hidden where there is no record -- a container
+ * that is no stage's folder with a run, a folder
  * with no run in it -- and from the moment the panel is bound to another
  * folder until that folder's scan lands: a scan that fails announces
  * nothing, and the previous folder's record must not stand under the new
@@ -714,7 +716,7 @@ function renderRun() {
 if (C.EVENT_FILE_SELECTED) {
     document.addEventListener(C.EVENT_FILE_SELECTED, (evt) => {
         const d = (evt && evt.detail) || {};
-        // A RUN OF POINTS' ROOT -- its view announced there alone -- its
+        // A RUN OF POINTS' ROOT, or its stage's folder -- its
         // point at work's record (§ 3a); any other run's folder, its own.
         const points = d.points || null;
         const record = d.record || (points && points.at_work

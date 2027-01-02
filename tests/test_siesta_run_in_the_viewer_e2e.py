@@ -16,6 +16,8 @@ from datetime import datetime
 
 import pytest
 
+from support.tooling import expect
+
 
 @pytest.fixture(scope="module")
 def finished(real_h2_layered):
@@ -120,7 +122,6 @@ def test_the_status_line_says_the_box_is_the_runs(
     THE SILENT FAILURE: the line read a copy of the box beside the
     envelope, and with the copy gone said nothing of a box drawn round the
     molecule that the person never set."""
-    from playwright.sync_api import expect
     _open(page, app_at, finished, real_h2_layered.tree, monkeypatch)
     # Said once the viewer holds frame 0, as a person sees it appear.
     expect(page.locator("#trajectory-status")).to_contain_text(

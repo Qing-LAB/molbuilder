@@ -205,16 +205,17 @@ The rules of the sorted copy:
   (the record's own module — stdlib and numpy, so it travels). It is stated by
   what the copy is written into, and nowhere else: a deck's ATOM-METADATA
   block, which the run door reads (`runs.declared`) and the SIESTA vibration's
-  finish reads beside the job (`structure.order_record_in`, I5), and the
+  run's result writer reads wherever it runs (`structure.order_record_in`, I5;
+  [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8), and the
   transport composer's junction in its sidecar (I7). No file of its own.
 - **Inverted at every return.** A per-atom result read from a sorted run — a
   force, a Mulliken charge, a projected DOS, an eigenchannel weight, a mode's
   eigenvector — passes through the record before it reaches any surface, and
   does so through `Permutation.map_rows_to_user_order` / `map_to_user_index`,
-  never by hand. The SIESTA vibration's finish is such a reader
+  never by hand. The SIESTA vibration's run's result writer is such a reader
   (`spectra/vibrational_analysis.py`, its modes through the one assembly
   `spectra/results.py::result_modes`, from the record's own module
-  `atom_permutation`, which travels with the job's finish): the free atoms'
+  `atom_permutation`, which travels with the job's bundle): the free atoms'
   rows come out of `.FC` in the sorted order and are written in the user
   order. A transport calculation's data file states its atoms in the user
   order, the composed junction restored (`Structure.restored`), each atom's
@@ -314,7 +315,7 @@ flowchart LR
 | **I2** | **Remapped ⇔ the order record is present.** A structure in an engine's order carries its `atom_order`, and nothing else states the state. The identity order is never recorded: a deck whose sort moved nothing states none. |
 | **I3** | **Each translation happens in one place.** Into an engine's order: `sort_by` only. Back to the user order: `Structure.restored()` for a structure, and the order record's own methods for a computed result's per-atom rows and atom indices. Nothing maps an atom index by hand. |
 | **I4** | **An engine order is made only from the user order.** `sort_by` refuses a remapped structure, so between an engine and the user there is one order record, never two composed. |
-| **I5** | **A run's order record is its deck's.** The deck's ATOM-METADATA block states it, and the run door reads it there and nowhere else (`runs.declared`); the finish beside a job reads it there too (`structure.order_record_in`). One deck, one order record — every frame of a frame set, sorted by one key from the user order, carries the same one. |
+| **I5** | **A run's order record is its deck's.** The deck's ATOM-METADATA block states it, and the run door reads it there and nowhere else (`runs.declared`); the run's result writer reads it there too, wherever it runs (`structure.order_record_in`). One deck, one order record — every frame of a frame set, sorted by one key from the user order, carries the same one. |
 | **I6** | **A restart file is in its reader's order, by construction.** A restart file holds the state of the run's own atoms (`.XV`, `.DM`, `.CG`, `.TSDE`, `.chk`), continued from the run before or gathered from another (a seed's density into the device); every deck of one calculation is written from its one structure, which its description pins (its fingerprint — a structure edited after it was described is refused at prep, [`engines/stages.md`](?doc=engines/stages.md) § 6.3), so the decks that write and read it list the atoms in one order. Nothing compares them *(user, 2026-10-14: a person who edits a calculation's structure between its stages breaks the agreement, and is refused, never accommodated)*. A file that describes another structure — a lead's `.TSHS`, its electrode cell — is that structure's own. |
 | **I7** | **The pair travels whole.** A structure's order record lives in its `.json` beside its `.xyz`, read and written only by the codec, with its atoms. |
 | **I8** | **An editor holds only the user order.** The load route answers a file as it is — a remapped pair, or an engine's own structure file in a reordered run, with its order record attached; an editor's open asks the route to restore (`restore: true`), and the answer says it did (`structure.restored`, info, naming the order in its words — *held atoms first*). The Molbuilder tab's load and append and `molbuilder modify` ask it — `modify`'s agreement says the atom indices count in the user order; a viewer does not — the Results tab shows the engine's order, marked — but the transport report, whose drawing its PDOS selections are named on in the user order, asks it too. |
@@ -373,7 +374,7 @@ Each call's rule, and its callers — nobody else calls it:
    remapped input (I4). What a structure in an order carries is
    `Permutation.recorded` — the record, or none for the identity (I2). The
    keys are named once, in `atom_permutation` (it travels beside a job, so the
-   finish can check a key).
+   run's result writer can check a key).
 2. **Back to the user order.** `restored()` moves every per-atom field and
    every frame's atoms through `atom_order` and clears the field; `info` and
    the `customized` rows are untouched (the relaxation record's fingerprint
@@ -397,8 +398,9 @@ Each call's rule, and its callers — nobody else calls it:
    none, never an identity record built by hand — translate between a
    structure's own index and the user index, either way; the engine's index is
    the atom index map's (§ 5), which knows whether a structure was given to an
-   engine (F2). The callers: the vibration finish (eigenvectors, positions,
-   masses — through `map_rows_to_user_order`, beside the job; its equilibrium
+   engine (F2). The callers: a SIESTA vibration's run's result writer
+   (eigenvectors, positions, masses — through `map_rows_to_user_order`,
+   wherever it runs; its equilibrium
    structure built in the deck's order and `restored()` there, the run door not
    travelling — [`engines/vibration.md`](?doc=engines/vibration.md) § 6.10,
    *The structure, whole*); the transport report's PDOS selections, named in

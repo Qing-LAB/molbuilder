@@ -504,6 +504,14 @@ name = "path"
 request = { json = { path = "{outside_dir}", off = true } }
 
 [[route]]
+rule = "/api/results/rebuild"
+method = "POST"
+[[route.path]]
+where = "json"
+name = "path"
+request = { json = { path = "{outside_dir}" } }
+
+[[route]]
 rule = "/api/results/load"
 method = "GET"
 [[route.path]]

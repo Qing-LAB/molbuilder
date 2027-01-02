@@ -731,6 +731,19 @@ def prepared_here(tmp_path, monkeypatch, activation: str,
     return bundle, latest_attempt(home.dir), home.names
 
 
+def done_files(run: Path, index, *rels) -> None:
+    """Each point of ``index`` at ``rels`` stamped ended with exit 0 and the
+    files it must hold left in its folder of ``run``, as its run leaves a
+    point done; the caller writes the index."""
+    for e in index["points"]:
+        if e["rel"] in rels:
+            e.update(started="t", ended="t", exit=0)
+            for held, _words in e["must_hold"]:
+                place = run / e["rel"] / held
+                place.parent.mkdir(parents=True, exist_ok=True)
+                place.write_text("x\n")
+
+
 def prepared_on_the_target(tmp_path, monkeypatch, env, name: str):
     """FIELD TIER: an H2 SIESTA relaxation prepared on this machine, the
     target -- ``env``, its record as the probe wrote it, written as this

@@ -108,7 +108,7 @@ def test_a_refinement_launched_again_before_it_planned_plans_again(
     said = "; ".join(m.said() for s in plan.submissions for m in s.members)
     assert ("the force constants taken over, planning this stage's calls "
             "again") in said, said
-    assert "its finish alone" not in said, said
+    assert "its end alone" not in said, said
 
 
 def test_a_later_stage_with_raman_off_takes_no_force_constants_over(
@@ -324,7 +324,8 @@ def test_a_refinement_launched_and_not_yet_planned_shows_what_it_will_run(
     vibration-raman.md` § 4, item 2: "`--cold` takes nothing"; § 3.2, *the
     queue*).  The road's CO2 with a refinement on the stretch above
     1280 cm-1, both prepared; `freq` launched, its relaxation and force
-    constants then done (the done door answering so) and the carried CO2's
+    constants then done (its index, their files and the done door saying
+    so) and the carried CO2's
     result laid in its run, where a finished run leaves it; `refine`
     launched once, from it or cold, its run standing as launch wrote it --
     nothing planned -- its `raman-order` putting mode 4 ahead.  THE SILENT
@@ -333,10 +334,11 @@ def test_a_refinement_launched_and_not_yet_planned_shows_what_it_will_run(
     ladder's every run cannot read, the ladder then no longer opening."""
     import shutil
     from conftest import write_machine_record
-    from support.road import SHELL_CARRIED, jobset, prep_groups
+    from support.road import SHELL_CARRIED, done_files, jobset, prep_groups
     from molbuilder import calculation as _calc, data_dir
     from molbuilder.jobset import continuation
     from molbuilder.jobset.runstatus import ladder_view
+    from molbuilder.runpoints import index_path, read_index, write_index
     from molbuilder.runfiles import ROLE_SPECTRA, compose
     from molbuilder.task import of as task_of
     for var in SHELL_CARRIED:
@@ -354,7 +356,12 @@ def test_a_refinement_launched_and_not_yet_planned_shows_what_it_will_run(
     monkeypatch.setattr(continuation, "point_done",
                         lambda calc, stage, prev, folder, pt, names, st=None:
                         (pt.rel in ("relax", "fc"), None))
-    first = _calc.open(bundle).home("freq").dir / "run-0"
+    freq = _calc.open(bundle).home("freq")
+    first = freq.dir / "run-0"
+    index_file = index_path(first, freq.names)
+    index = read_index(index_file)
+    done_files(first, index, "relax", "fc")
+    write_index(index_file, index)
     shutil.copy(data_dir() / "examples" / "vibration-frames-run" / "CO2"
                 / "01_freq" / "run-0" / "CO2.spectra.json",
                 first / compose(task_of(bundle).label, ROLE_SPECTRA))

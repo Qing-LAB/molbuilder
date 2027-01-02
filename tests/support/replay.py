@@ -4,9 +4,9 @@ The monitor and the viewers read a run while it runs, so a test of either
 needs the run's output as it stood at a line and then a little later.  This
 copies a run made on the road (`support/real_runs.py`) into a folder of its
 own, its output written up to a line, with ``grow(to)`` writing on as the
-engine would.  What the monitor itself writes -- its log and its samples --
-and the timing tee, which grows with the output, are left for the replay to
-write.
+engine would.  What the monitor itself writes -- its log, its samples and
+the run's summary with its lock -- and the timing tee, which grows with the
+output, are left for the replay to write.
 
 Used by ``tests/test_monitor_watches_a_live_run_e2e.py`` (a relaxation),
 ``tests/test_the_viewers_follow_a_real_run_e2e.py`` (a relaxation, as the
@@ -36,11 +36,13 @@ def replay(run: Path, tmp_path: Path, upto: int
     ``tmp_path`` with its output written to line ``upto``, the monitor's
     `WatchedRun` of it, and ``grow(to)``, which writes on to line ``to``."""
     from molbuilder import monitor
+    from molbuilder.runfiles import ROLE_SUMMARY, ROLE_SUMMARY_LOCK
     from molbuilder.runs import run_of
     ran = run_of(run)
     there = tmp_path / run.name
     shutil.copytree(run, there, ignore=shutil.ignore_patterns(
-        ran.stdout.name, "*.monitor.log", "*.util.csv", "*.scf-timing.log"))
+        ran.stdout.name, "*.monitor.log", "*.util.csv", "*.scf-timing.log",
+        *(ran.names.name(r) for r in (ROLE_SUMMARY, ROLE_SUMMARY_LOCK))))
     lines = output_lines(run)
     out = there / ran.stdout.name
     out.write_text("".join(lines[:upto]))

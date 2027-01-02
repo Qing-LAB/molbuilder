@@ -7,8 +7,8 @@ ROLE    the file's one reader, :func:`read_eig`: the Fermi level and every
         eigenvalue by spin channel, k-point and band; and
         :meth:`Eig.homo_lumo_gap_ev`, the gap each channel's states leave
         about its Fermi level
-USED-BY the registered parser (`parse.engines.siesta_eig`); an optical call's
-        record step beside the job (`spectra.siesta_vibration`)
+USED-BY the registered parser (`parse.engines.siesta_eig`); the run's
+        plugin `spectrum` (`spectra.siesta_vibration`)
 
 THE FORMAT, as SIESTA writes it and sisl reads it
 (`sisl.io.siesta.eigSileSiesta`): the Fermi level, eV, alone on the first
@@ -35,10 +35,10 @@ import numpy as np
 # TWO WAYS, because this module travels beside the job.
 try:                                        # inside molbuilder
     from . import siesta_grammar as _G
-    from ..errors import FileUnreadable
+    from ..errors import FileCutShort, FileUnreadable
 except ImportError:                         # beside a job, in mb_vibration.pyz
     import siesta_grammar as _G  # type: ignore[no-redef]
-    from errors import FileUnreadable  # type: ignore[no-redef]
+    from errors import FileCutShort, FileUnreadable  # type: ignore[no-redef]
 
 
 @dataclass(frozen=True)
@@ -121,7 +121,7 @@ def read_eig(path) -> Eig:
         while len(got) < per_k:
             line = next(lines, None)
             if line is None:
-                raise FileUnreadable(
+                raise FileCutShort(
                     f"{name}: k-point {k + 1} of {n_k} holds {len(got)} of "
                     f"its {per_k} eigenvalues -- the file was cut short (the "
                     f"SCF stopped while writing it)")

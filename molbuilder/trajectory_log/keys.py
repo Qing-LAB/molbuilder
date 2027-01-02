@@ -10,7 +10,7 @@ ROLE    the words and keys, named once; every producer and reader imports them
         `deck_record`, the Results tab's rows)
 TRAVELS beside every job's monitor (`runwrap.members`: the
         SIESTA grammar reads its echo of these targets with it), beside a
-        PySCF deck (the emitter imports it there) and a vibration finish
+        PySCF deck (the emitter imports it there) and a vibration's steps
         (the deck's record reader does) --
         so nothing but the standard library, on any python 3
         (`run-reports.md` § 2.3).  The log's WRITER, which needs numpy, is

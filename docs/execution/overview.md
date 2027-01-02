@@ -95,6 +95,7 @@ The same calculation, walked from start to end with real commands and output, is
 | name, find or parse a run file | [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.2a, § 6.3 |
 | add or change a persisted file and its schema | [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1; the generated file list [`execution/project-layout.md`](?doc=execution/project-layout.md) § 5 |
 | change what the run script does on the node | [`execution/running-a-job.md`](?doc=execution/running-a-job.md); its blocks [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.6 |
+| do some work after a point, or when a run ends | [`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 3, § 4 |
 | change a rule of the saved history | [`execution/checkpointing.md`](?doc=execution/checkpointing.md) §§ 11–16 |
 
 ---
@@ -110,6 +111,7 @@ The same calculation, walked from start to end with real commands and output, is
 | [`execution/run-identity.md`](?doc=execution/run-identity.md) | contract | the label, the run id, and the restart group |
 | [`execution/running-a-job.md`](?doc=execution/running-a-job.md) | contract | the run script at run time, and a run's states |
 | [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) | contract | one run of many points: its words, operations and states |
+| [`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) | contract | what runs when something happens to a run: the events, the plugins' table, the run's summary and its lock |
 | [`execution/run-reports.md`](?doc=execution/run-reports.md) | contract | the monitor, its events and reports, the channels |
 | [`execution/checkpointing.md`](?doc=execution/checkpointing.md) | guide and contract | saved history: the verbs and panel, when molbuilder saves, the rules |
 | [`execution/scheduler.md`](?doc=execution/scheduler.md) | contract | the queue model, the fit, placement, the header and the send line |

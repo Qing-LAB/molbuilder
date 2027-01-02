@@ -44,7 +44,7 @@ said with its state once (:func:`row_words`).
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, NamedTuple, Optional
 
 import numpy as np
 
@@ -224,39 +224,102 @@ def _varies(stage, prepared) -> Dict[str, Any]:
     return {k: settings.get(k, v) for k, v in own.items()}
 
 
-def stage_results(calc, names) -> "tuple":
+class StageResult(NamedTuple):
+    """ONE STAGE'S NEWEST RESULT, as :func:`stage_results` read it:
+    ``got`` the one answer to *this stage's result*
+    (`continuation.stage_result`, or `stage_shown`: the run, its state, detail and
+    completeness, its reading, and the result's path), ``result`` that file
+    read (`sidecars.spectra.parse_spectra_json`) -- ``None`` where the run
+    holds none, or its file does not read."""
+    stage: str
+    got: Any
+    result: Any = None
+
+
+class StageResults(NamedTuple):
+    """EVERY STAGE'S NEWEST RESULT, read once (:func:`stage_results`):
+    ``loaded`` the stages whose newest run holds their result, each a
+    :class:`StageResult`; ``pending`` and ``failed`` the others, each
+    ``{stage, state, detail}`` with its ``attempt`` where it has one;
+    ``each`` every stage's :class:`StageResult` by its name, a pending or
+    failed stage's too -- what a reader of one stage is handed
+    (`continuation.stage_rows`' ``source``)."""
+    loaded: List[StageResult]
+    pending: List[Dict[str, Any]]
+    failed: List[Dict[str, Any]]
+    each: Dict[str, StageResult]
+
+
+class Shown(NamedTuple):
+    """THE RUN A LOAD SHOWS, read once by the load (`web/spectra.md` § 7):
+    ``reading`` its one reading (`runstatus.run_reading`'s `RunReading`,
+    ``None`` for a run of one), ``path`` its result's file, ``result`` that
+    file read and ``view`` its Raman at the laser asked
+    (`raman.raman_view_of`; ``None`` where none was asked, or given) --
+    handed to :func:`stage_results` and `raman_stages.raman_stages`, used
+    only where the shown run is its stage's newest, never read again."""
+    reading: Any
+    path: Path
+    result: Any
+    view: Any = None
+
+
+def _is(path, other) -> bool:
+    """Whether two paths name one file or folder."""
+    return (path is not None and other is not None
+            and Path(path).resolve() == Path(other).resolve())
+
+
+def stage_results(calc, names, *, shown: Optional[Shown] = None
+                  ) -> StageResults:
     """EACH STAGE'S NEWEST RESULT, ITS RUN'S STATE FIRST, or the words for
     why none -- the one loop the sweep (:func:`collect_sweep`) and the Raman
-    across stages (`spectra.raman_stages`) read a calculation's stages by:
-    ``(loaded, pending, failed)``, ``loaded`` ``[(stage, got, result)]``
-    for each stage of ``names`` whose newest run holds its result -- ``got``
-    the one answer to *this stage's result* (`continuation.stage_result`:
-    the run, its state, detail and completeness, and the result's path),
-    ``result`` that file read (`sidecars.spectra.parse_spectra_json`); a
-    stage with none in ``pending`` -- not prepared, in the ready door's
-    words (`jobset.ready.readiness`), or a run not ended -- or ``failed`` --
-    a run that ended without one, whose state does not read, or whose
-    result does not -- each ``{stage, state, detail}``, with its ``attempt``
-    from the calculation root where it has one, in the words the run door
-    gives (`vibration_frames.no_result_words`)."""
-    from ..jobset.continuation import stage_result
+    across stages (`spectra.raman_stages`) read a calculation's stages by,
+    each stage read once (:class:`StageResults`): for each stage of
+    ``names``, the one answer to *this stage's result*
+    (`continuation.stage_result`; for a load, `stage_shown`), then its
+    result read
+    (`sidecars.spectra.parse_spectra_json`); a stage with none ``pending``
+    -- not prepared, in the ready door's words (`jobset.ready.readiness`),
+    or a run not ended -- or ``failed`` -- a run that ended without one,
+    whose state does not read, or whose result does not -- each ``{stage,
+    state, detail}``, with its ``attempt`` from the calculation root where
+    it has one, in its pair's ``no_result`` sentence
+    (`vibration_frames.no_result_words`).  ``shown`` -- the run a load
+    shows, read once (:class:`Shown`) -- taken for its stage where it is
+    that stage's newest run (`materialize.latest_attempt`): its reading
+    handed to the answer, its result never read again
+    (`engines/vibration-raman.md` § 5, note 2)."""
+    from ..jobset.continuation import stage_result, stage_shown
+    from ..jobset.materialize import latest_attempt
     from ..jobset.ready import readiness
+    from ..kind_table import part_of
     from ..parse.dirs.job import NOT_ENDED_STATES
     from ..runfiles import ROLE_SPECTRA, compose
     from ..sidecars.spectra import SpectraJsonError, parse_spectra_json
-    from ..vibration_frames import no_result_words
     base = Path(calc.base)
-
-    spectrum_name = compose(calc.task.label, ROLE_SPECTRA)
-    loaded: List[tuple] = []
+    task = calc.task
+    why_none = part_of(str(task.calculation), str(task.engine), "no_result")
+    shown_run = (_run_folder(shown.path) if shown is not None else None)
+    spectrum_name = compose(task.label, ROLE_SPECTRA)
+    loaded: List[StageResult] = []
     pending: List[Dict[str, Any]] = []
     failed: List[Dict[str, Any]] = []
+    each: Dict[str, StageResult] = {}
     for name in names:
         # ITS NEWEST RUN'S STATE, THEN ITS RESULT -- the run's own, at its
         # root for a run of points (`engines/vibration-siesta-run.md` § 2)
         # -- through the one answer to *this stage's result*
-        # (`continuation.stage_result`; `running-a-job.md` § 4.2).
-        got = stage_result(calc, name, ROLE_SPECTRA)
+        # (`continuation.stage_result`; `running-a-job.md` § 4.2); the
+        # shown run's reading where it is this stage's newest, and for a
+        # load every other stage's as it is shown.
+        mine = (shown_run is not None
+                and _is(latest_attempt(calc.home(name).dir), shown_run))
+        got = (stage_result(calc, name, ROLE_SPECTRA) if shown is None else
+               stage_shown(calc, name, ROLE_SPECTRA, reading=(
+                   shown.reading.reading if mine
+                   and shown.reading is not None else None)))
+        each[name] = StageResult(name, got)
         if got.run is None:
             # NOT PREPARED, in the ready door's words: ready, and what it
             # takes, or waiting, and what for (`jobset.ready`).
@@ -266,29 +329,39 @@ def stage_results(calc, names) -> "tuple":
             continue
         attempt = got.run
         if got.path is None:
-            # NO RESULT, in the one sentence for a run that holds no
+            # NO RESULT, in its pair's one sentence for a run that holds no
             # vibration result, naming the run and saying the state it was
-            # read in (`vibration_frames.no_result_words`): its finish
-            # writes it, it ended without one, or its state cannot be read.
+            # read in, and its way on (the kind table's ``no_result``).
             # Not ended is pending; any other -- ended, or unreadable --
             # failed.
             entry = {"stage": name, "attempt": rel_to(base, attempt),
                      "state": got.state,
-                     "detail": no_result_words(calc, attempt, got.state,
-                                               got.detail)}
+                     "detail": (why_none(calc, got) if why_none is not None
+                                else got.detail)}
             (pending if got.state in NOT_ENDED_STATES else failed).append(
                 entry)
             continue
         try:
-            res = parse_spectra_json(got.path)
+            res = (shown.result if mine and _is(got.path, shown.path)
+                   else parse_spectra_json(got.path))
         except SpectraJsonError as exc:
             failed.append({"stage": name, "attempt": rel_to(base, attempt),
                            "state": "unreadable",
                            "detail": f"{spectrum_name} could not be read: "
                                      f"{exc}"})
             continue
-        loaded.append((name, got, res))
-    return loaded, pending, failed
+        each[name] = StageResult(name, got, res)
+        loaded.append(each[name])
+    return StageResults(loaded, pending, failed, each)
+
+
+def _run_folder(path) -> Optional[Path]:
+    """The run folder the file at ``path`` lies in (`calcdirs.Where`'s
+    ``run_folder``), or ``None``."""
+    from ..calcdirs import where
+    p = Path(path)
+    run = where(p if p.is_dir() else p.parent).run_folder
+    return Path(run) if run is not None else None
 
 
 def collect_sweep(calc, *,
@@ -337,7 +410,7 @@ def collect_sweep(calc, *,
 
     stages: List[Dict[str, Any]] = []
     loaded = []
-    got_all, pending, failed = stage_results(calc, names)
+    got_all, pending, failed, _each = stage_results(calc, names)
     for name, got, res in got_all:
         attempt, spectrum = got.run, got.path
         meta = dict(res.engine_metadata or {})
@@ -467,7 +540,7 @@ def collect_sweep(calc, *,
                           f"force-constant deck and output beside its "
                           f"{fc_file.name}")
         try:
-            fc = read_force_constant_run(call.deck, call.stdout).fc
+            fc = read_force_constant_run(call.deck).fc
             return (hessian_from_fc(fc, displaced)
                     / EV_PER_ANG2_TO_HARTREE_PER_BOHR2), None
         except (ParseError, OSError, ValueError) as exc:

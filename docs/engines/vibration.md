@@ -211,7 +211,8 @@ removed motions, the force constants, in the user order (`result_modes`,
 § 4.5). The PySCF script imports that assembly from `mb_pyscf.pyz` — a zip
 of molbuilder's own modules that travels beside the script, since
 molbuilder is not installed where the script runs (§ 4) — and the SIESTA
-job's own last step calls it beside the run (§ 5.5). There is no second
+run's result writer calls it wherever it runs (§ 5.5;
+[`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8). There is no second
 path (R1–R4).
 
 ### 1.4 The smallest example, with real numbers
@@ -285,10 +286,11 @@ flowchart TB
     direction TB
     RP["PySCF script: relax (unless stated relaxed) →<br/>equilibrium SCF → Hessian and modes →<br/>infrared and Raman → the probe's nodes"]
     R1["SIESTA relax call<br/>(unless stated relaxed)"] --> R2["fc call, then molbuilder's step after it:<br/>the modes written, the optical calls planned"]
-    R2 --> R3["optical calls<br/>at ±δQ along each mode on"] --> R4["molbuilder's last step:<br/>the result written final"]
-    OUT["&lt;label&gt;.spectra.json and .spectra.nc<br/>on SIESTA also &lt;label&gt;.optical.nc"]
+    R2 --> R3["optical calls<br/>at ±δQ along each mode on"] --> R4["the run's end"]
+    OUT["&lt;label&gt;.spectra.json and .spectra.nc<br/>on SIESTA also &lt;label&gt;.optical.nc,<br/>by the run's result writer as the run stands"]
     RP --> OUT
     R2 --> OUT
+    R3 --> OUT
     R4 --> OUT
   end
   subgraph WAYS["4 · The ways out"]
@@ -307,9 +309,8 @@ flowchart TB
   OUT --> FS
 ```
 
-On SIESTA the result is written twice by molbuilder's own steps inside the
-job: first right after the force-constant call, with the modes, and again,
-final, once no call is left to run (§ 5.5; [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3); the PySCF
+On SIESTA the run's result writer writes the result as the run stands,
+when [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8 says; the PySCF
 script writes it after every phase (§ 4.9).
 
 A terminal walks the same road without the browser — here for a structure
@@ -374,7 +375,7 @@ unrelaxed is off by a tenth of its frequency, while two relaxation
 tolerances differ by two wavenumbers (§ 9 holds the measurement).
 
 **How the tool answers the ticked box with numbers**: PySCF's script checks
-the forces at the input geometry (§ 4.3); on SIESTA the job's last step
+the forces at the input geometry (§ 4.3); on SIESTA the run's result writer ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8)
 reads the forces SIESTA evaluated at the force-constant run's first,
 undisplaced step (§ 5.5) — both by the one rule of § 4.3, against the
 template's own force tolerance; both write the number and the verdict into
@@ -456,8 +457,8 @@ tool does about it:
   at the reference geometry, against this calculation's tolerance (§ 5.5);
 - **the force itself does not enter the force constants**: SIESTA
   subtracts the unmoved reference step's forces from every nudge's
-  (`Src/ofc.f90`), and the job's last step averages the two sides of each
-  nudge (§ 5.5). What it does change, where the curvature is taken, is
+  (`Src/ofc.f90`), and the run's result writer averages the two sides of
+  each nudge (§ 5.5). What it does change, where the curvature is taken, is
   [`science/relaxation-to-spectrum.md`](?doc=science/relaxation-to-spectrum.md) § 5.1–§ 5.2;
 - **a frame set for transport** — the geometries a transport calculation
   computes at, one per frame — starts from frame 0, the geometry as given
@@ -640,7 +641,7 @@ some exist on one engine only; the form says which:
 | `raman_modes` | both | *Raman for*: `all` every mode, `range` the modes whose frequency lies in `raman_freq_min_cm1`–`raman_freq_max_cm1` — SIESTA's optical calls (`select_modes`); on PySCF nothing, its sweep gives every mode | `all` | live while `compute_raman` is on (`active_when`); a range is the one choice that can be made before the run, since a chemist knows where the bands are — no list of mode numbers, before there are modes to number. molbuilder does not pick Raman modes from a finished spectrum, nor leave out the modes symmetry forbids. `range` with neither bound is refused at prep, a range stated nowhere; on PySCF `range` is said to narrow nothing |
 | `raman_freq_min_cm1` · `raman_freq_max_cm1` | both | the range `range` keeps, either bound blank for none | unset | live under `range` with Raman on; with Raman on and a range asked, a minimum above the maximum is refused at prep — two ends that conflict |
 | `compute_ir` | both | PySCF: `COMPUTE_IR` — dipole derivatives (§ 4.6). SIESTA: every atom's Hirshfeld and Voronoi charge at every force-constant step (`Charge.Hirshfeld`, `Charge.Voronoi`), from which the free atoms' infrared is derived after the run (§ 5.10 ②) | `true` | on PySCF nearly free when it is the only strength asked for and no atom is held, otherwise its own dipole sweep or the Raman sweep's; on SIESTA a grid integration per step, no extra SCF |
-| `temperature_K` | both | the thermochemistry's temperature (§ 4.7): `THERMO_T_K` in the PySCF deck; on SIESTA the deck's `vibration` block, which the finish sums at (§ 5.3, § 5.5) | 298.15 K | greater than 0 by rule, on both engines — PySCF's thermochemistry divides by kT, and what 0 K would leave on the harmonic sums, the zero-point energy, every record carries at any temperature ([`engines/template.md`](?doc=engines/template.md) § 5.3) |
+| `temperature_K` | both | the thermochemistry's temperature (§ 4.7): `THERMO_T_K` in the PySCF deck; on SIESTA the deck's `vibration` block, which the run's result writer sums at (§ 5.3, § 5.5) | 298.15 K | greater than 0 by rule, on both engines — PySCF's thermochemistry divides by kT, and what 0 K would leave on the harmonic sums, the zero-point energy, every record carries at any temperature ([`engines/template.md`](?doc=engines/template.md) § 5.3) |
 | `pressure_atm` | pyscf | `THERMO_P_ATM` — the pressure of the gas-phase translational term, which only the full RRHO regime has (PySCF, nothing held; § 4.7) | 1 atm | not on SIESTA's form: no SIESTA result has a translational term for it to enter. With atoms held it enters nothing either, and a value the person stated is **warned about**, whatever it holds — kept on the form, so the form's shape does not follow the structure; greater than 0 by rule — its entropy takes a logarithm of kT/P ([`engines/template.md`](?doc=engines/template.md) § 5.3) |
 | `probe_temperature_K` | pyscf | `PROBE_TEMPERATURE_K` — the temperature of the thermal state whose nodes the probe computes at (§ 4.8, [`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4) | 298.15 K | from 0 to 5000 K: at 0 K the state is the zero-point motion |
 | `probe_nodes` | pyscf | `PROBE_NODES` — how many **nodes** the probe computes at: the geometries along a mode, placed by its thermal state's own rule, where the probe runs an SCF (§ 4.8) | 3 | 3, 5 or 7 — the counts a mode's frame set offers too, one list in the code (`OFFERED_NODES`); what each costs per mode is § 4.8's |
@@ -650,7 +651,7 @@ some exist on one engine only; the form says which:
 | `es_n_homo_below` · `es_n_lumo_above` | pyscf | the orbital window recorded at each node | 5 · 5 | record size, not cost |
 | `net_charge` | both | `NetCharge` / `gto.M(charge=)` | auto | shared with every kind; resolved once by the electronic state (a stated value wins, 0 included; else the charge of the run the structure came out of; else the phosphate rule — one negative charge per nucleic-acid backbone phosphate, [`model/chemistry.md`](?doc=model/chemistry.md); [`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md) § 2a) |
 | `fc_displacement` | siesta | `FC.Displacement` — the nudge of the force-constant run (§ 5.3) | 0.04 Bohr (0.0212 Å) | range 0.005–0.2 Bohr; smaller pushes the force difference toward the SCF noise floor, larger picks up anharmonic terms; greater than 0 by rule — SIESTA divides each force difference by it (`ofc.f90`, [`engines/template.md`](?doc=engines/template.md) § 5.3) |
-| `relax_type` · `relax_steps` · `relax_force_tol` · `relax_max_displ` | siesta | the `relax` call's driver, step cap, force tolerance and largest step ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 9) — the same items the optimization kind shows; the driver offers the three relaxers only, CG · Broyden · FIRE (`offered`, [`engines/template.md`](?doc=engines/template.md) § 6.3a): `none` relaxes nothing | the kind's **recommended** values are the tight tier: Broyden, 100 steps, **0.01 eV/Å**, 0.02 Å (`recommended = { vibration = … }` in the catalogue, [`engines/template.md`](?doc=engines/template.md) § 6.3a) | editable like every other item; the tolerance is also the yardstick the job's last step judges the reference geometry by (§ 5.5) |
+| `relax_type` · `relax_steps` · `relax_force_tol` · `relax_max_displ` | siesta | the `relax` call's driver, step cap, force tolerance and largest step ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 9) — the same items the optimization kind shows; the driver offers the three relaxers only, CG · Broyden · FIRE (`offered`, [`engines/template.md`](?doc=engines/template.md) § 6.3a): `none` relaxes nothing | the kind's **recommended** values are the tight tier: Broyden, 100 steps, **0.01 eV/Å**, 0.02 Å (`recommended = { vibration = … }` in the catalogue, [`engines/template.md`](?doc=engines/template.md) § 6.3a) | editable like every other item; the tolerance is also the yardstick the run's result writer judges the reference geometry by (§ 5.5) |
 | `write_hs` | siesta | `SaveHS` — every call's `<label>.HSX`, the Hamiltonian and overlap at the end of each SCF | the kind's **recommended** value is **off** (`recommended = { vibration = false }`); SIESTA's own and every other kind's is on | nothing of a vibration reads an `.HSX`: the force-constant call's holds the last geometry it nudged (SIESTA writes it after every step, `final_H_f_stress.F`), an optical call's a structure pushed along a mode — 53 MB a call on a 312-atom gold junction, 6.4 GB over 121 optical calls, which a warm relaunch copies again ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6). On, the relax call's is the relaxed structure's, for bands or DOS without another SCF |
 | `geom_gmax` · `geom_grms` · `geom_dmax` · `geom_drms` · `geom_etol` · `geom_max_steps` | pyscf | Phase 0's geomeTRIC criteria (§ 4.2) — the optimization kind's own items | the kind's **recommended** values are the tight tier: `geom_gmax` **2·10⁻⁴ Eh/Bohr** (0.010 eV/Å), `geom_grms` 1·10⁻⁴, `geom_dmax` 1·10⁻³ Å, `geom_drms` 5·10⁻⁴ Å, `geom_etol` 1·10⁻⁶ Eh, 100 steps | the general default stays the medium tier for an optimization; the vibration kind recommends tight because a frequency deserves a real stationary point |
 
@@ -928,7 +929,7 @@ HESS, DMU_DR, IR_ROUTE = dipole_derivatives(mf_for_hess, FREE_ATOM_IDXS,
 state['hessian_scope'] = HESSIAN_SCOPE
 modes = result_modes(HESS, MASSES_AMU, COORDS_EQ_ANG, FROZEN_ATOM_IDXS, axis_kind,
                      species=ELEMENTS)
-                                   # the one path and the steps after it, the SIESTA finish's too (§ 4.5);
+                                   # the one path and the steps after it, the SIESTA writer's too (§ 4.5);
                                    # cell= is optional and omitted: an isolated molecule; the labels
                                    # as PySCF is handed them, for the degenerate sets
 state['modes'], state['removed_motions'] = modes.modes, modes.removed_motions
@@ -1073,7 +1074,7 @@ component **over the free atoms** against the template's own `geom_gmax` —
 2·10⁻⁴ Eh/Bohr at the kind's recommendation; within it when it is at most
 that. It is the one rule both routes judge by (§ 2.2), one function
 (`spectra.results.judged_force`, imported from `mb_pyscf.pyz`, which the
-relaxation's every step asks too): SIESTA's finish judges the same quantity
+relaxation's every step asks too): SIESTA's run's result writer judges the same quantity
 against `relax_force_tol` (§ 5.5). Above it, the run warns in the words
 both routes say it in (`results.not_stationary_words`: the force and the
 criterion, each in Eₕ/bohr as every page spells it, `units.UNIT_ON_A_PAGE`
@@ -1087,7 +1088,7 @@ minimum, and will be off*), says it carries on, and names the way on
   `max_force_all_atoms_eh_bohr`, the same over every atom;
 - `relaxation.converged`, the verdict: the judged force within this
   calculation's criterion. The relaxation phase sets the same keys from the
-  forces at the geometry it reached (§ 4.2), and SIESTA's finish from its
+  forces at the geometry it reached (§ 4.2), and SIESTA's run's result writer from its
   reference step (§ 5.5), so each means one thing on every route.
 
 **Why the free atoms alone**: a held atom keeps the force that holds it in
@@ -1224,7 +1225,7 @@ the SIESTA route (§ 5.7).
 ### 4.5 The one harmonic path
 
 `spectra/normal_modes.py::vibrational_modes(hessian, masses, positions, held, axis_kind, cell)`
-— run inside the PySCF script from `mb_pyscf.pyz` and beside the run by the SIESTA finish (§ 5.5),
+— run inside the PySCF script from `mb_pyscf.pyz` and beside the run by the SIESTA run's result writer (§ 5.5),
 both through the one assembly below —
 is the only place modes are made. In order: take the free–free block; divide
 by $\sqrt{m_i m_j}$ per 3×3; build the surviving whole-body motions with
@@ -1248,7 +1249,7 @@ rows of a result's modes, removed motions and force constants (the assembly
 below); the PySCF script's mask of the held atoms (`_emit_frozen_mask`,
 § 4.1), whose list its Hessian,
 infrared and Raman derivatives are taken over, so each derivative's rows
-meet the modes' rows atom for atom; the SIESTA finish's analysis (§ 5.5);
+meet the modes' rows atom for atom; the SIESTA run's result writer's analysis (§ 5.5);
 and, before a SIESTA run, the held-first sort's free tail and the
 force-constant deck's `FC.First`..`FC.Last` (§ 5.2, § 5.3). No caller on
 the vibration path lists the free atoms itself.
@@ -1264,7 +1265,7 @@ one a vibration's geometry is judged
 by (`results.judged_force`, § 4.3, § 5.5). It is written twice, a step's
 frame there and a force table here, because the record reader falls back to
 the engine's own `Max` lines where a step's block is cut short and travels
-in the SIESTA finish's bundle alone, while the judge travels in both.
+in the SIESTA steps' bundle alone, while the judge travels in both.
 
 Conventions that must not fork: isotope-averaged masses, stated once
 (`chemistry.atomic_mass` at prep, written into the deck and the result — I3,
@@ -1317,15 +1318,15 @@ return ResultModes(modes, removed_motions, hessian_eh_per_bohr2, free_atom_idxs,
 The first three fields and the last are what each route stores, under the
 result's own keys (§ 6.2). The fourth, `free_atom_idxs` — the free atoms'
 user indices, ascending, which the rows of the modes, the removed motions
-and the force constants follow — is the SIESTA finish's to store; the PySCF
+and the force constants follow — is the SIESTA run's result writer's to store; the PySCF
 script states the same list from its first write, its mask of the held atoms asking
 the same function (`free_atoms`, above). The fifth and sixth are what the
 PySCF script reads after it — the eigenvalues, whose signed square roots
 its full RRHO takes (§ 4.7), and the canonical modes as one array, which
 its infrared and Raman project onto (§ 4.6). The PySCF script's Phase 2,
 once its Hessian is computed (§ 4.4), is this one call, imported from
-`mb_pyscf.pyz`, and the writes of the four it stores; the SIESTA finish's
-analysis calls it beside the job (§ 5.5).
+`mb_pyscf.pyz`, and the writes of the four it stores; the SIESTA run's
+result writer calls it wherever it runs (§ 5.5).
 Neither route assembles a mode, the removed motions or the force constants
 itself.
 
@@ -1498,7 +1499,7 @@ does not depend on the order the atoms are listed in — listing them in
 another order permutes the block's rows and columns, the masses and the
 geometry, and gives the same frequencies and the same pattern on each atom
 up to its sign, which the rule above then fixes in the user order — so the
-block a SIESTA finish diagonalised in its held-first order (§ 5.2) and the
+block a SIESTA run's result writer diagonalised in its held-first order (§ 5.2) and the
 same block put back in the user order give one set of modes, signs
 included.
 
@@ -1968,7 +1969,7 @@ stateDiagram-v2
 | `phase_relaxation` | geomeTRIC steps, the step count and largest force ticking | the box `already_relaxed` is ticked, on both engines — nothing relaxed here | `complete` when the run's `relax` call ran, its record giving `n_steps` |
 | `phase_frequencies` | from the equilibrium SCF to the end of the harmonic analysis (Phases 1–2) | never | `complete`: the `fc` call and its analysis |
 | `phase_ir` | the Raman sweep, which carries the dipole, or the dipole sweep alone | no infrared was asked (`compute_ir` off, on both engines) | `complete` once the run's charges are stored ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8) |
-| `phase_raman` | the polarizability sweep | no Raman was asked (`compute_raman` off, on both engines) | `empty` while the optical calls run, `complete` once the finish holds them all ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8) |
+| `phase_raman` | the polarizability sweep | no Raman was asked (`compute_raman` off, on both engines) | at every write of the run's result writer, by its one rule ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8, *The Raman phase*) |
 | `phase_es` | the probe, its per-mode entries filling in one at a time | `es_mode_selection = skip`, and always on SIESTA | — |
 
 **Three values, each a fact of the file**: `not requested` — the description
@@ -1988,16 +1989,20 @@ would there be two truths?")*: it is the run's state
 what the result holds. While the run is `running`, the phase underway is the
 first step of the order above whose asked phases the result does not hold
 yet — Phase 3's sweep one step, its Raman and the infrared it carries underway
-together — and the phases after it are still to come. A run in any other
-state has no phase underway: a run stopped mid-phase leaves that phase
-`empty`, and its state says it has ended.
+together — and the phases after it are still to come. **A `queued` run**
+— one whose result its launch wrote before its job started
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8) — has no phase underway, and
+each phase it does not hold is still to come. A run in any other state has
+no phase underway: a run stopped mid-phase leaves that phase `empty`, and
+its state says it has ended.
 
 **One door answers it** *(the person, 2026-12-31: "One shared function")*:
 `spectra.results.phases_of(result, run_state)` → `Phases`, each phase's
 **standing** — `held` (its flag `complete` or `not requested`), `underway`,
-`to come` (its run running, a step after the one underway), or `not held`
-(its run not running — stopped or ended short of it, or no run's state
-handed: no *yet* is said of it) — the order (`PHASE_STEPS`, the table's) and
+`to come` (its run running, a step after the one underway; or its run
+`queued`, every phase it does not hold), or `not held` (its run neither —
+stopped or ended short of it, or no run's state handed: no *yet* is said of
+it) — the order (`PHASE_STEPS`, the table's) and
 the flags read from the result, `run_state` the run's state as its door
 answers it (`runstatus.run_answer`'s `state`, `continuation.RunResult.state`;
 `None`, none handed). The relaxation has no case of its own: both writers
@@ -2046,7 +2051,7 @@ Two moments write it, and each writes only what it knows:
 
 - **before the result exists**, one composer per engine says what is done:
   PySCF's at `prep` (`render_methods_md`), shipped in the script's header and
-  copied into the result; SIESTA's by the job's last step, once the run has
+  copied into the result; SIESTA's by the run's result writer ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8), once the run has
   said its version, how many motions it removed and which charges it
   printed (`siesta_methods_text`, § 5.5), and the Raman route's sentence
   (`with_siesta_raman_route`,
@@ -2123,7 +2128,7 @@ cites, and the sentence the load adds for the infrared route that ran:
 
 ---
 
-## 5. The SIESTA route — force constants, a sorted copy, and the job's own finish
+## 5. The SIESTA route — force constants, a sorted copy, and the run's own result
 
 ### 5.1 What SIESTA does
 
@@ -2178,8 +2183,8 @@ free atoms would spend exactly the compute holding atoms saves:
   block (the sort, the record and the bijection check:
   [`model/atom-index.md`](?doc=model/atom-index.md) § 3, § 4); the free range is the tail,
   `FC.First = n_held + 1`, `FC.Last = N`;
-- the job's last step (§ 5.5) reads the record from its own deck beside the
-  job and puts every per-atom row back in the **user order** through the
+- the run's result writer (§ 5.5) reads the record from the run's own deck,
+  wherever it runs, and puts every per-atom row back in the **user order** through the
   record's own methods: **the user order never reaches the engine and the
   sorted order never reaches a person.** A deck stating no record is in the
   user order.
@@ -2286,8 +2291,8 @@ to 10⁻⁶ e, positive where electrons left the atom (SIESTA 5.4.2 `grdsam.F`,
 Written by the force-constant block as its own text, beside the run type;
 with *Compute IR* off the block writes neither and says so in one comment —
 SIESTA then computes no Hirshfeld or Voronoi population (`read_options.F90`)
-— and the result's infrared is *not requested*. The finish reads which were
-asked from the deck's own two lines, and a partition asked whose charges the
+— and the result's infrared is *not requested*. The run's result writer reads which
+were asked from the deck's own two lines, and a partition asked whose charges the
 output does not print is refused by name. What reads them is § 5.10 ②, and
 what they give, [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 § 2.
@@ -2303,8 +2308,8 @@ broadening. At its end it carries molbuilder's record blocks — comment blocks 
 and molbuilder reads back, each between `BEGIN` and `END` lines: every deck's
 (its provenance, its atom metadata with the order record, its
 **engine-offset** block with the box and which axes repeat), and one only
-this kind's deck carries, the **`vibration` block** — what the job's last
-step (§ 5.5) needs and no SIESTA keyword states. The carried CO₂'s, as it
+this kind's deck carries, the **`vibration` block** — what the run's
+result writer (§ 5.5) needs and no SIESTA keyword states. The carried CO₂'s, as it
 holds it (the version that prepared it left out):
 
 ```text
@@ -2329,7 +2334,7 @@ holds it (the version that prepared it left out):
 | key | what it states |
 |---|---|
 | `stage` | the stage's name → the result's `config.stage` |
-| `force_criterion_ev_ang`, `force_criterion_from` | the force tolerance the reference geometry is judged against, and the setting it was taken from: `prep` resolves it and writes it here, so the finish reads it rather than working it out again (§ 5.5) |
+| `force_criterion_ev_ang`, `force_criterion_from` | the force tolerance the reference geometry is judged against, and the setting it was taken from: `prep` resolves it and writes it here, so the run's result writer reads it rather than working it out again (§ 5.5) |
 | `already_relaxed` | the person's statement, as made (§ 2.2) |
 | `temperature_K` | the thermochemistry's temperature (§ 4.7) |
 | `masses_amu` | every atom's mass, in the deck's order — here C first (§ 7's I3) |
@@ -2340,7 +2345,7 @@ holds it (the version that prepared it left out):
 **The relaxation is not in the block.** The `relax` call's record, and the
 stage whose `relax` call it is — this one, or in a displacement sweep the
 first stage, whose call this one took over (§ 5.9) — are written by the
-record step after that call into the run's index; the finish copies them
+record step after that call into the run's index; the run's result writer copies them
 into the result ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3) and names the stage in its remedy (§ 5.5).
 
 The step after the force-constant call applies `raman`: it picks the modes
@@ -2349,8 +2354,10 @@ what was applied. It reads the block as `prep` wrote it beside the step's
 own bundle: one prep writes both, and the run carries both ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 2 and § 4). The block is written
 from the deck's specification when `prep` renders it, and read back by
 `deck_record.extract_vibration_record`, beside the engine-offset block's
-reader; the specification also names the job's last step, which `prep`
-copies onto the stage's job (`Job.finish`).
+reader; the specification also names the bundle of the run's steps — the
+run's result writer among them — which `prep` marks the stage's job with
+(`Job.finish`, the bundle each call's run script runs its steps from,
+§ 5.5).
 
 **The start state is stated where it is read.**
 
@@ -2407,7 +2414,7 @@ $1 + 6\,n_{\mathrm{free}}$ force evaluations (§ 5.7 counts what they cost). Wha
 | `<label>.FCC` | the same with the held atoms' force rows zeroed (SIESTA's "constrained" variant) | the free block is identical, so the reader takes `.FC` and slices |
 | `<label>.XV` | the **last displaced** geometry, not the input | the last free atom `FC.Displacement` off along z |
 | `<label>.DM`, the usual outputs | the reference (undisplaced) step's density (`save_density_matrix.F90` writes it at the first step only), the `.out` with the version line and, with *Compute IR* on, the charges SIESTA prints at every step (§ 5.3) | |
-| `<label>.spectra.json` | **the result**, at the run's root (`run-<n>/`), not in this call's folder: written by the step after this call and again by the job's last step (§ 5.5; [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3) | |
+| `<label>.spectra.json` | **the result**, at the run's root (`run-<n>/`), not in this call's folder: written by the run's result writer once the force constants are in hand (§ 5.5; [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8) | |
 
 **What a stopped run leaves.** SIESTA writes a displacement's rows as soon as
 its SCF ends, and closes the file (`ofc.f90`): whenever the run stops — at
@@ -2431,49 +2438,44 @@ step itself, never whether a result was written. Which steps those are, and
 what each writes, is [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3; whether the run computed its modes is
 the run's state, read over its calls ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 7).
 
-### 5.5 The finish — the job derives its own modes
+### 5.5 The run's result writer — each run derives its own modes
 
 **A vibration calculation ends with its result, on both engines**: the
 job that computes the modes writes them, and no step after it is needed.
 PySCF's script writes `<label>.spectra.json` itself. A SIESTA vibration's
-job walks its run of calls ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)) and derives the modes in two steps of
-its own, run with the job's own Python beside SIESTA — what each runs and
-when is [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3:
-
-- **the record step after the force-constant call** — *the finish's
-  analysis*: it reads what the call left and the deck that ran it, derives
-  the modes through the one harmonic path the PySCF script uses too
-  (§ 4.5), and writes `<label>.spectra.json` at the run's root;
-- **the finish step**, which writes the result again, final, once no call
-  is left to run.
-
-This section calls the two together **the finish**.
+job walks its run of calls ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)) and writes its result through
+**the run's result writer**, run with the job's own Python beside SIESTA —
+when it runs is [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8: it reads what the
+run's force-constant call left and the deck that ran it, derives the modes
+through the one harmonic path the PySCF script uses too (§ 4.5), and
+writes the run's result as it stands at the run's root —
+`<label>.spectra.json`, its `.spectra.nc` and the optical data file.
 
 `jobset summarize` derives no vibration's result: it only summarizes
 results that exist — here, the force-constant stages of a displacement
 sweep (§ 5.9), and the Raman across the *Refine Raman* stages at a laser
 ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7).
 
-**A failed finish is the job's failure** — a force-constant run without its
-spectrum has not finished:
+**A result that could not be written is not a failed calculation.** The
+run's state is its calls' alone
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 7); the failure is logged and said in
+the run's summary, the writer's next moment tries again, and after the last
+one `jobset consolidate` writes it, with no launch.
 
-- the run script records the finish's exit status in `<stem>.concluded`,
-  naming the failed finish, and exits with it;
-- the session log holds the error;
-- `run_status` reads the job as **failed**, although SIESTA's output ended
-  ([`execution/project-layout.md`](?doc=execution/project-layout.md)
-  § 1.6.3).
-
-While the finish works, and if the job is stopped inside it, the state says
-so too: an ended output with no marker yet, beside the session log's
-`finish started:` line, reads **running**, and **failed** once the monitor
-saw the process go
+**A call's own step is the call's**: a plan or record step that fails makes
+its call failed. The run script records the step's exit status in
+`<stem>.concluded`, naming it, and exits with it; the session log holds the
+error; `run_status` reads the call as **failed**, although SIESTA's output
+ended ([`execution/project-layout.md`](?doc=execution/project-layout.md)
+§ 1.6.3). While the step works, and if the job is stopped inside it, an
+ended output with no marker yet, beside the session log's `finish started:`
+line, reads **running**, and **failed** once the monitor saw the process go
 ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2).
 
 **It is checked before the run is paid for.** Once the job's Python is
 checked and before SIESTA starts, the run script asks the bundle whether it
 loads on that Python — `"$_mb_py" -I "$_mb_programs/mb_vibration.pyz" loads`, which imports
-the finish with numpy and netCDF4 (§ 6.10, part 6). A job environment that
+the run's result writer with numpy and netCDF4 (§ 6.10, part 6). A job environment that
 cannot run it stops there, with a marker saying so
 (`rc=1 at …; finish cannot load (mb_vibration.pyz)`): the run reads failed,
 before any SIESTA time is spent. A dry run (`jobset launch --dry-run`, which
@@ -2487,7 +2489,7 @@ works out on the host is guessed at on the compute node.
 |---|---|---|
 | `SystemLabel`; the species (atomic number per label); the atoms in the deck's order (held first, § 5.2); `FC.First` / `FC.Last`, the atoms the run nudged, read through the one function for engine numbering (`engine_atom_index`). The held atoms are the rest — in the held-first copy, exactly the set `Geometry.Constraints` names (§ 7's I6). A range that is not the trailing run of atoms is refused | the deck — of a call continued over runs, each run's its own; the call's range is its first run's `FC.First` to `FC.Last` ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6) | the fdf reader, `parse/fdf.py` |
 | which axes of the box repeat — which whole-body turns survive (R3) — and the box the run had | the deck's engine-offset block | the block's one reader, `deck_record.extract_engine_offset`; the box it states through `deck_record.engine_box_in`, and applied to the result's structure by the structure's one rule, `Structure.in_engine_box` |
-| the tolerance the reference geometry was relaxed to (*What the finish judges*, below); the person's statement, `already_relaxed`; the thermochemistry's temperature, `temperature_K`; the stage's name; the molbuilder that prepared the deck | the deck's `vibration` block, written by `prep` | its reader beside that one, `deck_record.extract_vibration_record` |
+| the tolerance the reference geometry was relaxed to (*What the run's result writer judges*, below); the person's statement, `already_relaxed`; the thermochemistry's temperature, `temperature_K`; the stage's name; the molbuilder that prepared the deck | the deck's `vibration` block, written by `prep` | its reader beside that one, `deck_record.extract_vibration_record` |
 | the force constants | `<label>.FC` — of a call continued over runs, each run's for the atoms it gives, a stopped run's read to its whole atoms (§ 5.4) | `parse/engines/siesta_fc.py` |
 | the reference geometry and its forces (FC step 0); SIESTA's version; with *Compute IR* on, every step's charges | the run's output — of a call continued over runs, the reference from the first of its runs that gives an atom, each movement's charges from the run that gave its atom | SIESTA's one reading pass, `siesta_reader` |
 | the order back to the user order | the deck's atom-metadata block, its `atom_order` — none for a deck in the user order ([`model/atom-index.md`](?doc=model/atom-index.md) § 4.2, I2, I5) | the block's reader and the structure module's read of its order record, `deck_record.extract_atom_metadata` and `structure.order_record_in` |
@@ -2495,44 +2497,70 @@ works out on the host is guessed at on the compute node.
 
 **A force-constant call continued over runs is read whole** by this
 reader, `read_force_constant_run`, which asks the call's parts ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6) — for every reader of the force constants: the record step after
-the call, the optical calls' record steps, this finish, the finish by hand
-and the displacement sweep alike. The deck's `vibration` block is read from
+the call, which plans the optical calls; the run's result writer, once the
+call is done; and the displacement sweep alike. The deck's `vibration` block is read from
 the call's last run's deck; the result's `config.deck` cites its first
 run's, whose range is the call's.
 
-**When the finish fails**, the session log names the reason and the run
-reads failed. Then — the commands written for a calculation
-`P/spectrum/CO2` (paths from the projects folder):
+**`consolidate` — the run's result written from the run's own files.** The
+verb is the framework's, every kind's — its home, and the definite rule of
+when a run needs it, are
+[`execution/job-system.md`](?doc=execution/job-system.md) § 5.3; for a SIESTA
+vibration it runs the pair's `spectrum` plugin
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8), on the machine
+the calculation's folder is on, with this release's code in molbuilder's
+own process — never the job's copied bundle, and none of the job's
+environment needed:
 
-1. **Fix the cause** — most often the job's environment, which needs numpy
-   and netCDF4.
-2. **To finish the run**, launch the stage again warm: every call is taken
-   over and the run's finish runs alone, in seconds, no call computed again
-   ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6;
-   [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 17);
-   the run reads finished once its finish succeeds:
+```bash
+molbuilder jobset consolidate --stage freq --bundle P/spectrum/CO2
+```
 
-   ```bash
-   molbuilder jobset launch task --bundle P/spectrum/CO2 \
-       --stage freq --mode direct --yes
-   ```
+It writes the stage's newest run's result at that run's root from the
+run's own calls — where no job still keeps it
+([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 6) — wherever its force
+constants are in hand; no call's file is changed, moved or deleted, and
+nothing is written beside a call's deck. Where the force constants are
+not in hand it writes nothing and says so, in the words the stage's folder
+says it (the pair's `no_result`, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1).
 
-3. **To see the spectrum at once**, run the analysis by hand in the
-   force-constant call's folder, the job's environment active, with that
-   environment's own Python:
+*A worked case* *(the person, 2026-12-31: "you need (1) correct framework
+done, (2) correct way to fucking clean this shit up for done jobs and not
+fucking lose any progress"; 2027-01-01: "i am not going to launch again if
+there is no need. i need a definite answer to fix any situation")*: a
+312-atom gold–BDET–gold stage, `coarse`, plans 145 Raman calls. Its run-0
+and run-1 each stopped at the 3-day limit inside the force-constant call;
+run-2 finished it and 7 Raman calls, then stopped; run-3 took the force
+constants and those calls over, 14 of the 145 done now — its job prepared
+before 2.120.0, so it writes no result at its points
+and its root holds none.
 
-   ```bash
-   cd P/spectrum/CO2/01_freq/run-0/fc
-   "${CONDA_PREFIX:?}/bin/python" mb_vibration.pyz finish CO2_01_freq.fdf CO2_01_freq.out
-   ```
+- **Now**, while run-3 runs:
 
-   It writes the spectrum beside that call's deck in seconds. The run still
-   reads failed: its finish never ended, and its root holds no result
-   ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 7).
-   The spectrum is read as its run's — on the Spectra page and by a script,
-   the run's state and each optical call's as the run answers them
-   (`runstatus.run_reading`).
-4. **To compute the force constants again**, launch the stage again cold:
+  ```bash
+  molbuilder jobset consolidate --stage coarse --bundle 1_4_BDET/spectrum/AuBDETAu_spectrum_kgrid551_Ry0_005_400Ry
+  ```
+
+  writes run-3's result: run-2's force constants and every Raman call done
+  so far, the 7 taken over among them, the Raman phase `empty`. The job's
+  own next call rewrites only the optical data file
+  ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8); run again at any time,
+  `consolidate` brings the result up to the last call ended.
+- **After the wall stops run-3**, the same line once more: its result
+  holds every call run-3 ended, nothing launched, nothing computed again.
+- **Only to compute the calls still to come**, launch again: launch refuses
+  run-3's older job and names its group's prep
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b);
+  prepared again and launched warm, run-4 takes every done call over, and
+  launch writes its result as it fills it, before the job starts; its job
+  writes it at every point after — nothing to consolidate from then on.
+
+**Other ways on**, the commands written for a calculation
+`P/spectrum/CO2` (paths from the projects folder) — the one way a run has
+ended short so far is its time limit, the worked case above *(the person,
+2027-01-01: "The only reason for fail so far is wall time out")*:
+
+1. **To compute the force constants again**, launch the stage again cold:
    every call runs again from the deck, the force constants from `FC.First`
    ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4, *A stage
    launched again*); launched warm, the run would take over every call its
@@ -2544,7 +2572,7 @@ reads failed. Then — the commands written for a calculation
        --stage freq --cold --mode direct --yes
    ```
 
-5. **To change what the stage computes first**, start its group from the
+2. **To change what the stage computes first**, start its group from the
    beginning — this document calls it **going back to the state saved
    before the group's first launch**
    ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0,
@@ -2566,14 +2594,14 @@ prepared — is refused, naming *prepare the stage again*: prepared again if
 never launched, or after going back to the state saved before its group's
 first launch, and launched.
 
-**A benchmark trial of a force-constant stage has no finish.** A benchmark
+**A benchmark trial of a force-constant stage writes no result.** A benchmark
 trial is a short run `jobset prep bench` sets up to measure how long a
 setting takes, its SCFs capped; modes derived from it would be a spectrum
-of nothing — so its job carries no finish, and its deck no `vibration`
-block.
+of nothing — so its job carries no bundle of steps (`Job.finish` `null`),
+and its deck no `vibration` block.
 
-**What travels, and the environment it needs.** The finish runs where
-molbuilder is not installed, so its modules travel beside the job as one
+**What travels, and the environment it needs.** The run's result writer
+and its steps run where molbuilder is not installed, so its modules travel beside the job as one
 file, `mb_vibration.pyz` (`runfiles.VIBRATION_BUNDLE`): its row in
 `runwrap.BUNDLES`, how its members are gathered and imported, and its
 packages — the standard library, numpy and netCDF4, which the SIESTA job
@@ -2614,8 +2642,13 @@ write <label>.spectra.json at the run's root:  engine 'siesta', the SIESTA versi
     deck {name, sha256, keywords, blocks, pseudopotentials}}
 ```
 
-**What it refuses** — each as the job's failure, its reason in the session
-log:
+**What it refuses** — each in the session log, or, in molbuilder's own
+process, on launch's or `consolidate`'s line
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8), its reason named: at the `fc` call's record step, the call's
+failure, since that step's own analysis plans the optical calls
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3, *The `fc` call's record step*);
+at any other moment, logged and said in the run's summary, the calculation
+going on, as a failed write fails nothing ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8):
 
 - force constants whose rows are not $6\,N\,n_{\mathrm{free}}$ — of a call
   continued over runs, its runs together not covering the free atoms;
@@ -2645,15 +2678,15 @@ about the carbon about x and about y; the oxygens reported as atom indices
 written by the launch itself. The carried CO₂ gives the same four modes and
 two motions (§ 1.5).
 
-**What the finish judges: whether the reference geometry is at rest.**
+**What the run's result writer judges: whether the reference geometry is at rest.**
 
 - **The forces.** SIESTA evaluates the undisplaced geometry as its FC step
   0, before the first nudge, and its forces are the first `siesta: Atomic
   forces` block of the run's output. They are printed because every SIESTA
   deck writes `WriteForces` and `WriteCoorStep` true, which no form or
   stage may turn off (`role`, [`engines/template.md`](?doc=engines/template.md)
-  § 6.4) — SIESTA prints neither by default, and without them the finish
-  would fail after the whole force-constant run. The finish reads them
+  § 6.4) — SIESTA prints neither by default, and without them the writer
+  would fail after the whole force-constant run. It reads them
   through SIESTA's one reading pass (`siesta_reader`: one pass over the
   output for the version, the geometry and the forces).
 - **The number judged** is the **largest absolute Cartesian force
@@ -2672,7 +2705,7 @@ two motions (§ 1.5).
     the statement is judged against.
 
   `prep` resolves it and records it in the deck's `vibration` block, so
-  `prep` and the finish say one thing.
+  `prep` and the run's result writer say one thing.
 - **The positions** the projection and the result use are the run's own
   reference geometry, its FC step 0 ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3).
 
@@ -2697,7 +2730,7 @@ prepared again. Then, by how the geometry was reached:
 - **the person stated it relaxed**: relax first — or keep the run, knowing
   that.
 
-The finish says it in the session log, and the viewer's relaxation row
+The run's result writer says it in the session log, and the viewer's relaxation row
 shows the force.
 
 **How symmetric the force constants are.**
@@ -2809,7 +2842,7 @@ an *info* line:
 | the relaxation record | the structure carries one, or the box is ticked and it carries none | as § 2.2's table says | § 2.2's table |
 
 After the run, with the box unticked, the relaxation's outcome is the run's
-own: the job's last step judges the largest force on the free atoms at the
+own: the run's result writer ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8) judges the largest force on the free atoms at the
 force-constant run's undisplaced step — the geometry the `relax` call
 reached — against this calculation's tolerance (§ 5.5), as information
 within it and as a **warning** above it, with the one remedy. SIESTA's own
@@ -3006,12 +3039,8 @@ that failed, one that finished without its spectrum, or a spectrum the
 reader refuses is **failed**, with the reason — and so is a run whose
 state does not read. A run that holds no result is said in the one
 sentence for it, naming the run and the state its state was read as, once
-(`vibration_frames.no_result_words`,
-[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1):
-*CO2/02_freq/run-0 holds no vibration result (CO2.spectra.json): its state
-is finished (…) -- it ended without one; the run's session log says why*,
-or, not ended, *… holds no vibration result yet … -- its finish writes
-it*, or *…, and its state cannot be read: …*. **Each such row says its
+— the kind's `no_result`, whose cases
+and words are [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1's. **Each such row says its
 state once** (`displacement_sweep.row_words`, the printed record's and
 the Results tab's): a run's row by that sentence alone, a stage with no
 run yet by its state and the ready door's words. A PySCF vibration has no sweep: the kind
@@ -3138,7 +3167,7 @@ charge at every step when *Compute IR* is on (`Charge.Hirshfeld`,
   [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
   § 1a; the viewer's switch, [`web/spectra.md`](?doc=web/spectra.md) § 3.2.
 - **The result stores the charges; what is asked of them is a view.** The
-  record step and the finish read each step's two blocks through SIESTA's
+  run's result writer reads each step's two blocks through SIESTA's
   one reading pass ([`model/parse.md`](?doc=model/parse.md) § 4a) and write
   them whole, in the user order through the deck's order record —
   `partial_charges` (§ 6.2): every atom's charge at every step, by
@@ -3250,9 +3279,8 @@ the table across the stages — and their tests are
 
 ## 6. The result file — `<label>.spectra.json`
 
-One file, every engine, **written by the job itself** — by the PySCF deck,
-and on SIESTA at the run's root by its own Python, the force-constant call's
-record step and then the finish step (§ 5.5, [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3); read by
+One file, every engine — written by the PySCF deck, and on SIESTA at the
+run's root by the run's result writer ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8); read by
 `sidecars.spectra.parse_spectra_json` → `SpectraResults.from_dict`
 (`spectra/results.py`) — or, from either of its two files, by
 `sidecars.spectra.read_vibration_result` — and registered in
@@ -3330,10 +3358,10 @@ way, by its own declaration and version floor
 
 | key | written by | meaning |
 |---|---|---|
-| `schema_version` · `engine` · `engine_version` · `molbuilder_version` · `timestamp` | both | provenance; `engine` is `pyscf` or `siesta`; `timestamp` by the clock every record of a run is stamped with (`runrecord.stamp`: UTC, to the second, `Z`) on both engines — the SIESTA finish's and the PySCF script's, which imports it from `mb_pyscf.pyz` — so it compares with its run's |
+| `schema_version` · `engine` · `engine_version` · `molbuilder_version` · `timestamp` | both | provenance; `engine` is `pyscf` or `siesta`; `timestamp` by the clock every record of a run is stamped with (`runrecord.stamp`: UTC, to the second, `Z`) on both engines — the SIESTA run's result writer's and the PySCF script's, which imports it from `mb_pyscf.pyz` — so it compares with its run's |
 | `structure` | both (§ 6.10, part 1) | the equilibrium structure whole, `Structure.to_dict(view=False)`: the geometry the Hessian is taken at, in the user order, its box, its labels — the held atoms as its two held labels, `frozen_atoms` and `frozen_for_spectrum` — its identity columns and `info` |
 | `n_atoms_total` · `free_atom_idxs` · `frozen_atom_idxs` | both | 0-based, in the **user** order (SIESTA's mapped back through the deck's order record); the two lists partition `range(n_atoms_total)` and the reader refuses otherwise. `frozen_atom_idxs` is written only in a file that has no geometry yet, a PySCF result's first writes; once the structure is stated, the held list is its two held labels together (`Structure.held_atoms(for_spectrum=True)`; § 6.10, part 2) |
-| `atom_index_map` | both | which index the result's atoms are listed by — `user_index` — and each atom's user and engine index ([`model/atom-index.md`](?doc=model/atom-index.md) § 5.1); the SIESTA finish from its deck's order record, the PySCF deck the identity |
+| `atom_index_map` | both | which index the result's atoms are listed by — `user_index` — and each atom's user and engine index ([`model/atom-index.md`](?doc=model/atom-index.md) § 5.1); the SIESTA run's result writer from its deck's order record, the PySCF deck the identity |
 | `equilibrium.{scf_energy_eh, mo_energies_eh, homo_idx}` | PySCF | the reference SCF and its orbital ladder — the **energy subgroup** of the equilibrium block, which travels whole or not at all: **`null` in all three on SIESTA** (a periodic engine has a Fermi level, not a HOMO), and `null` in one slot only is a broken file. The masses below are separate, stated with the geometry |
 | `equilibrium.masses_amu` | both, wherever the geometry is | every atom's mass in amu, in the user order — the masses the analysis weighted by, as the deck states them (I3): one positive finite number per atom, refused otherwise (§ 6.7). What a vibration's frame set's `mass_amu` channel is copied from ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5) |
 | `equilibrium.polarizability_ang3` | PySCF, with Raman | **the static polarizability at the run's geometry**: the 3×3 tensor $\alpha_{ij}$, the dipole induced along $i$ by a unit static field along $j$, in Å³ (§ 6.4) — the one number the outside check of § 4.6 compares against. The key is absent with Raman off, before the sweep ends, and on SIESTA; one that is not a finite 3×3 is refused (§ 6.7) |
@@ -3341,7 +3369,7 @@ way, by its own declaration and version floor
 | `degenerate_sets` | both | **derived** (§ 4.5, § 6.6): the modes of one frequency, read from the structure's symmetry — a list, one entry per set, `{modes, frequency_cm1, spread_cm1}`: its modes' numbers ascending, their mean frequency and highest less lowest, in cm⁻¹; the sets in the order of their first mode; `[]` where the structure has none, and before the modes exist |
 | `removed_motions.{count, patterns}` | both | what the harmonic analysis removed before diagonalising: the count and the orthonormal Cartesian patterns over the free atoms; `len(modes) = 3·n_free − count` by construction |
 | `hessian_scope` · `n_atoms_in_hessian` · `hessian_density_fit` | both | `free` (second derivatives for the free atoms only, atoms being held) or `all` (nothing held) — the one decider's word, which both routes write and the reader checks against the held set (`results.hessian_scope_of`); how many; whether the Hessian itself was density-fitted (`false` on the reduced route, `null` on SIESTA) |
-| `hessian_eh_per_bohr2` | both | **the force constants**: the free–free block of the Hessian the route handed the one harmonic path (§ 4.5), $H_{a\alpha,b\beta} = \partial^2E/\partial R_{a\alpha}\,\partial R_{b\beta}$, in Eh/bohr²: <br/>• a list of shape `(n_free, 3, n_free, 3)` — free atom $a$, its axis $\alpha$ (x, y, z), free atom $b$, its axis $\beta$ — both atom axes in the order of `free_atom_idxs`, the user order (SIESTA's put back through its deck's order record, § 5.2); <br/>• SIESTA's the two-sided central differences symmetrised (§ 5.5); PySCF's the analytic block as PySCF returned it (§ 4.4); <br/>• written with the modes — PySCF's Phase 2, SIESTA's force-constant record step and finish — and `null` before them (§ 6.5); <br/>• the modes are checked against it on read (§ 6.6); `with_masses` diagonalises it at other masses ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6) |
+| `hessian_eh_per_bohr2` | both | **the force constants**: the free–free block of the Hessian the route handed the one harmonic path (§ 4.5), $H_{a\alpha,b\beta} = \partial^2E/\partial R_{a\alpha}\,\partial R_{b\beta}$, in Eh/bohr²: <br/>• a list of shape `(n_free, 3, n_free, 3)` — free atom $a$, its axis $\alpha$ (x, y, z), free atom $b$, its axis $\beta$ — both atom axes in the order of `free_atom_idxs`, the user order (SIESTA's put back through its deck's order record, § 5.2); <br/>• SIESTA's the two-sided central differences symmetrised (§ 5.5); PySCF's the analytic block as PySCF returned it (§ 4.4); <br/>• written with the modes — PySCF's Phase 2, SIESTA's run's result writer ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8) — and `null` before them (§ 6.5); <br/>• the modes are checked against it on read (§ 6.6); `with_masses` diagonalises it at other masses ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6) |
 | `ir_route` · `ir_fd_step_ang` · `raman_route` · `raman_fd_step_ang` | both | which route produced each strength and the step of a difference (§ 4.6) — on SIESTA `ir_route` `charges` (the infrared derived from the stored charges, § 5.10 ②) and `raman_route` `optical` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2), its `raman_fd_step_ang` $\delta$ under the force-constant displacement and `null` under the zero-point fraction, where no one step serves every mode (`optical.step`); `none` when not computed |
 | `phase_relaxation` · `phase_frequencies` · `phase_raman` · `phase_ir` · `phase_es` | both | what the result holds of each phase: `not requested` · `empty` (asked, not held whole yet) · `complete` (§ 4.9); the SIESTA writer's values: [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8 |
 | `relaxation` | both | the relaxation before the measurement, and the force judged at the measured geometry — its keys, *The `relaxation` block*, below the table |
@@ -3449,9 +3477,9 @@ tests can meaningfully guard:
 | `modes[].zero_point_amplitude_amu12_ang` · `zero_point_displacement_ang` | the mode's frequency and canonical vector | **derived** by the one function both writers call (§ 6.6), each by `vibration`'s own — `zero_point_amplitude_amu12_ang`, `zero_point_displacement_ang`: $\sqrt{16.858/\tilde\nu}$, times $L_{\mathrm{canonical}}$ per free atom (§ 6.3) | amu½·Å · Å |
 | `modes[].motion_share` · `largest_zero_point_move_ang` · `reduced_mass_amu` · `force_constant_mdyn_per_ang` | the mode's frequency and canonical vector, and the masses of § 6.2 | **derived** by the same function (§ 6.6), each by `vibration`'s own — `motion_shares_of`, `largest_zero_point_move_ang`, `reduced_mass_amu`, `force_constant_mdyn_per_ang` (§ 6.3, [`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 3) | 1 · Å · amu · mdyn/Å |
 | `modes_thermal` | the modes' frequencies | **derived** by the same function (§ 6.6) — `vibration.thermal_row` at each of the modes' temperatures, the file's own (§ 6.6) | K · amu½·Å · 1 |
-| `relaxation.max_force_eh_bohr` (SIESTA) | the first `siesta: Atomic forces` block of the run's output, its FC step 0 | **read** by the finish (§ 5.5) — the largest over the free atoms, eV/Å → Eh/Bohr; `converged` against the tolerance the reference geometry was relaxed to (§ 5.5) | Eh/Bohr |
+| `relaxation.max_force_eh_bohr` (SIESTA) | the first `siesta: Atomic forces` block of the run's output, its FC step 0 | **read** by the run's result writer (§ 5.5) — the largest over the free atoms, eV/Å → Eh/Bohr; `converged` against the tolerance the reference geometry was relaxed to (§ 5.5) | Eh/Bohr |
 | `engine_metadata.fc_asymmetry_max_ev_ang2` (SIESTA) | the `.FC` file | **derived** — $\max\lvert H_{ij} - H_{ji}\rvert$ over the free block before symmetrisation (§ 5.5) | eV/Å² |
-| `engine_metadata.reference_force_criterion_ev_ang` (SIESTA) | the tolerance the reference geometry was relaxed to (§ 5.5) | **read** by the finish from the deck's `vibration` block — the criterion the verdict used, so the verdict carries its provenance (§ 5.5) | eV/Å |
+| `engine_metadata.reference_force_criterion_ev_ang` (SIESTA) | the tolerance the reference geometry was relaxed to (§ 5.5) | **read** by the run's result writer from the deck's `vibration` block — the criterion the verdict used, so the verdict carries its provenance (§ 5.5) | eV/Å |
 | `modes[].electronic_structure.state` · `q_amu12_ang` · `weights` | — | the state is the person's temperature on the mode's oscillator (`probe_temperature_K`); the nodes and weights **derived** from it, the frequency and the node count by the one rule (`vibration.probe_rule`, [`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4) | — · amu½·Å · 1 |
 | `modes[].electronic_structure.mo_energies_eh`, `scf_energies_eh` | `mf.mo_energy`, `mf.e_tot` at each node | stored as is, node by node, node 0 the equilibrium's; an orbital energy not finite written as null (`spectra.results.finite_or_none`); a node whose SCF failed (did not converge, or stopped) `null` throughout ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4) | Hartree |
 | `modes[].electronic_structure.orbital_match` | the overlap of the two geometries' orbitals, $C_0^{\mathsf T} S(R_0, R_j)\,C_j$ | **derived** in the deck (`spectra.pyscf_vibration.orbital_match`): each window orbital's equilibrium partner, its place in the window, `null` outside it | index |
@@ -3461,7 +3489,7 @@ tests can meaningfully guard:
 | `thermo` | PySCF's `thermo.thermo` (rrho) or the one home's vibrational sums | the deck computes, the viewer draws; the headline is a row of the grid (§ 4.7) | Eh, Eh/K |
 | `relaxation.max_force_eh_bohr` (PySCF) | the nuclear gradient at the judged geometry | the largest force over the **free** atoms; the all-atom figure beside it | Eh/Bohr |
 | `hessian_eh_per_bohr2` | PySCF: the analytic Hessian over the free atoms (§ 4.4's three branches); SIESTA: the `.FC` rows in eV/Å² | **stored as handed to the one path** (§ 4.5) — what each route hands it is § 6.2's row | Eh/bohr² |
-| `partial_charges.charges_e` (SIESTA) | each step's *Hirshfeld* and *Voronoi Atomic Populations* blocks of the run's output | **read** by the finish through SIESTA's one reading pass, put in the user order through the deck's order record; the free atoms' infrared is **derived** from them when asked (§ 6.6) | e |
+| `partial_charges.charges_e` (SIESTA) | each step's *Hirshfeld* and *Voronoi Atomic Populations* blocks of the run's output | **read** by the run's result writer through SIESTA's one reading pass, put in the user order through the deck's order record; the free atoms' infrared is **derived** from them when asked (§ 6.6) | e |
 
 **What a test of this table can guard.** A number molbuilder only passes
 through is the engine's to answer for — a test asserting the size of
@@ -3490,7 +3518,7 @@ as it stands; a derivation with a branch is an imported function, as
 | `thermo.regime` | `rrho` or `vibrational-only` | `vibrational-only`, the vibrational contributions alone (no total energy is reported, so `h_eh` and `g_eh` are sums above an electronic minimum taken as zero) |
 | `relaxation` | the tracked phase | the force-constant run relaxes nothing: `enabled` says whether the run's `relax` call did ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3), and the verdict is the force at FC step 0 (§ 5.5) |
 | `hessian_density_fit` | `true` / `false` | `null` |
-| `hessian_eh_per_bohr2` | the analytic block as PySCF returned it; the one path takes its symmetric part (§ 4.5) | the central differences, symmetrised by the finish; the asymmetry before it is `engine_metadata.fc_asymmetry_max_ev_ang2` |
+| `hessian_eh_per_bohr2` | the analytic block as PySCF returned it; the one path takes its symmetric part (§ 4.5) | the central differences, symmetrised by the run's result writer; the asymmetry before it is `engine_metadata.fc_asymmetry_max_ev_ang2` |
 | `equilibrium.masses_amu` | the deck's `MASSES_AMU`, every atom | the deck's `vibration` block, every atom |
 | `modes[].ir_active` · `raman_active` · `activity_class` | from the strengths computed, at the default share (§ 6.6) | `partial` — no strength is computed (§ 6.6) |
 | `engine_metadata` | `{}` | `fc_file`, `fc_displacement_ang`, `fc_range_engine_1based` (SIESTA's numbering), `fc_asymmetry_max_ev_ang2`, `reference_force_criterion_ev_ang` |
@@ -3509,7 +3537,7 @@ Hessian's scope by `hessian_scope_of`, and the equilibrium block by
 from `mb_pyscf.pyz` and writes the record phase by phase: its first write
 is a `SpectraResults`' own, each later block is written as its phase gives
 it, and a probed mode's record is a `ModeElectronicStructure`. The SIESTA
-finish's analysis (`vibrational_analysis`, § 5.5) builds one
+run's result writer's analysis (`vibrational_analysis`, § 5.5) builds one
 `SpectraResults` whole, whose dict states its equilibrium block by the same
 function. So a key its route or its phase gives
 no value is stated from the run's first write: `null`, `none` for a route, empty
@@ -3533,7 +3561,7 @@ Explicit is better than implicit: whether a mode is imaginary
 displacement are
 **derived** — from the strengths, the frequency and the canonical vector —
 and **both writers store them**, computed by one function both bundles carry
-(`spectra/derived.py`, which the SIESTA finish reaches through
+(`spectra/derived.py`, which the SIESTA run's result writer reaches through
 `SpectraResults` and the PySCF deck imports from `mb_pyscf.pyz`): a result
 file is a full record a person reads without molbuilder (§ 6.8). The reader
 computes them again with the same function and refuses a file whose stored
@@ -4031,10 +4059,10 @@ written before version 9 refused with its way on
   rule its forces are judged by (`judged_force` → `JudgedForce`, R5, § 4.3,
   § 5.5), the warning a geometry above its criterion carries
   (`not_stationary_words`, `NOT_STATIONARY_CONSEQUENCE`) and the one decider
-  of what the Hessian covered (`hessian_scope_of`) — the SIESTA finish's
-  analysis and the PySCF script, from `mb_pyscf.pyz`, ask them; the one
-  sentence a vibration holding every atom is refused in
-  (`every_atom_held_words`, § 3.3), prep's check's and the SIESTA finish's
+  of what the Hessian covered (`hessian_scope_of`) — the SIESTA run's
+  result writer and the PySCF script, from `mb_pyscf.pyz`, ask them; the
+  one sentence a vibration holding every atom is refused in
+  (`every_atom_held_words`, § 3.3), prep's check's and the SIESTA writer's
   own guard's;
 - the modes' one assembly both routes call, `result_modes` → `ResultModes`
   — the one harmonic path and the steps after it: each mode's record, the
@@ -4156,17 +4184,17 @@ SIESTA from the label (§ 5.4).
 
 | file | where | holds | written by |
 |---|---|---|---|
-| `<label>.spectra.json` | the run's root on SIESTA ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 2); the run on PySCF | **the result**: every mode's frequency and both eigenvector forms, the strengths the engine computes (`null` where not computed), the removed motions, the thermochemistry, the stationarity verdict, the steps of every finite difference (§ 6.2–6.4); read it as § 6.8 says | the run itself (§ 5.5) |
-| `<label>.spectra.nc` | beside the `.spectra.json`, written with it at every write | **the same result as structured data** (§ 6.10, part 5): NetCDF-4 groups `/structure`, `/equilibrium`, `/modes` (`/modes/thermal`, `/modes/electronic_structure`, `/modes/degenerate_sets`), `/thermo` (`/thermo/grid`), `/partial_charges` where the result states them, every variable stating its units, long name, definition and kind, the scalar blocks' numbers as variables of no dimension and their texts, counts and flags as attributes, the structure whole as JSON text beside its arrays, the JSON's sha256 | the run itself, through the one writer (`sidecars.spectra.write_spectra_payload`) |
-| `<label>.optical.nc` | the run's root, a SIESTA run whose optical calls were planned | **the optical calls as data** ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8; what it holds, [`model/datafiles.md`](?doc=model/datafiles.md) § 9.3); the result cites it by name and sha256 | the force constants' record step, no frame computed yet; each optical call's record step; the finish (`spectra.optical_data.write_optical_data`) |
+| `<label>.spectra.json` | the run's root on SIESTA ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 2); the run on PySCF | **the result**: every mode's frequency and both eigenvector forms, the strengths the engine computes (`null` where not computed), the removed motions, the thermochemistry, the stationarity verdict, the steps of every finite difference (§ 6.2–6.4); read it as § 6.8 says | the PySCF script; on SIESTA the run's result writer ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8) |
+| `<label>.spectra.nc` | beside the `.spectra.json`, written with it at every write | **the same result as structured data** (§ 6.10, part 5): NetCDF-4 groups `/structure`, `/equilibrium`, `/modes` (`/modes/thermal`, `/modes/electronic_structure`, `/modes/degenerate_sets`), `/thermo` (`/thermo/grid`), `/partial_charges` where the result states them, every variable stating its units, long name, definition and kind, the scalar blocks' numbers as variables of no dimension and their texts, counts and flags as attributes, the structure whole as JSON text beside its arrays, the JSON's sha256 | with the `.spectra.json`, through the result's one writer (`sidecars.spectra.write_spectra_payload`) |
+| `<label>.optical.nc` | the run's root, a SIESTA run whose optical calls were planned | **the optical calls as data** ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8; what it holds, [`model/datafiles.md`](?doc=model/datafiles.md) § 9.3); the result cites it by name and sha256 | the run's result writer, each call added as it ends ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8; `spectra.optical_data.write_optical_data`) |
 | `<label>.fc-sweep.json` | the calculation root | a SIESTA displacement sweep's comparison: each stage and what it varied (with units), every mode's frequency per stage matched by shape, how far the force constants moved, the paths of every stage's own files, and the stages without a result with their state (§ 5.9) | `jobset summarize task` |
 | `<label>.raman-stages.json` | the calculation root | the Raman across the *Refine Raman* stages at one laser, as it stood when written: each stage's run and width, each mode's merged row, the cut, the stages pending or failed ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7) | `jobset summarize task --excitation-nm`, the Results tab's *Write the table*, `postprocess.write_raman_stages` |
 | `<label>.FC` · `<label>.FCC` | the `fc` call's folder, `run-<n>/fc/` | **the raw force constants**: one header (atoms, the displacement in Å), then one row of three numbers in eV/Å² per displaced atom, direction, side and atom (§ 5.4); `.FCC` the same with the held atoms' rows zeroed. Of a call continued over runs, each run's holds the atoms its SIESTA moved, the call read whole by its one reader ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6) | SIESTA |
 | `<label>_<NN>_<stage>.out` | each SIESTA call's folder — `relax/`, `fc/`, `optical/f<NNN>/` under `run-<n>/` | the engine's own account — every displacement's SCF and forces; FC step 0, in the `fc` call's, is the reference geometry and its forces (§ 5.5) | SIESTA's stdout |
 | `<label>_<NN>_<stage>.pyscf.log` · `<label>_<NN>_<stage>.log` · `<label>_<NN>_<stage>_geom_optim.xyz` | the PySCF run | the engine's own account; PySCF's own log; geomeTRIC's trajectory | PySCF |
-| `<label>_<NN>_<stage>.fdf` | the stage's call folders, copied into each call's folder and into the run's `optical/`, from which each optical call's is copied ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 2) | the deck, and in its record the engine-offset and `vibration` blocks and the atom-metadata block's order record — the order the deck is written in and the way back to the user order — which the finish reads (§ 5.2, § 5.3; [`model/atom-index.md`](?doc=model/atom-index.md) § 4.2, I5) | `prep`; a continued force-constant call's `FC.First`, launch ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6) |
-| `<label>_<NN>_<stage>.runwrap.log` | each SIESTA call's folder; the run on PySCF | the session log: the run script's lines, the monitor's start, and the finish's (§ 5.5) | the run script |
-| `<label>_<NN>_<stage>.points.json` · `notified.json` · `<label>_<NN>_<stage>.monitor.log` | a SIESTA run's root, `run-<n>/` | the run's index (every call, what it is and how it ended, the finish step's entry), its notifications, its monitor log ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 2 and § 7a) | launch, and the calls' report steps |
+| `<label>_<NN>_<stage>.fdf` | the stage's call folders, copied into each call's folder and into the run's `optical/`, from which each optical call's is copied ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 2) | the deck, and in its record the engine-offset and `vibration` blocks and the atom-metadata block's order record — the order the deck is written in and the way back to the user order — which the run's result writer reads (§ 5.2, § 5.3; [`model/atom-index.md`](?doc=model/atom-index.md) § 4.2, I5) | `prep`; a continued force-constant call's `FC.First`, launch ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6) |
+| `<label>_<NN>_<stage>.runwrap.log` | each SIESTA call's folder; the run on PySCF | the session log: the run script's lines, the monitor's start, and the steps' and the plugins' own lines (§ 5.5) | the run script |
+| `<label>_<NN>_<stage>.points.json` · `notified.json` · `<label>_<NN>_<stage>.monitor.log` | a SIESTA run's root, `run-<n>/` | the run's index (every call, what it is and how it ended, and when the run's end ran), its notifications, its monitor log ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 2 and § 7a) | launch, and the calls' report steps |
 
 On the carried CO₂ (§ 0) the label is `CO2` and the stage `01_freq`: its
 result is `CO2/01_freq/run-0/CO2.spectra.json` beside `CO2.spectra.nc` and
@@ -4224,14 +4252,15 @@ run's index ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-r
   (`molstruct.apply_to_structure`).
 - **SIESTA**: the deck already states the labels, channels and customized
   rows (its atom-metadata block) and the box (its engine-offset block), in
-  the deck's held-first order; the job's last step builds the structure
+  the deck's held-first order; the run's result writer builds the structure
   from them and the reference geometry, puts it back in the user order
   through the recorded order (§ 5.2), and takes from the `vibration` block
   **only what no block carries** — the title, the identity columns and the
   notes. Nothing is stated twice in the deck. **Checked**: the atoms
   outside `FC.First … FC.Last`, mapped back, are the structure's two held
   labels' union — a deck whose two statements of the held set disagree is
-  refused by the job's last step.
+  refused by the run's result writer
+  ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8).
 
 What each bundle carries for this is its member list, gathered by one rule
 and never listed by hand
@@ -4312,8 +4341,8 @@ below it with its way on, *run the vibration again*
 *([`model/atom-index.md`](?doc=model/atom-index.md) § 5)*: `/structure`
 carries the atom index map — each atom's user index and engine index, the
 engine index being its place in the decks' order (held atoms first on
-SIESTA; the user order on PySCF, which sorts nothing). The SIESTA job's last
-step makes it from the deck's order record and hands it to the one writer
+SIESTA; the user order on PySCF, which sorts nothing). On SIESTA
+the run's result writer ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8) makes it from the deck's order record and hands it to the one writer
 with the atoms; `free_atom` counts by user index, and says so. The JSON
 states the same map, `atom_index_map`, at its top.
 
@@ -4338,10 +4367,11 @@ file's test.
 
 #### 6. Where it is written, and what that needs
 
-Both files are written **by the job**, beside each other in the run's
-folder: a run is not written into after it ends
-([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.5),
-so nothing on this machine adds the NetCDF later. The writer needs `netCDF4`
+Both files are written together, beside each other at the run's root —
+on PySCF by its script, on SIESTA by the run's result writer, whose moments
+are [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8's. What a run may receive
+after it ends is [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.5's list;
+nothing on this machine adds the NetCDF on its own. The writer needs `netCDF4`
 in every job environment that writes a result, and each lists it in its
 recipe — `molbuilder-pySCF`, `molbuilder-siesta` and `molbuilder-siesta-gpu`
 (`envs/recipes.py`) — and checks it when it is installed or checked: the
@@ -4349,7 +4379,7 @@ PySCF environment's self-test imports numpy, pyscf, geomeTRIC and netCDF4,
 the SIESTA environments' import numpy and netCDF4 before
 `siesta --version`. **A job is stopped early, never after the expensive
 part**: the PySCF script writes its first result before any heavy work
-(§ 4.9), and the SIESTA job's `loads` check (§ 5.5) imports the finish with
+(§ 4.9), and the SIESTA job's `loads` check (§ 5.5) imports the run's result writer with
 numpy and `netCDF4` before the force-constant run starts. The bundles carry
 `netCDF4` beside numpy by their rule
 ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3, *What ships beside a job*; § 7's I23).
@@ -4388,7 +4418,7 @@ each in § 1.2.
   - *Holds in*: `spectra/normal_modes.py`; both routes reach it through the
     one harmonic path, inside the modes' one assembly (`results.result_modes`,
     § 4.5), which the PySCF script imports from `mb_pyscf.pyz` and the SIESTA
-    finish calls; the count said before a run is `normal_modes.mode_count`,
+    run's result writer calls; the count said before a run is `normal_modes.mode_count`,
     asked through `validation.spectra.modes_of` by both checks before a run,
     prep's size line and the Methods text.
   - *Pinned by*: `tests/spectra/test_normal_modes.py` — every row of the
@@ -4402,7 +4432,7 @@ each in § 1.2.
   at the result's masses, and `with_masses` at others (§ 4.5).
   - *Holds in*: `spectra/results.py::result_modes`, which the PySCF script
     (imported from `mb_pyscf.pyz`) and `spectra/vibrational_analysis.py`
-    (the SIESTA finish) call; the reader's check (`spectra/derived.py`);
+    (the SIESTA run's result writer) call; the reader's check (`spectra/derived.py`);
     `Vibration.with_masses`.
   - *Pinned by*: the mode count checked against PySCF's own analysis on
     free molecules; the held-water and H₂ end-to-end runs; the real runs'
@@ -4415,7 +4445,7 @@ each in § 1.2.
   decided at prep by `chemistry.atomic_mass` and written into the deck:
   - the PySCF script's `MASSES_AMU`, which the script checks against the
     masses PySCF's own routines use, refusing to run on a difference;
-  - the SIESTA deck's `vibration` block, which the finish reads.
+  - the SIESTA deck's `vibration` block, which the run's result writer reads.
 
   The modes are weighted by them and the result states them
   (`equilibrium.masses_amu`); $\sum m\lvert L\rvert^2 = 1$ in amu; one
@@ -4558,32 +4588,33 @@ each in § 1.2.
   (`FC.Displ` "matches" four times and is not a keyword).
   - *Holds in*: § 5.1.
   - *Pinned by*: review, on every upgrade.
-- **I22 — The job writes the result, on both engines.** A vibration's
+- **I22 — The run writes its own result, on both engines.** A vibration's
   `launch` ends with `<label>.spectra.json` in the run. The PySCF
-  script writes it. On SIESTA the run's own steps write it: the force
-  constants' record step writes the result files at the run's root, and the
-  finish step, run once no call is left, writes it final ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3); a
-  failure of either is the job's. Nothing after `launch` derives a run's
-  result: `summarize` only reads results that exist — a displacement
+  script writes it. On SIESTA the run's result writer writes it as the run
+  stands, at the run's root — its moments, and that a failed write fails nothing, are
+  [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8's. Nothing else derives a run's result:
+  launch and `jobset consolidate` run the same writer ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.3, § 6.0):
+  `summarize` only reads results that exist — a displacement
   sweep's stages compared (§ 5.9), the Raman across the *Refine Raman*
   stages at a laser ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7).
-  - *Holds in*: `runwrap` (the finish step); `DeckSpec.finish` →
-    `Job.finish`.
+  - *Holds in*: the run's result writer
+    ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8), the pair's monitor
+    plugin ([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 3).
   - *Pinned by*: `tests/test_siesta_vibration_e2e.py` — the launch alone
     leaves the spectrum.
 - **I23 — What travels is one declared set, and it imports only what the
   job's environment carries.**
-  - The finish's modules are its row's members in `runwrap.BUNDLES`
+  - The bundle's modules — the SIESTA steps' and the run's result writer's — are its row's members in `runwrap.BUNDLES`
     (`runwrap.members`): its starting module and what each member says it
     imports beside the job (`TRAVELS_WITH`), gathered by one closure. Each
     is its own file, imported two ways.
-  - At load, and in every function the finish calls, they import only the
+  - At load, and in every function the bundle's steps call, they import only the
     standard library, numpy and netCDF4 — the SIESTA job environments' own
     packages (`envs/recipes.py`) — and each other. netCDF4 writes the
     result's data file (§ 6.10, parts 5 and 6) and is imported at load, so a job whose
     environment lacks it stops at the `loads` check, before the engine
     runs.
-  - A member's code that the finish never reaches may import what the host
+  - A member's code that the steps never reach may import what the host
     has: the host's typed reader.
   - *Holds in*: `runwrap.BUNDLES` (its `packages`); `runwrap.members`;
     `envs/recipes.py`.
@@ -4596,7 +4627,7 @@ each in § 1.2.
     `test_each_bundle_loads_on_the_packages_its_row_allows_alone` (every
     member loads from the bundle alone, on an isolated Python that may
     import only the standard library, numpy, netCDF4 and the members); and
-    `test_the_shipped_vibration_finish_loads_its_readers_from_the_bundle_alone`,
+    `test_the_shipped_vibration_steps_load_their_readers_from_the_bundle_alone`,
     which imports the readers from the bundle alone and calls the result's
     charges check — a function's import of a package that does not travel
     is seen only when the function is called.
@@ -4633,7 +4664,7 @@ each in § 1.2.
 | `molbuilder/spectra/result_keys.py` | the result's keys, each block's, and what a writer states of each (`WRITTEN_KEYS`) — the reader's refusal and the data file's load check (§ 6.10, part 5) — and those a writer states only where known (`STATED_WHERE_KNOWN`, § 6.7); the force constants' key (`FORCE_CONSTANTS_KEY`); the way on a refused result names (`REFUSED_WAY`, the vibration's one wording of it: the reader's, the data file's and the optical calls' file's) |
 | `molbuilder/spectra/activity.py` | the active/inactive decision per channel (§ 6.6): `channel_cut`, the verdict's one door and what it did at the share asked — `ChannelCut`, its `share`, `holds_a_band`, `band` and the cut as a view states it (`stated`) — `channel_cuts`, each channel at its own floor, the classes' (`classify_modes`); a mode's two marks and the class they make, the one combining rule (`marks_and_class`, over `classify_mode`) — the stored classes' and the load door's for the marks a page shows; the share's default and its one reader (`DEFAULT_ACTIVITY_SHARE`, `read_share`); the widest gap's names (`FOUND_WORDS`); the cut in words (`cut_words`), a strength's (`value_words`) and a share's (`share_words`); travels in both bundles |
 | `molbuilder/spectra/derived.py` | the derived values a result states, stated once for both writers and the reader's check, each composed by `vibration` — its parts: § 6.6, *In the code*. Travels in both bundles |
-| `molbuilder/vibration_frames.py` · `molbuilder/chemistry.py` | the motion toolkit's host module — a run's folder read as a `Vibration` (`vibration_of_run`, `vibration_of`), which form a path is (`result_file_of`), the frame-set writer and reader, a mode's outermost move by its number (`outermost_move_of`), the page's readout ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1); the bond rule — `bonds_of`, covalent radii × `BOND_RADII_FACTOR` (1.2), `covalent_radius` — and the masses every deck states, `atomic_mass` ([`model/chemistry.md`](?doc=model/chemistry.md) § 4) |
+| `molbuilder/vibration_frames.py` · `molbuilder/chemistry.py` | the motion toolkit's host module — a run's folder read as a `Vibration` (`vibration_of_run`, `vibration_of`), which form a path is (`result_file_of`), the frame-set writer and reader, a mode's outermost move by its number (`outermost_move_of`), the page's readout ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1); the sentences the two vibration pairs' `no_result` parts ask (SIESTA's `no_result_words`, PySCF's; § 1 there, *Where they live*); the bond rule — `bonds_of`, covalent radii × `BOND_RADII_FACTOR` (1.2), `covalent_radius` — and the masses every deck states, `atomic_mass` ([`model/chemistry.md`](?doc=model/chemistry.md) § 4) |
 | `molbuilder/spectra/selection.py` | the mode selectors and the window (§ 4.8); the weights of a SIESTA vibration's optical calls and their order — `read_order`, a mode's weight `mode_weight` (its line, else *Raman for*'s, `raman_for_picks`), and the pick's order `optical_queue` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) — and a motion's mode selection's window (`vibration.ModeSelection`); the modes an explicit list names of a run's count, and those it names that are none (`listed_modes`) — the one answer the run's selector, the PySCF script's word on the numbers it drops, prep's count and the Methods paragraph ask; a window in words, `frequency_range_words`, the one wording a selection's window step, the Methods paragraph and the PySCF deck say a window in; travels as `mode_selection` |
 | `molbuilder/spectra/methods.py` | `render_methods_md`, `with_ir_route` and its sentence `ir_route_sentence` (§ 4.10), its keys read by `references.cited_keys`; `siesta_methods_text`, the force-constant route's paragraph (§ 5.5), and its Raman sentence, `siesta_raman_sentence`, `with_siesta_raman_route`; the views' sentences at load, `with_infrared_view` and `with_raman_view` (§ 5.10 ②, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2); travels in `mb_vibration.pyz` |
 | `molbuilder/spectra/infrared.py` | the free atoms' infrared from the run's charges, or a PySCF result's from its dipole change, each mode marked at the share asked and the cut stated — `infrared_view_of`, the one door, over `infrared_view` and `dipole_view`; `read_ask` (§ 5.10 ②); a light's direction in words, the one way every view names it (`direction_words`), and the view's `partition_words` on the wire, the partition as every page names it, SIESTA's table's words (`siesta_grammar.CHARGE_PARTITIONS`) |
@@ -4645,7 +4676,7 @@ each in § 1.2.
 | `molbuilder/siesta/vibration_phases.py` · `molbuilder/spectra/vibration_points.py` · `molbuilder/runpoints.py` | the phases of a SIESTA vibration run — `PHASES`, `Call`, the optical calls' one layout (`optical_calls`), what is to come (`queue_of`, `raman_for`, `LEFT_OUT_WHY`, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3), a stage's weights read and written (`stage_weights`, `write_stage_weights`), each mode's state and place (`mode_queue`, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.2) and its states' one order (`MODE_STATE_ORDER`, which the Raman view asks too), each optical call's state as the run's calls answer it (`side_states`, what the Raman view says a side with no result by, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2), a call's index entry (`point_entry`), an optical call's side in words (`SIDE_WORDS`, the one spelling `Call.words` and the Raman view's side not done say it by), the count's words (`count_words`) and the run's size in words (`run_size_words`) ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3, § 7 and § 9); the run of points' declaration (`POINTS`, a `jobset.points.PointsOf`, the kind table's `[vibration.on.siesta.points]`); the run's index, its stamps and its rules (`runpoints`, [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)) — what prep, launch's walk, `status`, the Results ladder and the run door read |
 | `molbuilder/postprocess.py` | a script's one import ([`model/parse.md`](?doc=model/parse.md) § 3): the vibration — `vibration`; its views — `infrared_view`, `raman_view`, `activity_classes`, `degenerate_set_totals`; a mode's rows — `is_imaginary`, `largest_move`, `projected_on_mode`; across *Refine Raman* stages — `raman_stages`, `write_raman_stages`, `read_raman_order`, `raman_queue`, `next_optical_call`; the Raman step — `RAMAN_STEPS`, `raman_step_q`, `raman_step_words`; its files — `read_spectra_data`, `read_optical_data`, `read_raman_data`, `read_steps_data`, `atom_index_map`, and `export`; the motion toolkit's — `write_frame_set`, `read_frame_set`, `outermost_move`, `frame_rows`, `weights_for_set`, `reaveraged`; and the generic tools `Oscillator`, `states`, `dist`, `oscillator`, `sampling` ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1) — each handing its question to the module that owns it |
 | `molbuilder/spectra/vibrational_analysis.py` | the analysis, engine-neutral: `vibrational_analysis` — a free-atom block, masses, geometry, held set, frame and the structure whole → `SpectraResults`, its modes from `results.result_modes`, its forces judged by `results.judged_force` (§ 4.5, § 5.5); the one remedy for a geometry off its stationary point, `nonstationary_remedy`, which prep and the PySCF deck write too (§ 5.5) |
-| `molbuilder/spectra/siesta_vibration.py` | the SIESTA run's Python: `plan`, `record`, `pick` and `finish-run`, the vibration's own steps — `plan` and `record` run by each call's report steps around its engine, `pick` by the pick script before each optical call, `finish-run` once no call is left; `read_force_constant_run`, and a force-constant call's runs, `call_parts` ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6); `main`, which the entry of `mb_vibration.pyz` runs, and `VERBS`, the steps it runs, which a kind's record may name (`finish`, the analysis by hand, is none) (§ 5.5, [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3) |
+| `molbuilder/spectra/siesta_vibration.py` | the SIESTA run's Python: `plan`, `record` and `pick`, the vibration's own steps — `plan` and `record` run by each call's report steps around its engine, `pick` by the pick script before each optical call; the run's result writer, its monitor plugin ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8); `read_force_constant_run`, and a force-constant call's runs, `call_parts` ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6); `main`, which the entry of `mb_vibration.pyz` runs, and `VERBS`, the steps it runs, which a kind's record may name (§ 5.5, [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3, [`execution/job-system.md`](?doc=execution/job-system.md) § 5.3) |
 | `molbuilder/parse/engines/siesta_epsimg_reader.py` · `parse/engines/siesta_epsimg.py` | an optical call's `.EPSIMG`: its one reader, travelling, and its registered parser ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 7) |
 | `molbuilder/parse/engines/siesta_eig_reader.py` · `parse/engines/siesta_eig.py` | an SCF's `.EIG`: its one reader (`read_eig`, `Eig.homo_lumo_gap_ev`), travelling, and its registered parser ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 6) |
 | `molbuilder/parse/engines/siesta_frames.py` | a SIESTA reading made the parser's Frames — `trajectory_of`, `structure_of`, travelling: the `relax` call's record is of its trajectory, and the record step's geometry rows its structures ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3) |
@@ -4653,6 +4684,7 @@ each in § 1.2.
 | `molbuilder/spectra/displacement_sweep.py` | a SIESTA displacement sweep's summary: `match_modes` (by shape), each mode's row `mode_rows` (a set's members rank for rank), `collect_sweep`, `sweep_path`, `write_sweep`, `sweep_table_text` — `<label>.fc-sweep.json` (§ 5.9); which stages take part is `sweep_stages`, each stage's newest result `stage_results` |
 | `molbuilder/parse/sidecars/raman_stages.py` | the table file's one reader, the registry's parser of `<label>.raman-stages.json`, claiming the file by its role (`runfiles.ROLE_RAMAN_STAGES`), reading it by key (`FAMILY`) and refusing a record of another schema in its words (`RamanStagesRecordFileParser`, `RamanStagesRecordError`); the record's schema, which the writer writes (`RAMAN_STAGES_SCHEMA`) — `postprocess.parse(path)` reads it ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7) |
 | `molbuilder/parse/sidecars/fc_sweep.py` | the sweep record's one reader, the registry's parser of `<label>.fc-sweep.json`, claiming the file by its role (`runfiles.ROLE_FC_SWEEP`), reading every version by key (`FAMILY`) and refusing a record of another schema in its words, its way on `jobset summarize task` writing it again (`FcSweepRecordFileParser`, `FcSweepRecordError`); the record's schema, which the summary writes (`SWEEP_SCHEMA`); `/api/spectra/sweep` reads the record through it for the Results tab's sweep page (§ 5.9) |
+| `molbuilder/spectra/ladder_line.py` | the vibration pairs' ladder parts, the kind table's `result_line` and `no_result` on SIESTA and on PySCF — a stage's one line from its result, and the sentence of a run that holds none, its words asked of `vibration_frames` ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1, *Where they live*; [`web/results.md`](?doc=web/results.md) § 2.4) |
 | `molbuilder/spectra/vibration_sum.py` | the summary `jobset summarize task` adds up for a vibration, the kind table's `sum` part (`SUM`): a SIESTA displacement sweep, from `displacement_sweep`'s reader and writer (§ 5.9), and the Raman across the *Refine Raman* stages at the laser asked, through `raman_stages`'s composer and writer ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7); its options, each with the rule it applies by (`jobset.summarize.SumOption`) |
 | `molbuilder/parse/fdf.py` | the reader of decks: `read_deck` inlines `%block Label < Filename` as libfdf reads it, for every reader of a deck's file ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 4) |
 | `molbuilder/parse/engines/siesta_fc.py` | `read_fc`, `hessian_from_fc` — the `.FC` reader (§ 5.4) |
@@ -4662,12 +4694,12 @@ each in § 1.2.
 | `molbuilder/pyscf/scf_setup.py` | the generated SCF and DFT dressers (I9) |
 | `molbuilder/siesta/vibration_deck.py` · `siesta/input.py::spec_for` · `siesta/layout.py::FC_SECTION` · `siesta/warm-files.toml` | the SIESTA deck (§ 5.3) |
 | `molbuilder/config/pyscf.py` · `config/siesta.py` · `data/catalogue.template.toml` | the fields and the catalogue rows of § 3 |
-| `molbuilder/transport/sort.py` · `molbuilder/atom_permutation.py` | `sort_by`, `SORT_KEYS`, `apply_order` — `sort_by` sets the copy's `atom_order` and refuses a remapped input; the record itself — `Permutation`, the type of the structure's `atom_order`, read from a dict by its one reader (`Permutation.from_dict`), `map_to_user_index` and `map_to_engine_index` — and the free atoms, the held-first order's tail, which the path, both routes' results, the PySCF script's mask of the held atoms and the SIESTA deck's force-constant range ask too (`free_atoms`, § 4.5) — in `atom_permutation`, which travels with the finish and the PySCF script (§ 5.2; [`model/atom-index.md`](?doc=model/atom-index.md) § 3) |
-| `molbuilder/deck_record.py` | the molbuilder blocks' grammar and their one JSON reader, with `extract_engine_offset`, `extract_vibration_record`, and `extract_atom_metadata`, the atom-metadata block, whose order record the structure module reads (`structure.order_record_in`) ([`model/atom-index.md`](?doc=model/atom-index.md) § 4.2, I5) — below `script_emit`, which writes the blocks, so the finish can read the three beside the job (§ 5.3) |
+| `molbuilder/transport/sort.py` · `molbuilder/atom_permutation.py` | `sort_by`, `SORT_KEYS`, `apply_order` — `sort_by` sets the copy's `atom_order` and refuses a remapped input; the record itself — `Permutation`, the type of the structure's `atom_order`, read from a dict by its one reader (`Permutation.from_dict`), `map_to_user_index` and `map_to_engine_index` — and the free atoms, the held-first order's tail, which the path, both routes' results, the PySCF script's mask of the held atoms and the SIESTA deck's force-constant range ask too (`free_atoms`, § 4.5) — in `atom_permutation`, which travels with the SIESTA steps' bundle and the PySCF script (§ 5.2; [`model/atom-index.md`](?doc=model/atom-index.md) § 3) |
+| `molbuilder/deck_record.py` | the molbuilder blocks' grammar and their one JSON reader, with `extract_engine_offset`, `extract_vibration_record`, and `extract_atom_metadata`, the atom-metadata block, whose order record the structure module reads (`structure.order_record_in`) ([`model/atom-index.md`](?doc=model/atom-index.md) § 4.2, I5) — below `script_emit`, which writes the blocks, so the run's result writer can read the three beside the job (§ 5.3) |
 | `molbuilder/validation/spectra.py` · `validation/__init__.py` | the two kinds' checks and the dispatch (§ 3.3): the count before the run on the axes the engine computes on (`modes_of`, through `results.computed_on`), held indices outside the structure and every atom held refused by one check each, both engines', the refusal said alone — every atom held in the vibration's one sentence of it (`results.every_atom_held_words`); the probe's listed modes the run does not have, named (§ 4.8) |
 | `molbuilder/spectra/siesta_rung.py` | a SIESTA vibration's stage, the kind's `rung` part prep asks (`siesta_vibration_rung_of`): the held-first copy (`transport/sort.sort_by`), its run of points in phases, and the force-constant deck's `vibration` block (§ 5.2, § 5.3, [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)) |
-| `molbuilder/jobset/prep.py` · `jobset/_cli.py` · `jobset/materialize.py` | prep's conductor, which asks the kind's stage for the structure the decks describe (`spectra/siesta_rung.py`, above), the phases' decks and the finish onto the stage's job; `describe`'s kind gate; the bundle brought into each attempt |
-| `molbuilder/runwrap.py` | the run script (the code's older name for it, *wrapper*, survives in `runwrap`) — its banner names the held atoms from the deck's one spelling, and it runs each call's two report steps, which run its plan and record steps, the finish among them (`PointOfRun`, `_point_block`); `BUNDLES`, one row per bundle — `VIBRATION_BUNDLE`'s, what travels for the finish and the verbs its entry answers (§ 5.5), `PYSCF_BUNDLE`'s, what the PySCF script imports ([`engines/pyscf.md`](?doc=engines/pyscf.md) § 3) — and its doors `bundle`, `members`, `build` and `verbs`; `bundles_for`, the one list of what travels beside a deck |
+| `molbuilder/jobset/prep.py` · `jobset/_cli.py` · `jobset/materialize.py` | prep's conductor, which asks the kind's stage for the structure the decks describe (`spectra/siesta_rung.py`, above), the phases' decks and the bundle of steps onto the stage's job (`Job.finish`); `describe`'s kind gate; the bundle brought into each attempt |
+| `molbuilder/runwrap.py` | the run script (the code's older name for it, *wrapper*, survives in `runwrap`) — its banner names the held atoms from the deck's one spelling, and it runs each call's two report steps, which run its plan and record steps (`PointOfRun`, `_point_block`); `BUNDLES`, one row per bundle — `VIBRATION_BUNDLE`'s, what travels for the SIESTA steps and the verbs its entry answers (§ 5.5), `PYSCF_BUNDLE`'s, what the PySCF script imports ([`engines/pyscf.md`](?doc=engines/pyscf.md) § 3) — and its doors `bundle`, `members`, `build` and `verbs`; `bundles_for`, the one list of what travels beside a deck |
 | `molbuilder/web/blueprints/spectra.py` · `build.py` · `results.py` | the tab page, `/api/spectra/load` and `_loaded`; *Write the table*'s `/api/spectra/raman-stages` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7); the schema, live preflight and *Send to Task setup* doors; the one export route, `/api/export` ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) |
 | `molbuilder/web/templates/_spectra_inspector.html` | the spectrum tab's page, served by `GET /partials/spectra-inspector` (`web/blueprints/results.py`) into the Results tab: the elements `lib/spectra/core.js` reads and fills; the bar's boxes labelled by the export's asks' rows, the animation's temperature box by the load route's label, and the infrared's choices the view's own ([`web/spectra.md`](?doc=web/spectra.md) § 2.1, § 3.2) |
 | `molbuilder/web/static/lib/inspectors/fc-sweep.js` | the sweep record's presenter on the Results tab (§ 5.9) |
@@ -4693,8 +4725,8 @@ flowchart TB
     PY["the PySCF script, its rules from mb_pyscf.pyz:<br/>relax → SCF → the Hessian over the free atoms<br/>(dipole_derivatives) → results.result_modes, the one path →<br/>thermochemistry → strengths and α → the probe"]
     SR["SIESTA's run of points, submit._points_walk:<br/>the relax call → the fc call → the optical calls"]
     REC["mb_vibration.pyz record, after the fc call:<br/>read_force_constant_run, the call whole<br/>(each part's siesta_fc.read_fc) → the Hessian's free block →<br/>vibrational_analysis → results.result_modes, the user order back →<br/>the optical calls planned by the Raman step"]
-    FIN["mb_vibration.pyz finish-run, once no call is left"]
-    W["sidecars.spectra.write_spectra_payload:<br/>.spectra.json and .spectra.nc<br/>optical_data: .optical.nc"]
+    FIN["the run's result writer, its monitor plugin,<br/>at each call's end and the run's"]
+    W["the result's one writer, write_spectra_payload:<br/>.spectra.json and .spectra.nc;<br/>optical_data: .optical.nc —<br/>on SIESTA through the run's result writer,<br/>when it writes: vibration-siesta-run § 8"]
   end
   subgraph READ["reading — on the host"]
     RD["read_vibration_result → SpectraResults:<br/>every version from the version floor, by key,<br/>every derived value checked"]
@@ -4720,7 +4752,7 @@ flowchart TB
   RD --> EXP
 ```
 
-*(The sort writes no file: the copy carries its order record, each deck states it, and the finish reads it from its deck — [`model/atom-index.md`](?doc=model/atom-index.md) § 3.)*
+*(The sort writes no file: the copy carries its order record, each deck states it, and the run's result writer reads it from its deck — [`model/atom-index.md`](?doc=model/atom-index.md) § 3.)*
 
 ### 8.3 The doors
 
@@ -4738,6 +4770,7 @@ flowchart TB
 | `GET /api/export` · `jobset export` · `postprocess.export` | a vibration calculation's data files, its runs' steps and its Raman view at a laser, one zip or a folder outside the calculation ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2) |
 | `molbuilder.postprocess` | a script's one import: the vibration it computes with ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6), the views (§ 5.10 ②, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2; § 6.6), the Raman step ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1), the data files' readers (§ 6.8) |
 | `describe` · `jobset prep` · `jobset launch` | the same road from a terminal (§ 2.1); the run ends with the result |
+| `jobset consolidate [--stage NAME]` | the stage's newest run's result — no stage named, each stage's — written from the run's own files, at that run's root, by the run's result writer in molbuilder's own process ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.3; § 5.5) |
 | `jobset summarize task [--tolerance-cm1 X] [--excitation-nm NM]` | a SIESTA displacement sweep's comparison, `<label>.fc-sweep.json` (§ 5.9); the Raman across the *Refine Raman* stages at the laser named, `<label>.raman-stages.json` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7) |
 
 ---
@@ -4834,10 +4867,10 @@ weights and the *Refine Raman* stages — [`engines/vibration-raman.md`](?doc=en
     table, the rank rule alone, no engine;
   - **the modes' one assembly** (§ 4.5) on a model block — the assembly as
     the PySCF script calls it (the user order, no record) and the SIESTA
-    finish's analysis (`vibrational_analysis`, § 5.5) on a held-first copy
-    with its order record stating one record: the free list, the modes, the
-    removed motions and the force constants in the user order, the finish's
-    thermochemistry counting the motions removed (§ 4.7). The script's own
+    run's result writer's analysis (`vibrational_analysis`, § 5.5) on a
+    held-first copy with its order record stating one record: the free list,
+    the modes, the removed motions and the force constants in the user
+    order, the writer's thermochemistry counting the motions removed (§ 4.7). The script's own
     lines after its call — the rigid count its thermochemistry states, the
     signed ω its full RRHO takes — are the PySCF end-to-end runs' below
     (`tests/test_vibration_e2e.py`: the held water's `n_rigid_removed`, the
@@ -5006,14 +5039,19 @@ weights and the *Refine Raman* stages — [`engines/vibration-raman.md`](?doc=en
     run put back in the user order; every optical push along its result's
     own mode, its coordinate side × δQ (`_the_optical_record`, on the CO₂
     run and on its relaunch after a stop; § 4.5, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2);
-  - a displacement sweep's later stage finished by hand saying the
-    tolerance its relaxation ran to, the result's own, never its stage's
-    (`test_siesta_vibration_e2e.py::test_a_later_stage_finished_by_hand_says_the_tolerance_its_relaxation_ran_to`,
-    § 5.5, § 5.9); a sweep's row naming its run and state once (§ 5.9);
+  - `jobset consolidate` on a stopped run without its result, as its own
+    job leaves it, rebuilt by the Results tab's *Rebuild*, and as an earlier
+    molbuilder's leaves it, by the typed line
+    (`::test_consolidate_writes_a_stopped_runs_result_from_its_calls`;
+    [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)
+    § 12, item 9); a sweep's row naming its run and state once (§ 5.9);
     the sweep's two stages of the CO₂ matched by the one alignment, every
-    overlap whole, the bend pair's members compared rank for rank
+    overlap whole, the bend pair's members compared rank for rank, and
+    the force-constant milestone's guard of 2.94.1 re-homed there — the
+    later stage's milestone saying the tolerance its relaxation ran to,
+    never its own stage's
     (`::test_a_displacement_sweep_compares_every_stages_force_constants`,
-    § 5.9).
+    § 5.5, § 5.9).
 - **`tests/test_siesta_vibration_e2e.py::test_the_results_tab_shows_a_siesta_vibrations_free_atoms_infrared`**
   — the test suite's CO₂ with the box ticked, then the Results tab: the
   free atoms' infrared shown on open, its bar and *Update*, what a run with
@@ -5070,6 +5108,10 @@ weights and the *Refine Raman* stages — [`engines/vibration-raman.md`](?doc=en
     (`test_methods.py::test_the_whole_body_projection_is_said_once_cited_where_atoms_are_held`);
     the Raman method said once, in the engine's own sentence
     (`::TestRenderMethodsMdPreRun::test_the_raman_method_is_said_once_by_the_engines_sentence`);
+  - a `queued` run's standings (§ 4.9): `spectra.results.phases_of` over a
+    result with Raman `empty` and the run's state `"queued"` stands the
+    Raman phase *to come*, no phase underway
+    (`::test_a_queued_runs_phases_it_does_not_hold_are_to_come`);
     an explicit list counted as the modes it names of the run's, and said
     as listed where no structure counts them
     (`::TestRenderMethodsMdPreRun::test_an_explicit_list_is_counted_as_the_modes_it_names`,
@@ -5285,7 +5327,7 @@ holds only the words this document adds:
 | **run of points** | one run made of several engine runs — its calls — walked by one job; its words, data and steps are [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)'s ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)) |
 | **the walk** | the job's script that runs a run's calls one after another, each in its own folder, with the vibration's own steps between them ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3) |
 | **the index** | `<label>_01_freq.points.json` at a run's root: every call the run holds — what it is, where its inputs came from, its outcome ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 7) |
-| **record step** · **finish step** · **the finish** | the vibration's own steps beside SIESTA ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3): the record step runs after each call — after the `fc` call it writes the modes into the result and plans the optical calls; the finish step runs once no call is left and writes the result final. *The finish* is the two together, as § 5.5 says |
+| **record step** | the vibration's own step beside SIESTA after each call ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3): after the `fc` call it plans the optical calls. When the run's result is written is § 8's there |
 | **report step** | the monitor bundle's two steps around each call's engine, `point started` and `point ended`: they stamp the index, run the vibration's own steps and send the run's events ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 7a) |
 | **warm** · **cold** · **take over** | a stage launched again: warm, the default, takes over each call done in the stage's last run — copies it into the new run as it is — and runs the rest; cold (`--cold`) takes nothing over and runs every call again ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6) |
 | **hand-over** | whatever a call or a run takes from another run: the files copied, and the record naming where they came from ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) — except a call taken over, which is copied whole and is no hand-over ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6). The Spectrum tab's own passing of a description to Task setup is its button, *Send to Task setup* |

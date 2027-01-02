@@ -167,12 +167,12 @@ class SiestaConfig:
     fc_displacement: float
     # THE PERSON'S EXPLICIT CHOICE (`engines/vibration.md` § 2.2): unticked,
     # the run relaxes first (its `relax` phase, before `fc`); ticked, the
-    # force constants are taken at the geometry as given and the job's finish
+    # force constants are taken at the geometry as given and the result's writer
     # answers the statement with the reference-step forces.  Never a
     # refusal.
     already_relaxed: bool
     # THE THERMOCHEMISTRY'S TEMPERATURE, one meaning on both engines
-    # (`engines/vibration.md` § 3.1, § 4.7): the job's finish sums the
+    # (`engines/vibration.md` § 3.1, § 4.7): the run's result writer sums the
     # harmonic vibrational part at it, read from the deck's `vibration`
     # block (§ 5.3).  No pressure beside it -- no SIESTA result has the
     # gas-phase translational term one would enter.

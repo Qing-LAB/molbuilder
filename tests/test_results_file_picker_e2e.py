@@ -17,6 +17,8 @@ import re
 
 import pytest
 
+from support.tooling import expect
+
 
 pytestmark = pytest.mark.e2e
 
@@ -110,7 +112,6 @@ class TestVisibilityChangeForcesRescan:
         when the file on screen is announced again (`results/viewer.js`,
         *the same file is not a new mount*).
         """
-        from playwright.sync_api import expect
         from support.sidebar import result_picked
         proj = project_with_one_xyz
         _setup_modify_dir(page, app_at, proj)

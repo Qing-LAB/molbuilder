@@ -24,6 +24,7 @@ from contextlib import contextmanager
 
 from support.sidebar import WAIT_MS, result_picked, results_on
 from support.node_esm import LIB, lifted
+from support.tooling import expect
 
 #: The spectra viewer's shipped module, the one both its halves mount.
 CORE = LIB / "spectra" / "core.js"
@@ -195,7 +196,6 @@ def mode_box_turned(page) -> bytes:
     the turn.  It differs from the picture before, or the drag turned nothing
     and a test comparing pictures after it would compare the fitted camera
     with itself."""
-    from playwright.sync_api import expect
     mode_shown(page)
     page.locator("#anim-toggle").click()
     expect(page.locator("#anim-toggle")).to_have_text("Play", timeout=WAIT_MS)

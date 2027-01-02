@@ -434,7 +434,7 @@ def _vib_gradient_check() -> List[str]:
     by the one rule both routes judge by (`results.judged_force`, R5), and
     its warning is the one both routes say (`results.not_stationary_words`,
     `engines/vibration.md` § 4.3, § 5.5); its remedy is THE one text the
-    SIESTA finish and `prep` write too (`vibrational_analysis.
+    SIESTA run's result writer and `prep` write too (`vibrational_analysis.
     nonstationary_remedy`), written into the deck's words
     (`script_input.WORDS_NAME`) as a literal at render time."""
     from ..spectra.vibrational_analysis import nonstationary_remedy

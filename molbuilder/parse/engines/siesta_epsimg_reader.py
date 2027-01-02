@@ -9,8 +9,8 @@ ROLE    the file's one reader, :func:`read_epsimg`: its header -- the energy
         range, the spin components, the f-sum rule and the Drude plasma
         frequency squared, per spin -- and its rows, the photon energy and
         the imaginary part of the dielectric function per spin
-USED-BY the registered parser (`parse.engines.siesta_epsimg`); an optical
-        call's record step beside the job (`spectra.siesta_vibration`)
+USED-BY the registered parser (`parse.engines.siesta_epsimg`); the
+        run's plugin `spectrum` (`spectra.siesta_vibration`)
 
 THE FORMAT, as SIESTA 5.4.2 writes it (`Src/optical.F`, on node 0 once every
 transition is summed): a header of ``##`` lines, each title followed by its
@@ -44,10 +44,10 @@ import numpy as np
 # TWO WAYS, because this module travels beside the job.
 try:                                        # inside molbuilder
     from . import siesta_grammar as _G
-    from ..errors import FileUnreadable
+    from ..errors import FileCutShort, FileUnreadable
 except ImportError:                         # beside a job, in mb_vibration.pyz
     import siesta_grammar as _G  # type: ignore[no-redef]
-    from errors import FileUnreadable  # type: ignore[no-redef]
+    from errors import FileCutShort, FileUnreadable  # type: ignore[no-redef]
 
 #: THE HEADER'S TITLES, as SIESTA prints them (`Src/optical.F`), compared
 #: lowercased -- each followed by its value line.
@@ -155,7 +155,7 @@ def read_epsimg(path) -> EpsImg:
     f_sum = per_spin(FSUM_TITLE, "")
     drude = per_spin(DRUDE_TITLE, ",")
     if not rows:
-        raise FileUnreadable(
+        raise FileCutShort(
             f"{name}: the header holds no rows below it -- the "
             f"spectrum was not written")
     widths = {len(r) for r in rows}
@@ -170,7 +170,7 @@ def read_epsimg(path) -> EpsImg:
         raise FileUnreadable(f"{name}: the energies are not ascending")
     if (abs(energy[0] - lo) > _HEADER_HALF_DECIMAL_EV
             or abs(energy[-1] - hi) > _HEADER_HALF_DECIMAL_EV):
-        raise FileUnreadable(
+        raise FileCutShort(
             f"{name}: the rows run from {energy[0]:.4f} to {energy[-1]:.4f} "
             f"eV and the header states {lo:.4f} to {hi:.4f} -- the file was "
             f"cut short (the call stopped while writing it)")

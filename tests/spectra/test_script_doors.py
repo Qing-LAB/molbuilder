@@ -215,28 +215,39 @@ def test_a_result_named_by_a_relative_path_reads_the_view_named_in_full(
     assert typed == full
 
 
+#: WHERE A RESULT FILE IN NO RUN LIES, below the projects tree: outside
+#: any run, and in a call's folder below a run's root, where 2.119.1's
+#: `finish` wrote one (`engines/vibration-frames.md` § 1, *any other is a
+#: result file in no run*).
+_IN_NO_RUN = {"outside-any-run": "P/copies",
+              "in-a-calls-folder": "P/spectrum/CO2/01_freq/run-0/fc"}
+
+
+@pytest.mark.parametrize("lies", sorted(_IN_NO_RUN))
 def test_a_result_file_in_no_run_is_refused_and_read_as_a_record(
-        isolated_projects_root, web_client):
+        isolated_projects_root, web_client, lies):
     """`engines/vibration-frames.md` § 1 and `model/parse.md` § 3's two
     kinds of door *(the person, 2026-12-31: "reading a .json outside a
     result dir without any sign of additional information is simply not
     the right way to do it")*: the carried CO2's result copied outside any
-    run, named to a run's doors -- `vibration`, `raman_view`, and the
-    Spectra page's load (`web/web-api.md` § 5a) -- is refused by name, in
-    one sentence naming its run's folder and the record readers; the record
-    reader reads the copy as the record it is.
+    run, or into a call's folder below its run's root, named to a run's
+    doors -- `vibration`, `raman_view`, and the Spectra page's load
+    (`web/web-api.md` § 5a) -- is refused by name, in one sentence naming
+    its run's folder and the record readers; the record reader reads the
+    copy as the record it is.
 
     THE SILENT FAILURE: a copy read as a run's result with nothing of its
     run -- each Raman side said *finished* where no run answers it, the
-    page served it with no run (2.119.0)."""
+    page served it with no run (2.119.0); a result in a call's folder read
+    as its run's, beside the one its run's root holds (2.119.1)."""
     import json
     import shutil
     from molbuilder.postprocess import parse, raman_view, vibration
     from molbuilder.sidecars.spectra import SpectraJsonError
     from support.real_runs import carried
     run = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0"
-    copy = isolated_projects_root / "P" / "copies" / "CO2.spectra.json"
-    copy.parent.mkdir(parents=True)
+    copy = isolated_projects_root / _IN_NO_RUN[lies] / "CO2.spectra.json"
+    copy.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(run / "CO2.spectra.json", copy)
     words = (f"{copy}: a result file in no run -- a vibration result is "
              f"read in its run: name its run's folder (…/01_freq/run-0) or "

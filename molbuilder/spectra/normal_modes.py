@@ -876,7 +876,8 @@ def vibrational_thermo_grid(freqs_cm1, temperatures_K, e_ref_eh):
     a reference energy (the electronic energy when one is reported, zero
     when it is not), with NO ``kT`` term -- that is the ideal gas's ``pV``,
     which a system with atoms held has no claim to.  One home for the
-    sums, so the PySCF script's grid and the SIESTA finish's cannot differ
+    sums, so the PySCF script's grid and the SIESTA run's analysis's cannot
+    differ
     (:func:`vibrational_only_thermo`, which both call).
     """
     def row_at(T):

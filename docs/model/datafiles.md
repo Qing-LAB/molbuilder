@@ -52,9 +52,9 @@ by a second reader: it is that composition on its grid, for analysis.
 | file | what it is | written by | schema | its chapter · its names |
 |---|---|---|---|---|
 | `<label>.transport.nc` | every result of a transport calculation, in groups: the junction, each stage, each point and its device run, and the summary across the points | `jobset summarize task`; an export composes the same file | `molbuilder/transport-data@15` | [`engines/transport-results.md`](?doc=engines/transport-results.md) · § 9.1 |
-| `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer, at every write on both engines | `molbuilder/spectra-data@15` — every version from its version floor ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b), molbuilder 2.72.3, read by key, § 9.0.8 | [`engines/vibration.md`](?doc=engines/vibration.md) § 6.10, *The data file* · § 9.2 |
+| `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer (`write_spectra_payload`), at every write on both engines | `molbuilder/spectra-data@15` — every version from its version floor ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b), molbuilder 2.72.3, read by key, § 9.0.8 | [`engines/vibration.md`](?doc=engines/vibration.md) § 6.10, *The data file* · § 9.2 |
 | `<label>.TBT.digest.nc` (`.TBT_UP` / `.TBT_DN`) | a TBtrans data file's DOS per orbital, k-averaged once and kept | the reading of the `.TBT.nc` beside it | `molbuilder/tbt-digest@5` | [`model/parse.md`](?doc=model/parse.md) § 5e · § 9.6 |
-| `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read — the Raman step among them: every call computed so far | the run's own steps around its SIESTA calls (§ 9.0.7) | `molbuilder/optical-data@6` — every version from its version floor, molbuilder 2.72.3, read by key, § 9.0.8 | [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8 · § 9.3 |
+| `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read — the Raman step among them: every call computed so far | the run's result writer, each call added as it ends ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8; § 9.0.7) | `molbuilder/optical-data@6` — every version from its version floor, molbuilder 2.72.3, read by key, § 9.0.8 | [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8 · § 9.3 |
 | `<label>.optimization.nc` · `<label>.steps.nc` | a calculation's runs and their steps (§ 9.5): every step its runs finished on one grid — each atom's position and force, its charges where the run printed them, the energy, the stress, the largest force — each step's SCF cycles, and each run's own record: whether it converged, how it ended; an optimization's data file, and a vibration's runs beside its own data files | an export alone (`stepsdata`, through `optimization.export` and `spectra.export`), never into the calculation | `molbuilder/run-steps@2` | [`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md) § 6, [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md) § 7, § 9 · § 9.5 |
 | `<label>.<chart>.nc` | what one chart on the Results page draws, as drawn: each curve of each tag, the thresholds, what the person had chosen | an export alone (`chartdata`, `POST /api/export/chart`), never into the calculation | `molbuilder/chart-data@1` | [`web/results.md`](?doc=web/results.md) § 1.2 · § 9.7 |
 | `<label>.raman.nc` | a SIESTA vibration's Raman view at the laser, width and share a person named — per mode computed `∂α/∂Q` and the strength, at the laser and static, its push and its verdict, the cut, the share it is of and the Raman step, and the equilibrium `α`; what it was derived from by name and sha256 — the result, `<label>.spectra.json`, and the optical calls' data file | an export alone (`spectra.export`), never into the calculation | `molbuilder/raman-view@6` | [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2 · § 9.4 |
@@ -1138,10 +1138,9 @@ flowchart LR
   end
   PW["PySCF: the job's own script, at every write of the result"] --> J
   PW --> N
-  SW["SIESTA: the force constants' record step, then the run's finish"] --> J
+  SW["SIESTA: the run's result writer, as the run stands<br/>(vibration-siesta-run § 8)"] --> J
   SW --> N
   SW --> O
-  SO["SIESTA: each optical call's record step"] --> O
   X["the export: the Results tab, jobset export, postprocess.export"] --> R
   CALLS["each call's own output, in its folder"] -->|"read by the export"| X
   X --> S
@@ -1163,18 +1162,16 @@ flowchart LR
 ```
 
 - **The writers.** PySCF's job script writes the result and its data file
-  at every write of the result. A SIESTA run writes them from molbuilder's
-  own steps around its SIESTA calls: the force constants' record step
-  writes the result and its data file, the modes in them, and — where it
-  planned optical calls — the optical calls' file, no call computed yet; each
-  optical call's record step rewrites the optical calls' file alone; the
-  run's finish step writes them all final. Which step writes what, and when, is
-  [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3. The
+  at every write of the result. A SIESTA run writes the result, its data
+  file and — where optical calls are planned — the optical calls' file
+  through the run's result writer, each as it changes;
+  when, what each holds, and how a job of older code differs, is
+  [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8. The
   export writes `.raman.nc` and `.steps.nc` into a folder outside the
   calculation (§ 5a), the steps read from each call's own output.
 - **The citations.** `.spectra.nc` states the sha256 of the JSON written
   with it (`json_sha256`); the result's `optical` key names the optical
-  calls' file and its sha256; a Raman view names each file it was derived
+  calls' file and its sha256 as the result was last written; a Raman view names each file it was derived
   from with its sha256 (`derived_from`).
 - **The readers.** The page's load route
   ([`web/spectra.md`](?doc=web/spectra.md) § 6) reads the JSON, and the
@@ -1621,7 +1618,7 @@ and no HOMO.
 | `free_atom` | free_atom | coordinate | 1 | **atom indices**: which atom each eigenvector row is — the free atoms' user indices, from 0, counting by `/structure`'s map |
 | `force_free_atom` | force_free_atom | coordinate | 1 | **atom indices**: the free atoms again, as the atoms a force acts on — the force constants' columns, in `free_atom`'s order |
 | `force_xyz` | force_xyz | coordinate | — | the force's Cartesian component, `x`, `y`, `z` — the force constants' columns |
-| `hessian_eh_per_bohr2` | free_atom, xyz, force_free_atom, force_xyz | derived | Eh/bohr^2 | **the force constants** the modes are diagonalised from: $H_{a\alpha,b\beta} = \partial^2E/\partial R_{a\alpha}\partial R_{b\beta}$ over the free atoms, both atom axes in the user order. PySCF: its analytic second derivatives as PySCF returned them, symmetric only to the engine's precision — take $(H + H^{\mathsf T})/2$ before diagonalising, as molbuilder does; SIESTA: central differences of the forces in `<label>.FC`, symmetrised by the finish ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4, § 4.5, § 5.5). NaN before the modes exist |
+| `hessian_eh_per_bohr2` | free_atom, xyz, force_free_atom, force_xyz | derived | Eh/bohr^2 | **the force constants** the modes are diagonalised from: $H_{a\alpha,b\beta} = \partial^2E/\partial R_{a\alpha}\partial R_{b\beta}$ over the free atoms, both atom axes in the user order. PySCF: its analytic second derivatives as PySCF returned them, symmetric only to the engine's precision — take $(H + H^{\mathsf T})/2$ before diagonalising, as molbuilder does; SIESTA: central differences of the forces in `<label>.FC`, symmetrised by the run's result writer ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4, § 4.5, § 5.5). NaN before the modes exist |
 | `removed` | removed | coordinate | 1 | a whole-body motion removed before diagonalising, from 0 |
 | `frequency_cm1` | mode | derived | cm-1 | the harmonic frequency, as a wavenumber; negative for an imaginary mode |
 | `has_imag` | mode | derived | 1 | **flag**: 1 for an imaginary frequency — the frequency's sign, negative, by the one rule ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.3) |

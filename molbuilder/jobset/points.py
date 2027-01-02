@@ -158,11 +158,6 @@ class PointsOf:
     #: :class:`errors.PrepError`, the launch's refusal in its reader's words
     #: (`submit._refusal_kinds`).
     run_facts: Callable = (lambda calc, stage, *, carried, deck: {})
-    #: ``(calc, stage, run_dir, index) -> Optional[str]``: what the
-    #: run needs BEYOND its points done to be finished -- ``None`` when
-    #: nothing, else why not: a vibration's finish step, which writes the
-    #: result once no call is left (`engines/vibration-siesta-run.md` § 7).
-    also_needs: Callable = lambda calc, stage, run, index: None
     #: ``(calc, stage, point) -> bool``: whether ``stage``, continuing from
     #: another (`ladder.stage_before`), takes ``point`` over from that
     #: stage's run -- never computing it itself -- where that run has it
@@ -181,16 +176,20 @@ class PointsOf:
     #: for the run of a rung whose folder opens its calculation's report at
     #: a point; ``None`` for a kind with none.
     one_point: Callable = lambda: None
-    #: ``(calc, stage) -> [row]``: WHAT A STAGE NOT LAUNCHED YET, OR
-    #: LAUNCHED TAKING ITS PLANNERS OVER AND NOT PLANNED YET, WILL RUN,
-    #: where its kind knows its planned points before its run plans them --
-    #: a *Refine Raman* stage's optical calls, from the force constants it
-    #: takes over -- each row as the kind table's record's ``queue`` part
-    #: reads it (`runs-of-points.md` § 2.1), with its turn and what the kind
-    #: says beside it; ``[]`` where it cannot know them yet.
+    #: ``(calc, stage, *, source=None) -> [row]``: WHAT A STAGE NOT
+    #: LAUNCHED YET, OR LAUNCHED TAKING ITS PLANNERS OVER AND NOT PLANNED YET,
+    #: WILL RUN, where its kind knows its planned points before its run plans
+    #: them -- a *Refine Raman* stage's optical calls, from the force
+    #: constants it takes over -- each row as the kind table's record's
+    #: ``queue`` part reads it (`runs-of-points.md` § 2.1), with its turn and
+    #: what the kind says beside it; ``[]`` where it cannot know them yet.
+    #: ``source`` what its caller already read of the stage it takes them
+    #: from -- that stage's entry of `displacement_sweep.stage_results` --
+    #: taken and never read again, only where it is of the run the kind's
+    #: rule names; otherwise, or nothing handed, it reads (§ 6).
     #: Asked through the one door to a stage's points,
     #: `continuation.stage_rows` (`execution/runs-of-points.md` § 2.2).
-    to_come: Callable = lambda calc, stage: []
+    to_come: Callable = lambda calc, stage, *, source=None: []
     #: ``(calc, stage, point, last) -> Optional[ContinuesAt]``: WHERE A
     #: POINT CONTINUED FROM ITS OWN LAST RUN GOES ON -- ``last`` its folder
     #: in that run, which holds the warm files it would be handed: the line

@@ -37,6 +37,7 @@ import pytest
 
 from support.pages import where_and_name_answered
 from support.sidebar import WAIT_MS, walk_to
+from support.tooling import expect
 
 
 # --------------------------------------------------------------------- #
@@ -772,7 +773,6 @@ def test_the_cell_tab_reached_by_key_turns_the_ruler_on_and_the_viewer_says_so(
     gone.  THE SILENT FAILURES: the walk's (2026-12-23) -- the Cell tab left,
     the ruler still on and nothing saying so, an atom row's click going to
     the ruler unseen; and the Cell tab reached by key leaving the ruler off."""
-    from playwright.sync_api import expect
     _open(page, app_at)
     _load(page, labelled_xyz)
     readout = page.locator(f"{_CARD} .molviewer-overlay--measure")
@@ -1171,7 +1171,6 @@ def test_the_edit_survives_a_page_reload(
     # the one wording of a structure that landed, named by its title -- the
     # pair's, as the codec reads it -- until the next change the viewer
     # announces, a Save state among them.
-    from playwright.sync_api import expect
     from molbuilder.workingcopy_structure import StructureCodec
     name = StructureCodec().load(labelled_xyz).title
     assert name, "the pair states no title: the line would name its formula"
@@ -2267,7 +2266,6 @@ def test_the_record_history_a_run_left_is_shown_and_cleared_when_asked(
     the last line's Clear takes the section.  THE SILENT FAILURE: the records
     the structure carried into its runs nowhere on the page, editable as an
     entry, or gone at one click -- all of them."""
-    from playwright.sync_api import expect
     from molbuilder.projects import address
     path, second, third, source = carried_xyz
     errors = _open(page, app_at)

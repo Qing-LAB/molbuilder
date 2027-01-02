@@ -2828,7 +2828,8 @@ def _folder_ladder(calc) -> dict:
         # point of one; `task-setup.md` § 3: a group copied in says where
         # each run came from) -- or, a run whose record of it does not read,
         # the reader's words (``start_unread``), *copied in from* left blank.
-        ladder = ladder_view(calc, state=state)
+        # No stage's line: this page shows none, so it composes none.
+        ladder = ladder_view(calc, state=state, lines=False)
         copied = {s["name"]: [{"dir": r["dir"],
                                "copied_from": r["copied_from"],
                                "said": r["copied_said"] or r["start_unread"]}

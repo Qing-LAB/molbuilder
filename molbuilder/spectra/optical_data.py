@@ -13,8 +13,8 @@ ROLE    :func:`write_optical_data` -- the optical calls' payload, composed by
         by the file's list (:data:`RECORD_ATTRS`, `ncdata.json_attrs`);
         :func:`read_optical_data` -- the file back as
         the payload, which is the file's test and a person's script's
-USED-BY the record step of each optical call and the run's finish
-        (`spectra.siesta_vibration`); the Raman view
+USED-BY the run's plugin `spectrum`, as each optical call ends
+        (`spectra.siesta_vibration.add_calls`); the Raman view
         (`spectra.raman`: the file read, δ's and dQ's definitions, the Raman
         step's variable and attribute for its own file, the equilibrium's
         gap its lower cuts are read against); the export

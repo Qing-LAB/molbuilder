@@ -151,7 +151,7 @@ projects/                                   the tree's root (execution/job-contr
             │   │   ├── h2_siesta_01_coarse.runwrap.log   the run script: its start
             │   │   ├── h2_siesta_01_coarse.out  .monitor.log  .util.csv  .scf-timing.log
             │   │   ├── h2_siesta.XV  h2_siesta.DM  h2_siesta.MD.nc …   SIESTA's own names
-            │   │   └── h2_siesta_01_coarse.concluded   the run script's last act
+            │   │   └── h2_siesta_01_coarse.concluded   the run script's, as the run ends
             │   ├── run-1/                  ⑤ launched again: warm from run-0, or cold
             │   └── bench/                     a benchmark of this stage (§ 3)
             │       └── bench-G0N4C1/run-0/       a trial: one run, launched once (§ 1.5a)
@@ -378,7 +378,17 @@ folder receives only these, and none changes what it computed:
   `molbuilder runtime-info`'s sidecar, the parse log (§ 5.3);
 - an engine's scratch taken away on a person's word (`jobset scratch --empty`,
   § 5.4; [`execution/job-system.md`](?doc=execution/job-system.md) § 5.3) — scratch is no
-  result.
+  result;
+- its summary, and its result files — the files its pair's plugins write
+  ([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md)), a
+  SIESTA vibration's `<label>.spectra.json`, `.spectra.nc` and
+  `.optical.nc` — written from the run's own files on a person's
+  word, by `jobset consolidate`
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.3); a call's and the engine's own
+  files never change.
+
+This list is the one home of what an ended run may receive; every other
+statement points here and counts none.
 
 **Launching a stage again opens the next run beside the last**, carrying what
 it takes from it and leaving it exactly as it was (§ 1.6.1). A change to a
@@ -393,10 +403,10 @@ you*).
 - **Warm restart is explicit.** *Continue* means *copy from a named run* —
   visible on disk (`run.json`'s `continued_from`), never implied by what is
   lying around.
-- **The saved history can be append-only.** No result of a run changes, so a
-  save stores only what appeared since the last one
-  ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 3). The engine's
-  scratch is the one exception, and it is no result.
+- **The saved history can be append-only.** Nothing a run computed
+  changes (the list above), so a save stores only what appeared since the
+  last one and what the list above lets an ended run receive
+  ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 3).
 
 Immutability is a contract, not a file permission — and it is checkable: a run
 that was saved must never differ afterwards from its recorded checksums
@@ -607,7 +617,7 @@ stopped by force. A run's own small records answer each question:
 |---|---|---|---|---|
 | `run.json` (`molbuilder/run-launch@1`) | `launch` (`runrecord.write_launch`) | once the send succeeds | it was launched, and how (the list below) | not launched — a refused or failed send records nothing |
 | `<base>.runwrap.log`, the session log | the run script | as its start goes ahead, once its gates let it through | its start, and everything the script says | not started; a folder holding one refuses a second start (§ 1.6.1) |
-| `<base>.concluded` | the run script, its last act; or its exit trap, when the script fails on its own before it | as the run ends on its own | the exit code and the time, and the words of a step of ours that stopped it | still running, or stopped by force — the files cannot tell which |
+| `<base>.concluded` | the run script; or its exit trap, when the script fails on its own before it | as the run ends on its own | the exit code and the time, and the words of a step of ours that stopped it | still running, or stopped by force — the files cannot tell which |
 | `.continued-from` *(a point of a run of points)* | `launch`, by its one hand-over (`runrecord.write_continued_from`); a planner's step, for each point it plans | with the files it takes | the point it starts from, or the point of its own last run it is continued from, as a path from the calculation's folder (`runrecord.RunRef`) | it starts from what its run gathered, or from what prep wrote |
 | `.gathered-from` *(transport)* | `launch`, by its one hand-over | a stage's first launch, a `--gather`, or a launch again keeping what its last run was given | each gathered input, and the run it came from | it gathered nothing |
 | `.copied-from` *(transport)* | prep, copying a group in from a finished calculation it reuses; the reuse, in a transmission point's `shared/` | as the copy is made | the finished calculation's run, or point's energies, this is a copy of | not a copy |
@@ -780,8 +790,10 @@ each other are separate groups, linked into one job only as a sequence of groups
 
 ## 2. Who does what, and when
 
-**Every file in the calculation folder is put there by one act, at one moment**;
-a restore returns the whole folder to a saved state (row 16). In order:
+**Every file in the calculation folder is put there by one act, at one moment**
+— but for a run's result files, written by launch (row 9), by the run's
+plugins as it goes (row 12), and by `consolidate` (row 16; § 1.5); a
+restore returns the whole folder to a saved state (row 16). In order:
 
 | | moment | who | where | what lands there |
 |---|---|---|---|---|
@@ -793,14 +805,14 @@ a restore returns the whole folder to a saved state (row 16). In order:
 | 6 | every prep | `prep` | ④ | the stage folder: its deck, check, run script, bundles and pseudopotential copies; a run of points' prepared folders |
 | 7 | every prep, for a stage never launched; for a group a transport calculation reuses | `prep` | ⑤ | `run-0/` opened and filled with copies of the stage's files; a reused group's every run copied in from the finished calculation, its `.copied-from` beside it and its `run.json` last ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 6) |
 | 8 | `prep bench <stage>` | `prep` | the stage's `bench/` | the benchmark's own `job-set.json` and `STAGE-PLAN.md`; each trial's deck and run script, in `bench-<point>/run-0/`; its shelves' headers in its `launch/` |
-| 9 | the send, after the yes | `launch` | ⑤; the `launch/` of its walk (③, ④ or `bench/`) | the first run filled again, or the next run (§ 4.3) opened; what it takes; a run of points' index; a walk's script, and a sequence's launch record in ③'s `launch/` |
+| 9 | the send, after the yes | `launch` | ⑤; the `launch/` of its walk (③, ④ or `bench/`) | the first run filled again, or the next run (§ 4.3) opened; what it takes; a run of points' index; its summary, and its result where the run holds what one is written from, by its plugins ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, step 4); a walk's script, and a sequence's launch record in ③'s `launch/` |
 | 10 | the send succeeded | `launch` | ⑤ | `run.json` |
 | 11 | the start goes ahead | the run script | ⑤ | the session log |
-| 12 | the run runs | the engine, the run script, the monitor | ⑤ | the output, the engine's own files, the monitor's pair, the notification record |
+| 12 | the run runs | the engine, the run script, the monitor | ⑤ | the output, the engine's own files, the monitor's pair, the notification record; a run of points' index and, by its plugins, its summary and its result files |
 | 13 | the script ends on its own | the run script | ⑤ | `<base>.concluded` |
 | 14 | a job found gone with no marker | the first reader on its machine | ⑤ | `run.json`'s `ended` |
 | 15 | `jobset summarize` | `summarize` | ③, `bench/` | a transport or force-constant sweep's records, and with `--excitation-nm` a SIESTA vibration's Raman across its stages; `bench-result.json` |
-| 16 | a person asks | `molbuilder runtime-info`, the Results tab, `jobset scratch --empty`, `molbuilder checkpoint restore`, `postprocess.write_raman_stages` | anywhere | readings kept beside a file, scratch removed; the Raman across the stages in ③ (*Write the table*, or a script); with a restore, the whole folder returned to a saved state ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 7) |
+| 16 | a person asks | `molbuilder runtime-info`, the Results tab, `jobset scratch --empty`, `jobset consolidate`, `molbuilder checkpoint restore`, `postprocess.write_raman_stages` | anywhere | readings kept beside a file, scratch removed; a run's result files in ⑤, written from its own files (§ 1.5); the Raman across the stages in ③ (*Write the table*, or a script); with a restore, the whole folder returned to a saved state ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 7) |
 | 17 | every verb, as it decides | the verb (`jobset.ledger.record`) | ③ | one line per decision in `jobset-decisions.log` |
 
 Notes on the rows:
@@ -1026,7 +1038,8 @@ are, is [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5.
 > the runs a transport calculation copies in from a finished one it reuses.
 > `launch` fills the run it sends, opens every later run and writes its
 > `run.json`. The run — the engine, its run script and its monitor — writes the
-> folder it was started in, once.**
+> folder it was started in, once — but for its result files, which
+> `jobset consolidate` also writes, from the run's own files (§ 1.5).**
 
 > **Every directory in this tree is made by Python, and every file put in one is
 > a real file, never a link** (invariant 6a).
@@ -1244,7 +1257,7 @@ pair's sidecar, never in a file of its own
 | `<label>.transport.json` *(transport)* | the transport results, summarised by `summarize task` from the transmission points that ran | `jobset summarize task` | `parse.sidecars.transport.TransportRecordFileParser` | result |
 | `<label>.transport.nc` *(transport)* | the transport results as data on their grid -- every point's raw outputs beside what is derived from them, a frame set's definition beside every frame's values (NetCDF-4) | `jobset summarize task` | `transport.datafile.read_data_file` | result |
 | `<label>.fc-sweep.json` *(SIESTA, vibration)* — only: two or more force-constant stages | the force-constant stages compared, when the ladder has two or more (a displacement sweep), by `summarize task`: each stage and what it varied, every mode's frequency per stage, the force-constant changes, and where each stage's files are | `jobset summarize task` | `parse.sidecars.fc_sweep.FcSweepRecordFileParser` | result |
-| `<label>.raman-stages.json` *(SIESTA, vibration)* — only: a Refine Raman stage | the Raman across the stages at one laser, as it stood when written: each stage's run and width, each mode's strength from the finest cutoff that computed it, the cut, the stages pending or failed | `jobset summarize task --excitation-nm`, the Results tab's *Write the table*, `postprocess.write_raman_stages` | `parse.sidecars.raman_stages.RamanStagesRecordFileParser` | record |
+| `<label>.raman-stages.json` *(SIESTA, vibration)* — only: a Refine Raman stage | the Raman across the stages at one laser, as it stood when written: each stage's run and width, each mode's strength from the finest cutoff that computed it, the cut, the stages pending or failed | `jobset summarize task --laser-nm`, the Results tab's *Write the table*, `postprocess.write_raman_stages` | `parse.sidecars.raman_stages.RamanStagesRecordFileParser` | record |
 | `<base>.<engine>.hierarchical.pipeline.log` | what each step of a prep received, decided and produced | every prep, from either door, beside its `STAGE-PLAN.md` | none | record |
 | `task.json` | the description: what varies, the stages, the layout, the structure | `molbuilder describe` and the Transport tab's Describe; Task setup's Save | `task.of` | source |
 | `job-request.json` | the job request: the queue, time limit and memory asked, the run cards, each stage's group, a benchmark's plan, the reports | `molbuilder describe` and the Transport tab's Describe; Task setup's Save | `job_request.of` | source |
@@ -1277,15 +1290,16 @@ pair's sidecar, never in a file of its own
 | `<base>.py` *(PySCF)* | the PySCF script this stage runs | prep, in the stage's folder; a copy in each run | `runfiles.find_by_role` | derived |
 | `<base>.validation.txt` | both gates' findings — validate (the settings, before writing) and check (the deck's text, after) | prep, beside the deck | `runs.Run.report` | record |
 | `<base>.run.sh` | the run script — activates the environment, tees the output, catches a kill | prep, beside its deck; a copy in each run -- a run of points' container keeps one for the points its job plans, and its planner's step copies it into each, and a launch into one it opens again | none | derived |
-| `<base>.finish.sh` *(SIESTA, vibration)* | the run's end, run once: by the job after the last optical call, or by a launch again with no call left to run — enters the environment, then closes the run's index, runs the finish step and sends `finish`, unless it ran already | prep, beside each phase's run script; a copy in the run's `relax/`, `fc/` and `optical/`, where the walk runs it -- never in an optical call | none | derived |
+| `<base>.finish.sh` *(SIESTA, vibration)* | the run's end, run once: by the job after the last optical call, or by a launch again with no call left to run — enters the environment, then closes the run's index and sends `finish`, unless it ran already | prep, beside each phase's run script; a copy in the run's `relax/`, `fc/` and `optical/`, where the walk runs it -- never in an optical call | none | derived |
 | `<base>.pick.sh` *(SIESTA, vibration)* | the pick, run by the job in the run's `optical/` before each optical call — enters the environment, then names the call to run next by the stage's `raman-order` in `next-point`, nothing when no mode on is left, which ends the calls | prep, beside each phase's run script, as the finish script; a copy in the run's `relax/`, `fc/` and `optical/`, the walk running the one in `optical/` -- never in an optical call | none | derived |
 | `<base>.plan.sh` *(SIESTA, vibration)* | the force-constant call's record step alone, planning this stage's optical calls — run by the job in that call's folder when its force constants were taken over from an earlier run, another stage's or its own, and this stage's optical calls are not planned yet; enters the environment, then runs the step, ending the run where it fails or plans none | prep, beside each phase's run script, as the finish script; a copy in the run's `relax/`, `fc/` and `optical/` -- never in an optical call | none | derived |
 | `<base>.sbatch` — only: a machine with a queue, no `--no-sbatch`, and a stage run once -- a run of points is sent by its walk's header | the queue header — `sbatch` reads it | prep, beside the run script; a copy in each run | none | derived |
 | `coordinates.fdf` *(SIESTA, vibration)* | the coordinate rows of one SIESTA call, which the deck beside it reads as its AtomicCoordinatesAndAtomicSpecies block -- the structure's beside each phase's deck, a call's own in its folder | prep, beside each phase's deck; a copy in each call the opener opens and in the run's `optical/`; the run's own Python for each optical call | `parse.fdf.read_deck` | derived |
 | `raman-order` *(SIESTA, vibration)* — only: a person writes it -- by hand or on the Results tab | the weights of a SIESTA vibration stage's modes -- a mode and its weight a line: 0 off, 1 on, above 1 on and ahead, a mode with no line as the stage's Raman for picks it; read again before every optical call | the person, any time -- by hand, or on the Results tab's modes table (Write weights), which replaces it whole (siesta.vibration_phases.write_stage_weights) | `siesta.vibration_phases.stage_weights` | source |
 | `calcdir.json` | what this folder is in its calculation — a container, a run, a run's scratch folder, or a transmission point's shared energies — and where the calculation is | prep and launch, as they make the folder: a stage's run, a bias point's, a benchmark trial's and the folders above each; a submission's `launch/`, `pseudos/`, a point's folder below its stage and a run's folder of the points its job plans; a device run's folder of the electrodes' Green's functions, `tsgf/`; a transmission point's shared energies, `shared/` | `calcdirs.where` | record |
-| `mb_monitor.pyz` | the monitor, and the readers it runs on — one file | prep, beside each run script; a copy in each run -- a run of points' container keeps the one its planned points run, none in them | none | derived |
-| `mb_vibration.pyz` *(SIESTA, vibration)* | the SIESTA vibration's own steps -- each call's `plan` and `record`, the optical calls' `pick` and the run's `finish-run`: the coordinates, the index, the modes from `.FC`, the call to run next, the result and the optical calls' data file | prep, in each phase's folder beside its run script; a copy in the run's `relax/`, `fc/` and `optical/`, the one its optical calls run -- none in them | none | derived |
+| `plugins.json` | the run's plugins: which runs at which event, how often at most and for how long, and the program each is in -- the table as it was when the job was prepared | prep, in the stage's folder; a copy in the run's | `run_plugins.table_of` | derived |
+| `mb_monitor.pyz` | the monitor, the run's plugins that every run has, and the readers they run on — one file | prep, beside each run script; a copy in each run -- a run of points' container keeps the one its planned points run, none in them | none | derived |
+| `mb_vibration.pyz` *(SIESTA, vibration)* | the SIESTA vibration's own steps -- each call's `plan` and `record` and the optical calls' `pick`: the coordinates, the index, the modes from `.FC`, the call to run next -- and its plugin `spectrum`, which writes the result and the optical calls' data file | prep, in each phase's folder beside its run script; a copy in the run's `relax/`, `fc/` and `optical/`, the one its optical calls run -- none in them | none | derived |
 | `mb_pyscf.pyz` *(PySCF)* | molbuilder's own code the PySCF script runs, which it imports from here -- the core count, the progress-log writer, the structure codec, the relaxation, a vibration's rules | prep, beside the PySCF script; a copy in each run | none | derived |
 | `makov_payne_correction.py` *(SIESTA)* — only: a charged, isolated deck | the energy correction a charged, isolated deck asks a person to run afterwards | prep; a copy in each run -- none in a call its job plans | none | derived |
 <!-- /manifest -->
@@ -1303,9 +1317,11 @@ a copy of each stage file it reads.
 | `<label>_optimized.molstruct.json` *(PySCF)* | the relaxed geometry's cell and labels -- the sidecar of the restart file `_optimized.xyz` | the PySCF deck | none | result |
 | `<label>.constraints.txt` *(PySCF)* — only: atoms are held | which atoms are held still, in geomeTRIC's own format | the PySCF deck | none | derived |
 | `<base>.points.json` *(SIESTA, vibration, transport)* — only: a run of points: a SIESTA vibration, a device or transmission stage over several frames or voltages | the run's index: every point, what it needs and must hold, whether it was taken over, and how each ended as the job saw it -- one per run | launch, for the points it opens; each point's report steps (`mb_monitor.pyz point`); a planner's own step for the points it plans | `runpoints.read_index` | record |
-| `<label>.spectra.json` *(vibration)* | the spectrum this run computed: frequencies, the strengths the engine computes, thermochemistry | the run itself: the PySCF deck, or a SIESTA vibration's job (`mb_vibration.pyz`), after the force constants and at its end | `parse.sidecars.spectra.SpectraSidecarFileParser` | result |
+| `<base>.summary.jsonl` — only: a run prepared by a molbuilder that gives it plugins | the run's summary: the facts of its result, and what its plugins failed at or could not read, a line each, added as the run goes | the run's plugins: launch, the run's monitor and its run scripts; `jobset consolidate`, whole | `run_plugins.read_summary` | derived |
+| `<base>.summary.lock` — only: while the run's job goes, or once it was killed | the job that keeps the run's summary and the results its plugins write -- its number, its machine and when it took them | the run's job as it starts, gone as it ends; one killed leaves it | `run_plugins.keeper` | record |
+| `<label>.spectra.json` *(vibration)* | the spectrum this run computed: frequencies, the strengths the engine computes, thermochemistry | the run itself: the PySCF deck, or a SIESTA vibration's plugin `spectrum`, once its force constants are in hand -- in its job (`mb_vibration.pyz`), at launch and by `jobset consolidate` | `parse.sidecars.spectra.SpectraSidecarFileParser` | result |
 | `<label>.spectra.nc` *(vibration)* | the spectrum as data on its grids -- the structure, the modes, the thermochemistry, every variable stating itself (NetCDF-4); the JSON's sha256 beside | the run itself, with the JSON | `spectra.datafile.read_spectra_data` | result |
-| `<label>.optical.nc` *(SIESTA, vibration)* — only: Raman asked | the optical calls as data on their grids -- each frame's eps2 over the photon energies, its mode, side and geometry, its SCF facts, and the settings the calls read (NetCDF-4) | the run's own record steps -- the force constants', no frame computed yet, then each optical call's -- and its finish | `spectra.optical_data.read_optical_data` | result |
+| `<label>.optical.nc` *(SIESTA, vibration)* — only: Raman asked | the optical calls as data on their grids -- each frame's eps2 over the photon energies, its mode, side and geometry, its SCF facts, and the settings the calls read (NetCDF-4) | a SIESTA vibration's plugin `spectrum`: with the JSON once the calls are planned, no frame computed yet, then at each optical call's end | `spectra.optical_data.read_optical_data` | result |
 | `<base>.molwatch.log` | the run as it happens — coordinates, energy and forces, one block per step | prep seeds the first run's, in its folder; PySCF's deck writes each step into its run's own, SIESTA never does | `parse.engines.molwatch.MolwatchLogFileParser` | record |
 | `<base>.out` *(SIESTA)* | the run's output as the engine printed it | the run script, from the engine's stdout | `parse.engines._run_ending.ending_of` | result |
 | `<base>.pyscf.log` *(PySCF)* | the same, for PySCF — it writes here and not to .out | the run script, from the engine's stdout | `parse.engines._run_ending.ending_of` | result |
@@ -1318,7 +1334,7 @@ a copy of each stage file it reads.
 | `<base>.parse.log` — only: `MOLBUILDER_PARSE_LOG` set, beside a file whose name the catalogue reads back | molbuilder's log of reading the run's output | molbuilder's parser, reading the output | none | record |
 | `<base>.molwatch.parse.log` — only: `MOLBUILDER_PARSE_LOG` set | the same, for the trajectory log | molbuilder's parser, reading the trajectory log | none | record |
 | `<label>.<tbt>.digest.nc` *(transport)* — only: a transmission point, its data file read | a transmission point's data file, read once: its device DOS per orbital averaged over the k-points, what the file states of its geometry and electrodes, and TBtrans's own k-averaged quantities -- every variable with its units (NetCDF-4) | molbuilder's TBtrans reader, when asked: the Results tab's DOS tab, `jobset summarize task` | `parse.engines.tbtrans_nc.kept` | derived |
-| `<base>.concluded` | the marker the run script writes when the job ends | the run script, its last act; or its exit trap, when the script fails on its own before it | `runrecord.ending` | record |
+| `<base>.concluded` | the marker the run script writes when the job ends | the run script, as the run ends; or its exit trap, when the script fails on its own before it | `runrecord.ending` | record |
 | `<base>.runtime_info.json` — only: a person runs `molbuilder runtime-info` | what a file of the run says about the run, as `molbuilder runtime-info` read it -- one per run | `molbuilder runtime-info`, in the folder of the file it reads | none | record |
 | `run.json` | the launch record: how, where and when the run was sent, and what it continued from | launch | `runrecord.launch_record` | record |
 | `notified.json` | the run's notification record: every event sent for the run -- start, a step, the periodic report, its time limit nearing, a milestone, a failed part and its reason, finish -- and when | the run's monitor, for every event it sends -- a member's into its run's folder; `mb_monitor.pyz notify` (a run of points' start, milestones, failed parts and finish, sent by its points' report steps) | `runrecord.read_notified` | record |
@@ -1532,7 +1548,12 @@ repeated.
    folders ④, a never-launched stage's first run ⑤ and the runs of a group its
    calculation reuses, copied in whole (§ 1.6.2); `launch` writes into the
    run it sends and opens, its walk's script in a `launch/`, and a sequence's
-   launch record; every save — before a Save with something to save, a prep
+   launch record, and each run's summary and result through its plugins; the
+   run's own steps write its index, its plugins its summary and result files;
+   `jobset consolidate` writes those again at its root, and only a
+   run's ending, once, in its launch record, when it finds the run ended
+   ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a), as `status` does — no ledger
+   line, as it decides nothing (§ 1.5); every save — before a Save with something to save, a prep
    that writes or a group's first launch, and the person's own — writes the
    history at ③, and a restore returns the whole folder to a saved state; every verb appends its decisions to `jobset-decisions.log`; the
    run writes only the folder it was started in.
@@ -1565,8 +1586,8 @@ repeated.
    engine's scratch and a point's `shared/`, which are neither (§ 1.4a). A run's
    output stays inside it.
 8a. **A run is immutable.** Once its launch has ended, what it wrote never
-   changes, and once saved it never differs from its recorded checksums but for
-   what § 1.5 names ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 11,
+   changes but for what § 1.5 lists, and once saved it never differs from
+   its recorded checksums but for what § 1.5 names ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 11,
    I2; a save checks it as L8 there). A run saved while it still runs — another
    group's prep saves the whole folder — is saved mid-run, and the next save
    records what it wrote since.

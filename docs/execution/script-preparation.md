@@ -370,7 +370,7 @@ blank row: this table is an engine author's checklist.
 | **3.12** promises | files its own text instructs | `sibling_artifacts` | **yes** |
 | **3.13** declare | what may be reused from an earlier run | *the engine's restart-file list* (`warm-files.toml`) — `jobset.model.warm_for(engine, …)`, gated on the stage continuing | no |
 | **3.13** declare | the facts its restart files are conditioned on — SIESTA's optimizer, so a `.CG` is handed only to a stage that runs the same one; PySCF's none | `traits_for` | no |
-| **3.13** declare | the bundle that finishes this deck's run, when the engine alone leaves no result — prep puts it on the job (`Job.finish`) ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3) | `spec.finish` | **yes** |
+| **3.13** declare | the bundle of its kind's steps and plugin, where it has one — prep puts it on the job (`Job.finish`) ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3) | `spec.finish` | **yes** |
 | **3.13** declare | the program that reads this deck, where it is not the engine's own — prep puts it on the job (`Job.program`) | `spec.program` | **yes** |
 | **3.13** declare | the scratch folder this deck's run keeps — prep puts it on the job (`Job.scratch_dir`) | `spec.scratch_dir` | **yes** |
 
@@ -614,7 +614,7 @@ identity is the `SystemLabel` / `JOB` literal, which
 | `vibration` | a SIESTA force-constant deck's VIBRATION block payload; `None` for every other deck |
 | `engine_frame` | the frame the deck's atoms were placed with, computed once and read by both the coordinate block and the ENGINE-OFFSET record |
 | `check_rules` | what a finished deck of this engine must satisfy |
-| `finish` | the bundle the job runs after its engine to finish the calculation; `None` when the engine's own run leaves the result |
+| `finish` | the bundle of the kind's steps and its plugin; `None` when the engine's own run leaves the result |
 | `program` | the program that reads this deck, where it is not its engine's own — TBtrans, for a transmission deck; `None` otherwise |
 | `scratch_dir` | the scratch folder this deck's run keeps — a device's leads' Green's functions; `None` otherwise |
 | `created_by` | the program the ATOM-METADATA block names as its writer — `molbuilder` by default |

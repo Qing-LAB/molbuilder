@@ -53,6 +53,7 @@ from molbuilder.sidecars.spectra import (dump_spectra_json,
 from molbuilder.spectra.datafile import read_spectra_data
 from molbuilder.structure import Structure
 from support.pages import spectra_served
+from support.tooling import expect
 
 
 def _read(path) -> dict:
@@ -789,7 +790,6 @@ def test_each_infrared_cell_carries_its_mark_at_the_share(
     CSV's numbers or marks not the page's."""
     import csv
     import io
-    from playwright.sync_api import expect
     from support.sidebar import WAIT_MS
     from support.spectra_page import spectrum_opened
     spectrum = _final(real_water_probed)
@@ -934,7 +934,6 @@ def test_remembered_settings_show_in_their_controls(real_water_vibration, page,
     own; five empty probe columns on a run that asked no probe."""
     import csv
     import io
-    from playwright.sync_api import expect
     from molbuilder.runfiles import ROLE_SPECTRA
     from molbuilder.runs import on_label_at
     from support.sidebar import WAIT_MS, result_picked
@@ -1017,7 +1016,6 @@ def test_the_line_under_the_box_follows_the_size(real_water_vibration, page,
     THE SILENT FAILURE: the box drawing the motion twenty times larger under
     a line still quoting the old distance."""
     import re
-    from playwright.sync_api import expect
     from support.spectra_page import mode_shown, spectrum_opened
     said = lambda: float(re.search(r"further than ([0-9.]+) Å",
                                    page.locator("#viewer-status").text_content())[1])
@@ -1562,7 +1560,6 @@ def test_write_frame_set_asks_the_state_and_writes_it(
     folder written into announced in a spelling no subscriber compares
     (`projects/state.js` folderKey, an absolute path), so the sidebar never
     shows the pair just written."""
-    from playwright.sync_api import expect
     from molbuilder.frameset import read
     from molbuilder.workingcopy_structure import StructureCodec
     from support.pages import where_and_name_answered

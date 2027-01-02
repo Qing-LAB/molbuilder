@@ -336,7 +336,11 @@ def _loaded(results, run: Dict[str, Any],
     the run is read and the calculation opened once (A16) -- each optical
     call's state, which the Raman step's words and the view say a call by,
     read from its rows (`siesta.vibration_phases.side_states`), never from
-    the result's files (`execution/running-a-job.md` § 4.2).
+    the result's files (`execution/running-a-job.md` § 4.2).  Each stage's
+    newest result read once (`displacement_sweep.stage_results`), the shown
+    run's reading and result handed to it and its Raman view to the table,
+    and that one answer handed to the weights and the table alike
+    (`web/spectra.md` § 7).
 
     ``activity_share`` is the share of the strongest real mode's strength
     the tab asks its verdicts at (`engines/vibration.md` § 6.6, read by
@@ -544,11 +548,28 @@ def _loaded(results, run: Dict[str, Any],
         pass
     except (ValueError, OSError, LaunchRecordError) as exc:
         calc_said = str(exc)
+    # EACH STAGE'S NEWEST RESULT, READ ONCE (`web/spectra.md` § 7): the
+    # shown run's reading and result handed for its stage where it is that
+    # stage's newest, never read again; the weights and the table across
+    # the stages below both take this one answer.
+    from pathlib import Path
+    from molbuilder.spectra.displacement_sweep import Shown, stage_results
+    shown = Shown(run_of_points, Path(path), results)
+    stages = stages_said = None
+    try:
+        stages = (stage_results(calc, [s.name for s in calc.task.stages],
+                                shown=shown)
+                  if calc is not None else None)
+    except (ValueError, OSError, LaunchRecordError) as exc:
+        stages_said = str(exc)
     # EACH STAGE'S WEIGHTS, with or without a laser (`web/spectra.md`
     # § 3.4): the weight columns' one door; one that cannot be composed is
     # said, the result still loading.
     try:
-        weights = (weights_of(calc, path, run_of_points=run_of_points)
+        if stages_said is not None:
+            raise ValueError(stages_said)
+        weights = (weights_of(calc, path, run_of_points=run_of_points,
+                              results=stages)
                    if calc is not None else None)
     except (ValueError, OSError, LaunchRecordError) as exc:
         payload["raman_weights_said"] = str(exc)
@@ -579,9 +600,10 @@ def _loaded(results, run: Dict[str, Any],
         try:
             # REFUSED BY THE VIEW'S OWN DOOR where the result's Raman is not
             # the optical route (`raman.optical_data_of`), naming the file.
-            payload["raman"] = raman_view_of(
+            view = raman_view_of(
                 path, result=results, activity_share=activity_share,
-                states=states, run_state=run_state, **raman).to_wire()
+                states=states, run_state=run_state, **raman)
+            payload["raman"] = view.to_wire()
         except (ValueError, OSError) as exc:
             payload["raman_said"] = str(exc)
         else:
@@ -595,8 +617,12 @@ def _loaded(results, run: Dict[str, Any],
             # nothing; a table that cannot be composed says why
             # (`raman_stages_said`).
             try:
+                if stages_said is not None:
+                    raise ValueError(stages_said)
                 table = (raman_stages_of(calc, path,
                                          activity_share=activity_share,
+                                         results=stages,
+                                         shown=shown._replace(view=view),
                                          **raman)
                          if calc is not None else None)
             except (ValueError, OSError) as exc:
@@ -803,9 +829,8 @@ def api_spectra_frameset():
     § 4.3): ``{path, mode, nodes, out}`` and the state's choice
     (``temperature_k``, ``quanta``, ``mean_quanta``, as the dialog asks
     them; made a chain by `vibration_frames.doors_chain`) -- the vibration
-    result the page shows, read in its run (through its run's folder at
-    the run's root; through itself in a call's folder, a result finished
-    by hand), the mode's
+    result the page shows, read in its run (through its run's folder, at
+    the run's root), the mode's
     number and the frame count (the doors' default when unsaid) as sent --
     each read by its door, a number that is no whole one refused there, in
     its words -- and the pair's ``.xyz``, each path inside the tree (the

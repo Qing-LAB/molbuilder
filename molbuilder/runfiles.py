@@ -113,6 +113,8 @@ ROLE_INITIAL       = "_initial.xyz"        # a PySCF run's input geometry
 ROLE_INITIAL_SIDECAR = sidecar_of(ROLE_INITIAL)
 ROLE_CONSTRAINTS   = ".constraints.txt"    # geomeTRIC's held atoms
 ROLE_POINTS        = ".points.json"        # a run of points: its index
+ROLE_SUMMARY       = ".summary.jsonl"     # a run's summary, added to as it goes
+ROLE_SUMMARY_LOCK  = ".summary.lock"       # the job that keeps it
 ROLE_SPECTRA       = ".spectra.json"       # a vibration's result
 ROLE_SPECTRA_DATA  = ".spectra.nc"         # the same result as structured data
 ROLE_OPTICAL       = ".optical.nc"         # a SIESTA vibration's optical calls, as data
@@ -1173,6 +1175,8 @@ NOTIFIED_RECORD_FILE = "notified.json"
 #: A RUN'S MESSAGES OFF while it is there (`run-reports.md` § 3.0a): its
 #: contents never read -- `touch` sets it.
 NOTIFY_OFF_FILE = "notify-off"
+#: A RUN'S PLUGINS, copied into its job at prep (`run_plugins`).
+PLUGINS_FILE = "plugins.json"
 CONTINUED_FROM_FILE = ".continued-from"
 #: THE NEXT PLANNED POINT the walk's loop step runs, in its container's folder
 #: (`runs-of-points.md` § 1.2), and the weights a SIESTA vibration's stage
@@ -1224,11 +1228,11 @@ def beside_the_deck(engine: str, calculation: str, finish: Optional[str],
                     planned: bool = False) -> "tuple[str, ...]":
     """THE FILES THAT TRAVEL BESIDE A DECK into every folder it runs in --
     the one list, the catalogue's travelling rows (:func:`travelling`) by
-    the stage's names, then the job's finish when it has one
+    the stage's names, then the bundle of its kind's steps when it has one
     (`Job.finish`): what prep renders beside the deck and what a launch
     brings into a run (`materialize.bring_files`).  ``planned``: what a
     PLANNED POINT's folder gets -- the rows marked
-    :attr:`Artifact.in_planned_point` alone, the job's finish not appended
+    :attr:`Artifact.in_planned_point` alone, that bundle not appended
     (`execution/runs-of-points.md` § 1.2, *What a planned point's folder
     holds*): what its planner's step brings into each point it opens and a
     launch into one it opens again, from the run's own copy in the
@@ -1330,13 +1334,30 @@ WRITTEN: "tuple[Artifact, ...]" = (
                   "transmission stage over several frames or voltages",
              writer="launch, for the points it opens; each point's report steps (`mb_monitor.pyz point`); a planner's own step for the points it plans",
              door="runpoints.read_index"),
-    # EITHER ENGINE'S RUN WRITES IT: the PySCF deck, and on SIESTA the job's
-    # finish after the force-constant run (`engines/vibration.md` § 5.5).
+    # A RUN'S SUMMARY and the lock that says which job keeps it
+    # (`execution/monitor-plugins.md` § 5, § 6).
+    Artifact(ROLE_SUMMARY, "the run's summary: the facts of its result, and "
+                           "what its plugins failed at or could not read, a "
+                           "line each, added as the run goes",
+             when="launch", kind="derived",
+             writer="the run's plugins: launch, the run's monitor and its run scripts; `jobset consolidate`, whole",
+             only="a run prepared by a molbuilder that gives it plugins",
+             door="run_plugins.read_summary"),
+    Artifact(ROLE_SUMMARY_LOCK, "the job that keeps the run's summary and "
+                                "the results its plugins write -- its "
+                                "number, its machine and when it took them",
+             when="run", kind="record",
+             writer="the run's job as it starts, gone as it ends; one killed leaves it",
+             only="while the run's job goes, or once it was killed",
+             door="run_plugins.keeper"),
+    # EITHER ENGINE'S RUN WRITES IT: the PySCF deck, and on SIESTA the run's
+    # plugin `spectrum`, from its force constants on
+    # (`engines/vibration-siesta-run.md` § 8).
     Artifact(ROLE_SPECTRA, "the spectrum this run computed: frequencies, "
                               "the strengths the engine computes, "
                               "thermochemistry",
              staged=False, calculation="vibration", kind="result",
-             writer="the run itself: the PySCF deck, or a SIESTA vibration's job (`mb_vibration.pyz`), after the force constants and at its end",
+             writer="the run itself: the PySCF deck, or a SIESTA vibration's plugin `spectrum`, once its force constants are in hand -- in its job (`mb_vibration.pyz`), at launch and by `jobset consolidate`",
              door="parse.sidecars.spectra.SpectraSidecarFileParser",
              listed_by="user_index"),
     # THE SAME RESULT AS STRUCTURED DATA, written beside the JSON at every
@@ -1349,17 +1370,17 @@ WRITTEN: "tuple[Artifact, ...]" = (
              writer='the run itself, with the JSON',
              door="spectra.datafile.read_spectra_data",
              listed_by="user_index"),
-    # A SIESTA VIBRATION'S OPTICAL CALLS AS DATA, rewritten by the run's own
-    # record step after each optical call and by its finish
-    # (`engines/vibration-siesta-run.md` § 8): every call computed so far --
-    # none where the run planned no optical call.
+    # A SIESTA VIBRATION'S OPTICAL CALLS AS DATA, each added as it ends by
+    # the run's plugin `spectrum` (`engines/vibration-siesta-run.md` § 8):
+    # every call computed so far -- none where the run planned no optical
+    # call.
     Artifact(ROLE_OPTICAL, "the optical calls as data on their grids -- each "
                            "frame's eps2 over the photon energies, its mode, "
                            "side and geometry, its SCF facts, and the "
                            "settings the calls read (NetCDF-4)",
              staged=False, engine="siesta", calculation="vibration",
              kind="result",
-             writer="the run's own record steps -- the force constants', no frame computed yet, then each optical call's -- and its finish",
+             writer="a SIESTA vibration's plugin `spectrum`: with the JSON once the calls are planned, no frame computed yet, then at each optical call's end",
              door="spectra.optical_data.read_optical_data",
              only="Raman asked",
              listed_by="user_index"),
@@ -1369,17 +1390,16 @@ WRITTEN: "tuple[Artifact, ...]" = (
              when="prep", level="stage", kind="derived", travels=True,
              in_planned_point=True,
              writer="prep, beside its deck; a copy in each run -- a run of points' container keeps one for the points its job plans, and its planner's step copies it into each, and a launch into one it opens again"),
-    # A RUN OF POINTS' END, ALONE: run by the walk at its container's loop
-    # end, or in place of any point when every point is taken over or none
-    # is left to pick (`execution/runs-of-points.md` § 1.2, rules 6 and 10;
-    # § 3, op. 17) -- the kind's finish step, of the one pair that has one
-    # (the kind table's `steps`): SIESTA's vibration.
+    # A RUN OF POINTS' END, ALONE: run by the walk at its picking
+    # container's loop end, or in place of any point where none is left to
+    # pick (`execution/runs-of-points.md` § 1.2, rules 6 and 10) -- of the
+    # one pair that picks (the kind table's `steps`): SIESTA's vibration.
     Artifact(ROLE_FINISH_SCRIPT, "the run's end, run once: by the job after "
                                  "the last optical call, or by a launch "
                                  "again with no call left to run — enters "
                                  "the environment, then closes the run's "
-                                 "index, runs the finish step and sends "
-                                 "`finish`, unless it ran already",
+                                 "index and sends `finish`, unless it ran "
+                                 "already",
              engine="siesta", calculation="vibration",
              when="prep", level="stage", kind="derived", travels=True,
              writer="prep, beside each phase's run script; a copy in the "
@@ -1475,7 +1495,9 @@ WRITTEN: "tuple[Artifact, ...]" = (
                     ("used_log", "molbuilder.parse.engines.siesta_fdflog:"
                                  "used_log_of"),
                     ("record", "molbuilder.parse.engines.siesta_record:"
-                               "out_fields"))),
+                               "out_fields"),
+                    ("data", "molbuilder.parse.engines.siesta_reader:"
+                             "read_whole"))),
     Artifact(ROLE_PYSCF_STDOUT, "the same, for PySCF — it writes here and "
                                 "not to .out",
              engine="pyscf", output="stdout",
@@ -1633,7 +1655,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
     Artifact(ROLE_CONCLUDED, "the marker the run script writes when the job "
              "ends",
              kind="record",
-             writer="the run script, its last act; or its exit trap, when "
+             writer="the run script, as the run ends; or its exit trap, when "
                     "the script fails on its own before it",
              door="runrecord.ending"),
     # ---- written on the stem of the file a person reads ------------------
@@ -1840,16 +1862,24 @@ WRITTEN: "tuple[Artifact, ...]" = (
              when="prep", level="stage", kind="record",
              writer="prep and launch, as they make the folder: a stage's run, a bias point's, a benchmark trial's and the folders above each; a submission's `launch/`, `pseudos/`, a point's folder below its stage and a run's folder of the points its job plans; a device run's folder of the electrodes' Green's functions, `tsgf/`; a transmission point's shared energies, `shared/`",
              door="calcdirs.where"),
+    # A RUN'S PLUGINS (`execution/monitor-plugins.md` § 3).
+    Artifact(name=PLUGINS_FILE,
+             what="the run's plugins: which runs at which event, how often "
+                  "at most and for how long, and the program each is in -- "
+                  "the table as it was when the job was prepared",
+             when="prep", level="stage", kind="derived",
+             writer="prep, in the stage's folder; a copy in the run's",
+             door="run_plugins.table_of"),
     Artifact(name=MONITOR_BUNDLE,
-             what="the monitor, and the readers it runs on — one file",
+             what="the monitor, the run's plugins that every run has, and the readers they run on — one file",
              when="prep", level="stage", kind="derived", travels=True,
              writer="prep, beside each run script; a copy in each run -- a run of points' container keeps the one its planned points run, none in them"),
     Artifact(name=VIBRATION_BUNDLE,
              what="the SIESTA vibration's own steps -- each call's `plan` "
-                  "and `record`, the optical calls' `pick` and the run's "
-                  "`finish-run`: the coordinates, the index, the modes from "
-                  "`.FC`, the call to run next, the result and the optical "
-                  "calls' data file",
+                  "and `record` and the optical calls' `pick`: the "
+                  "coordinates, the index, the modes from `.FC`, the call "
+                  "to run next -- and its plugin `spectrum`, which writes "
+                  "the result and the optical calls' data file",
              engine="siesta", calculation="vibration",
              when="prep", level="stage", kind="derived",
              writer="prep, in each phase's folder beside its run script; a copy in the run's `relax/`, `fc/` and `optical/`, the one its optical calls run -- none in them"),
@@ -1987,12 +2017,15 @@ ON_THE_LABEL: "tuple[Artifact, ...]" = tuple(a for a in WRITTEN if a.role)
 #: ``(text) -> [(epoch, phase, begins an SCF)]``;
 #: ``used_log`` the engine's log of what it read, ``(folder, head) -> path``;
 #: ``record`` the run record's fields it answers, ``(RunFiles) -> dict``;
-#: ``contract`` a deck's recorded settings, ``(deck path) -> dict``.
+#: ``contract`` a deck's recorded settings, ``(deck path) -> dict``;
+#: ``data`` what the file holds, whole, as a monitor plugin asks it
+#: (`parse.by_role`), ``(path) -> typed data``.
 READ_QUESTIONS: "tuple[str, ...]" = (
     "ending", "stops", "live", "loop_words", "scf_rows", "timing",
-    "timing_rows", "used_log", "record", "contract")
-#: THE QUESTIONS A JOB ASKS, beside it: their readers' modules travel in its
-#: bundle by their rows (`runwrap.members`).
+    "timing_rows", "used_log", "record", "contract", "data")
+#: THE QUESTIONS EVERY JOB'S MONITOR ASKS, beside it: their readers' modules
+#: travel in its bundle by their rows (`runwrap.members`).  A plugin's, asking
+#: ``data``, travel with the plugin (its ``TRAVELS_WITH``).
 READ_BESIDE_A_JOB: "tuple[str, ...]" = (
     "ending", "stops", "live", "loop_words", "timing")
 
@@ -2013,9 +2046,9 @@ def reads_of(role: str, question: str) -> Optional[str]:
     `runpoints.part`, on the machine and beside a job alike."""
     _asked(question)
     want = canonical_role(declared(role, door="reads_of"))[0]
-    for a in ON_THE_LABEL:
-        if a.role == want:
-            return dict(a.reads).get(question)
+    for row in (*ON_THE_LABEL, *ENGINE_FILES):
+        if row.role == want:
+            return dict(row.reads).get(question)
     return None
 
 
@@ -2036,7 +2069,7 @@ def reader(role: str, question: str) -> Any:
     try:
         return part(ref)
     except ValueError as exc:
-        raise RunFileError(f"runfiles.WRITTEN row {role!r}: its "
+        raise RunFileError(f"the file catalogue's row {role!r}: its "
                            f"{question!r} reader {exc}") from exc
 
 
@@ -2120,6 +2153,9 @@ class EngineFile:
     what: str = ""
     door: str = ""
     staged: bool = False
+    #: The code that reads it, by question, as :attr:`Artifact.reads` says
+    #: it for a file of ours.
+    reads: "tuple[tuple[str, str], ...]" = ()
 
 
 ENGINE_FILES: "tuple[EngineFile, ...]" = (
@@ -2147,12 +2183,16 @@ ENGINE_FILES: "tuple[EngineFile, ...]" = (
                door="parse.engines.tbtrans_nc.read_orbitals"),
     EngineFile("siesta", SIESTA_FC,
                what="a force-constant run's forces at every displacement",
-               door="parse.engines.siesta_fc.read_fc"),
+               door="parse.engines.siesta_fc.read_fc",
+               reads=(("data", "molbuilder.parse.engines.siesta_fc:"
+                               "read_fc"),)),
     EngineFile("siesta", ".FCC",
                what="the same, for the cell's displacements"),
     EngineFile("siesta", SIESTA_EPSIMG,
                what="an optical call's dielectric function",
-               door="parse.engines.siesta_epsimg.SiestaEpsimgFileParser"),
+               door="parse.engines.siesta_epsimg.SiestaEpsimgFileParser",
+               reads=(("data", "molbuilder.parse.engines."
+                               "siesta_epsimg_reader:read_epsimg"),)),
     EngineFile("siesta", ".contrib.EPSIMG",
                what="an optical call's dielectric function by transition -- "
                     "the engine's scratch"),
@@ -2168,7 +2208,9 @@ ENGINE_FILES: "tuple[EngineFile, ...]" = (
     EngineFile("siesta", ".BONDS", what="the bonds SIESTA found"),
     EngineFile("siesta", ".PARTIAL", what="a partial charge density"),
     EngineFile("siesta", SIESTA_EIG, what="the eigenvalues",
-               door="parse.engines.siesta_eig.SiestaEigFileParser"),
+               door="parse.engines.siesta_eig.SiestaEigFileParser",
+               reads=(("data", "molbuilder.parse.engines."
+                               "siesta_eig_reader:read_eig"),)),
     EngineFile("siesta", SIESTA_HSX, what="the Hamiltonian and overlap"),
     EngineFile("siesta", ".WFSX", what="the wavefunctions"),
     EngineFile("siesta", ".STRUCT_NEXT_ITER",
@@ -2263,7 +2305,8 @@ def _check_engine_files(rows) -> None:
     """Refuse a row the two tables cannot both hold: an engine no row of
     :data:`WRITTEN` names, a row with both or neither of ``role`` and
     ``name``, a role without its separator, a name either table holds
-    twice -- the two tables never overlap (`job-contracts.md` § 2.2)."""
+    twice -- the two tables never overlap (`job-contracts.md` § 2.2) --
+    and a reader with no question or no role to ask it by."""
     ours = {a.role or a.name for a in WRITTEN}
     seen: "set[str]" = set()
     for e in rows:
@@ -2276,7 +2319,11 @@ def _check_engine_files(rows) -> None:
                  or e.role and e.role[0] not in "._"
                  and "has a role that does not begin with '.' or '_'"
                  or key in ours and "is a file of ours too (WRITTEN)"
-                 or key in seen and "is in the table twice")
+                 or key in seen and "is in the table twice"
+                 or [q for q, _ref in e.reads if q not in READ_QUESTIONS]
+                 and f"names no question of READ_QUESTIONS: {e.reads}"
+                 or e.reads and not e.role
+                 and "names readers but no role to ask them by")
         if wrong:
             raise RunFileError(f"runfiles.ENGINE_FILES row {key!r} {wrong}.")
         seen.add(key)
@@ -2379,6 +2426,17 @@ class RunNames:
                 f"no stage was given -- every calculation has at least one"
                 f".")
         stem(self.label, self.stage)    # a malformed label or token, refused
+
+    @classmethod
+    def of_file(cls, name, role: str, stage: str) -> "Optional[RunNames]":
+        """The names of the run whose file of the staged ``role`` is called
+        ``name``, its ``stage`` known -- or ``None`` for a file of another
+        stage's.  The known stage is what ends the label, so a label that
+        itself holds ``_NN_`` is read whole (:func:`split_stem`, which has the
+        name alone, cannot)."""
+        before = stem_before(name, role) or ""
+        label = before.removesuffix(f"_{stage}")
+        return cls(label, stage) if label and label != before else None
 
     @property
     def stem(self) -> str:

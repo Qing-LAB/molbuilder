@@ -29,9 +29,9 @@ planned); a bundle missing a member (the job's python cannot import it, and
 the job fails); a plan step that writes the force-constant call's
 coordinates from the structure rather than the relaxation (the geometry in
 the result is the input's); a record step reading no order record from its
-deck (the result's oxygens then stand where the carbon is); a finish that
-does not send the run's `finish` (the notification record lists `start`
-alone).
+deck (the result's oxygens then stand where the carbon is); a last point's
+end that does not send the run's `finish` (the notification record lists
+`start` alone).
 
 The roads: one per state of the person's one box (`engines/vibration.md`
 § 2.2) -- unticked, the run relaxes first (the shared run,
@@ -53,7 +53,9 @@ ticked's CO2 with its optical calls, stopped in its second oxygen, launched
 again and stopped before that atom was whole, launched again to the call's
 end and stopped in its optical calls, then taken over to its end; and, on
 another copy of the shared run, launched again cold and stopped in its
-force constants before an atom was whole (`stopped_in_fc`).
+force constants before an atom was whole (`stopped_in_fc`); and the
+stopped run without its result, as its own job or an earlier molbuilder's
+leaves it, rebuilt (`_consolidated`).
 The optical calls' data file is read beside the index and the result
 (`engines/vibration-siesta-run.md` § 8).  The ticked road's result is then opened on the Results tab,
 in a browser.
@@ -87,6 +89,7 @@ from support.model_vibration import M_D
 from support.road import set_by_the_person
 from support.road import (CO2, CO2_HELD_FIRST, all_written,
                           co2_in_the_persons_order, each_push_along_its_mode)
+from support.tooling import expect
 from molbuilder.runfiles import SIESTA_EIG, SIESTA_EPSIMG, SIESTA_FC
 from molbuilder.spectra.activity import CLASS_PARTIAL
 from molbuilder.structure import FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL
@@ -263,6 +266,19 @@ def _index_of(run, stage: str = "freq", n: int = 0) -> dict:
     path = index_of(run.attempt(stage, n), names)
     assert path is not None, "the run holds no index of its calls"
     return read_index(path)
+
+
+def _spectra_held(run: Path) -> dict:
+    """Each optical call whose spectrum the data file at ``run``'s root
+    holds, by its place below the run, and that spectrum -- none where the
+    run holds no such file yet."""
+    from molbuilder.runfiles import ROLE_OPTICAL
+    from molbuilder.runs import on_label_at
+    from molbuilder.spectra.optical_data import read_optical_data
+    path = on_label_at(run, ROLE_OPTICAL)
+    return {} if path is None else {
+        f["call"]: f["eps2"] for f in read_optical_data(path)["frames"]
+        if f.get("eps2") is not None}
 
 
 def _the_optical_record(run, computed_in, n: int = 0):
@@ -463,7 +479,7 @@ def _states_its_charges_and_their_infrared(d):
     test's 150 Ry, 6.5e-8 at 500 Ry, the method's § 7 -- so it is not
     asserted.)
 
-    MUTATIONS THIS MUST FAIL AGAINST: the finish's steps out of SIESTA's
+    MUTATIONS THIS MUST FAIL AGAINST: the result's steps out of SIESTA's
     order -- an axis swapped lights a forbidden band, a side swapped turns
     each stretch's sign -- or a step's charges left in the deck's order,
     which puts the carbon's charge on an oxygen; the view taken over the
@@ -662,7 +678,7 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
                                    "why": "its mode is off"}, index
     assert index["facts"]["selection"]["applied"] == _EVERY_MODE, \
         index["facts"]
-    assert index["finish"]["exit"] == 0, index["finish"]
+    assert index["finish"]["ended"], index["finish"]
     # EVERY CALL'S START, its `.continued-from` as `status` reads it
     # (`execution/runs-of-points.md` § 1.2): the force constants from the
     # relaxation, each optical call from the force constants -- written by
@@ -930,13 +946,20 @@ def prepared_again_while_it_goes(real_co2_vibration, tmp_path_factory):
     § 2, *A run keeps its files*): a copy of the shared run's
     calculation (`support.real_runs.copy_of`), `freq` launched again cold in
     the background, as a person launches it (`jobset launch`) -- run-1
-    relaxes, takes its force constants anew, and its job runs its own
-    record and finish steps; once run-1 is opened with its own copy of the
+    relaxes, takes its force constants anew, and its job writes its own
+    result; once run-1 is opened with its own copy of the
     optical phase's files, and before its force constants have ended, the
     stage's optical deck written again as a later prep of another release
-    writes it (:func:`_prepared_again_by_another_release`); the launch let
-    end.  ``said["was"]``, the deck before -- the run's own copy."""
-    from molbuilder.runs import run_of
+    writes it (:func:`_prepared_again_by_another_release`).  Then, once
+    its result holds every optical call done and while the next one runs,
+    `jobset consolidate` typed, and typed again with `--force`; run-1's
+    two result files hashed before and after the first (``kept``), its
+    lock's job (``keeper``); the launch let end.  ``said["was"]``, the
+    deck before -- the run's own copy."""
+    from molbuilder import run_plugins
+    from molbuilder.persist import sha256_of
+    from molbuilder.runfiles import ROLE_OPTICAL, ROLE_SPECTRA
+    from molbuilder.runs import on_label_at, run_of
     from molbuilder.siesta.vibration_phases import FC, OPTICAL
     from support.road import until
 
@@ -965,6 +988,25 @@ def prepared_again_while_it_goes(real_co2_vibration, tmp_path_factory):
                 r["phase"] == FC and r.get("ended")
                 for r in _index_of(c, "freq", 1)["points"]), (
                 "run-1's force constants ended before the prep landed")
+
+            def its_result_holds_each_call_done():
+                done = {p["rel"] for p in stage_status(c.bundle, "freq").points
+                        if p["phase"] == OPTICAL and p["done"]}
+                return bool(done) and done == set(_spectra_held(run1))
+            until(its_result_holds_each_call_done, within=900,
+                  what="an optical call of run-1 in its result")
+
+            def result_files():
+                return [sha256_of(on_label_at(run1, role))
+                        for role in (ROLE_SPECTRA, ROLE_OPTICAL)]
+            c.keeper, before = run_plugins.keeper(run1), result_files()
+            typed(c, "consolidate while it goes", "consolidate", "--stage",
+                  "freq")
+            c.kept = before, result_files()
+            typed(c, "consolidate forced", "consolidate", "--stage", "freq",
+                  "--force")
+            assert stage_status(c.bundle, "freq").state == "running", (
+                "run-1 ended before the rebuilds were asked for")
             until(lambda: stage_status(c.bundle, "freq").state in (
                 "finished", "failed"), within=1800, what="run-1 ended")
     return copy_of(real_co2_vibration, "prepared-again-meanwhile",
@@ -1000,10 +1042,10 @@ def test_a_prep_while_the_run_goes_never_reaches_its_optical_calls(
     user, 2026-11-21): the run holds its own copy of the optical phase's files,
     so a prep of the stage while the run goes reaches nothing of it.  The
     stage's optical deck written again while run-1 goes
-    (:func:`prepared_again_while_it_goes`), and the run's own finish run by
-    its job once no call is left: the data file's settings state the deck
+    (:func:`prepared_again_while_it_goes`), and the run's result written by
+    its job as its calls end: the data file's settings state the deck
     the run's own copy holds, never the stage's new one.  THE SILENT
-    FAILURE (to 2.77.20): the finish read the stage's optical deck, so a
+    FAILURE (to 2.77.20): the result's writer read the stage's optical deck, so a
     prep while the run was queued changed what its result says it ran
     with."""
     from molbuilder.runfiles import ROLE_OPTICAL
@@ -1016,129 +1058,29 @@ def test_a_prep_while_the_run_goes_never_reaches_its_optical_calls(
     assert data["settings"]["deck_text"] == copy.said["was"]
 
 
-def test_the_finish_by_hand_states_what_the_runs_own_finish_states(
-        real_co2_vibration):
-    """`engines/vibration.md` § 5.5, *When the finish fails*: the analysis
-    run by hand in the force-constant call's folder --
-    ``mb_vibration.pyz finish <deck> <output>`` -- writes the spectrum
-    beside that call's deck, analysed as the run's own finish analyses it:
-    the run's relaxation and its Raman phase stated as that finish states
-    them, its Raman read from the optical data written beside it -- and
-    the run's root left as the run left it; and it says the reference
-    geometry's largest force against the tolerance the result's verdict was
-    taken against.  Run on a copy of the shared run
-    (`support.real_runs.copy_of`), as a person runs it: with the job
-    environment's own Python (`ops/installation.md` M6).  The silent
-    failures: a run that relaxed written "not requested", its remedy
-    "untick already_relaxed" on a box already unticked, a run that asked
-    Raman written as one that did not; then its optical data written over
-    the run's root, beside no result citing it."""
-    import subprocess
-    from support.real_engine import env_bin
-    from molbuilder.runfiles import (ROLE_OPTICAL, ROLE_SPECTRA,
-                                     VIBRATION_BUNDLE, compose)
-    from molbuilder.runs import on_label_at, run_of
-    from molbuilder.spectra.raman import optical_data_of
-    from molbuilder.sidecars.spectra import parse_spectra_json
-    from molbuilder.siesta.vibration_phases import FC
-
-    def finished_by_hand(copy):
-        fc = run_of(copy.call("freq", FC))
-        bundle = next(copy.attempt("freq").rglob(VIBRATION_BUNDLE))
-        copy.said["finish"] = subprocess.run(
-            [str(env_bin("molbuilder-siesta") / "python"), str(bundle),
-             "finish", fc.deck.name, fc.stdout.name],
-            cwd=fc.folder, capture_output=True, text=True, timeout=300)
-    copy = copy_of(real_co2_vibration, "finished-by-hand", finished_by_hand)
-    said = copy.said["finish"]
-    assert said.returncode == 0, said.stdout + said.stderr
-    fc = run_of(copy.call("freq", FC))
-    written = fc.folder / compose(fc.label, ROLE_SPECTRA)
-    result = parse_spectra_json(str(written))
-    by_hand = result.to_dict()
-    own = _the_result(real_co2_vibration)
-    for phase in ("phase_relaxation", "phase_raman"):
-        assert by_hand[phase] == own[phase], (phase, by_hand[phase],
-                                              own[phase])
-    assert optical_data_of(written, result,
-                           run_state=None).parent == fc.folder
-    # THE VERDICT IN THE FORCE CONSTANTS' MILESTONE'S ONE SENTENCE
-    # (`run-reports.md` § 2.9), against the tolerance the verdict was taken
-    # against, the result's own (§ 5.5, *What the finish judges*) -- the
-    # stage's here, which ran its own relaxation.
-    from molbuilder.constants import HARTREE_BOHR_EV_ANGSTROM_ASE
-    from molbuilder.units import UNIT_ON_A_PAGE
-    tol = result.engine_metadata["reference_force_criterion_ev_ang"]
-    force = (result.relaxation["max_force_eh_bohr"]
-             * HARTREE_BOHR_EV_ANGSTROM_ASE)
-    verdict = {True: "a stationary point", False: "not a stationary point"}[
-        result.relaxation["converged"]]
-    assert (f"vibration: at the reference geometry the largest force on the "
-            f"free atoms {force:.4g} {UNIT_ON_A_PAGE['eV/angstrom']} (tol "
-            f"{float(tol):g}) -- {verdict} at this level of theory"
-            in said.stdout + said.stderr), said.stdout + said.stderr
-    root = on_label_at(copy.attempt("freq"), ROLE_OPTICAL)
-    shared = on_label_at(real_co2_vibration.attempt("freq"), ROLE_OPTICAL)
-    assert root.read_bytes() == shared.read_bytes(), "the root was written"
-
-
-def test_a_later_stage_finished_by_hand_says_the_tolerance_its_relaxation_ran_to(
-        unticked):
-    """`engines/vibration.md` § 5.5, *What the finish judges*, and § 5.9: a
-    displacement sweep's later stage that took the first stage's relaxation
-    over is judged against the tolerance that relaxation ran to -- which its
-    relaxation record carries -- never its own stage's, and the finish by
-    hand (`mb_vibration.pyz finish`, the job environment's own Python) says
-    that one, in the force constants' milestone's sentence.  `freq_half`
-    states a relaxation tolerance of its own, set on the stage as a person
-    sets it (:data:`FREQ_HALF_RELAX_FORCE_TOL`), which prep writes into its
-    force-constant deck; the relaxation it took over ran to `freq`'s.  Run
-    on a copy of the sweep (`support.real_runs.copy_of`), as a person runs
-    it.  THE SILENT FAILURE (to 2.94.1): the finish by hand printed the
-    stage's own tolerance beside a verdict taken against the
-    relaxation's."""
-    import subprocess
-    from support.real_engine import env_bin
-    from molbuilder.constants import HARTREE_BOHR_EV_ANGSTROM_ASE
-    from molbuilder.deck_record import extract_vibration_record
-    from molbuilder.runfiles import ROLE_SPECTRA, VIBRATION_BUNDLE, compose
-    from molbuilder.runs import run_of
-    from molbuilder.sidecars.spectra import parse_spectra_json
-    from molbuilder.siesta.vibration_phases import FC
-    from molbuilder.units import UNIT_ON_A_PAGE
-
-    def finished_by_hand(copy):
-        fc = run_of(copy.call("freq_half", FC))
-        bundle = next(copy.attempt("freq_half").rglob(VIBRATION_BUNDLE))
-        copy.said["finish"] = subprocess.run(
-            [str(env_bin("molbuilder-siesta") / "python"), str(bundle),
-             "finish", fc.deck.name, fc.stdout.name],
-            cwd=fc.folder, capture_output=True, text=True, timeout=300)
-    copy = copy_of(unticked, "later-stage-finished-by-hand",
-                   finished_by_hand)
-    said = copy.said["finish"]
-    printed = said.stdout + said.stderr
-    assert said.returncode == 0, printed
-    fc = run_of(copy.call("freq_half", FC))
-    # ...THE STAGE'S OWN TOLERANCE, as prep wrote it into its deck.
-    assert extract_vibration_record(fc.deck.read_text())[
-        "force_criterion_ev_ang"] == FREQ_HALF_RELAX_FORCE_TOL
-    result = parse_spectra_json(str(fc.folder / compose(fc.label,
-                                                        ROLE_SPECTRA)))
-    relaxed_to = result.relaxation["record"]["force_tolerance_ev_ang"]
-    assert relaxed_to != FREQ_HALF_RELAX_FORCE_TOL, relaxed_to
-    force = (result.relaxation["max_force_eh_bohr"]
-             * HARTREE_BOHR_EV_ANGSTROM_ASE)
-    verdict = {True: "a stationary point", False: "not a stationary point"}[
-        result.relaxation["converged"]]
-    assert (f"vibration: at the reference geometry the largest force on the "
-            f"free atoms {force:.4g} {UNIT_ON_A_PAGE['eV/angstrom']} (tol "
-            f"{float(relaxed_to):g}) -- {verdict} at this level of theory"
-            in printed), printed
-    assert f"(tol {FREQ_HALF_RELAX_FORCE_TOL:g})" not in printed, printed
-    # ...THE VERDICT TAKEN AGAINST IT, the result's own record of it.
-    assert result.engine_metadata["reference_force_criterion_ev_ang"] == \
-        pytest.approx(relaxed_to)
+def test_a_rebuild_beside_a_running_job_stops_and_names_it_unless_forced(
+        prepared_again_while_it_goes):
+    """A rebuild beside a running job must stop and name it, or two writers
+    lose a call's spectrum (`execution/monitor-plugins.md` § 6).  `jobset
+    consolidate` typed while run-1 goes (:func:`prepared_again_while_it_goes`)
+    exits 1, naming the job that keeps the run and the line that rebuilds all
+    the same, and changes neither result file; with `--force` it rebuilds;
+    and the run, its job going on after both, ends with the spectrum of every
+    optical call it computed.  *Break:* `materialize.consolidate` not asking
+    the lock; the plugin adding its newest call to what it last wrote, not
+    to what the file lacks."""
+    from molbuilder.siesta.vibration_phases import OPTICAL
+    copy = prepared_again_while_it_goes
+    stopped = copy.said["consolidate while it goes"]
+    assert stopped.exit_code == 1, stopped.output
+    words = " ".join(stopped.output.split())
+    assert f"job {copy.keeper['job']} " in words and "--force" in words, words
+    before, after = copy.kept
+    assert before == after
+    forced = copy.said["consolidate forced"]
+    assert forced.exit_code == 0, forced.output
+    assert set(_spectra_held(copy.attempt("freq", 1))) == {
+        f"{OPTICAL}/{name}" for name in _RUN_CALLS}
 
 
 #: THE 18O ATOM'S MASS, amu (NIST, *Atomic Weights and Isotopic
@@ -2696,6 +2638,12 @@ def test_a_displacement_sweep_compares_every_stages_force_constants(unticked):
     assert a2["relaxation"]["enabled"] is True, a2["relaxation"]
     assert a2["relaxation"]["n_steps"] == record["n_steps"], (
         a2["relaxation"], record)
+    # ITS FORCE CONSTANTS' MILESTONE SAYS THE TOLERANCE ITS RELAXATION RAN
+    # TO (§ 5.5, *What the run's result writer judges*; the guard of 2.94.1): the record's,
+    # never `freq_half`'s own, which its deck states.
+    said = " ".join(told(unticked, "milestone", "freq_half"))
+    assert f"(tol {float(record['force_tolerance_ev_ang']):g})" in said, said
+    assert f"(tol {FREQ_HALF_RELAX_FORCE_TOL:g})" not in said, said
     # NAMED FOR THE RUN THAT COMPUTED IT (`model/parse.md` § 5b.1;
     # `job-system.md` § 5.4; the user, 2026-12-10: "The run that computed
     # it"): the record the later stage's result carries says `freq`'s run,
@@ -2939,8 +2887,10 @@ def stopped(real_co2_vibration, tmp_path_factory):
     again cold in the background -- a launch's default (`job-system.md`
     § 6.0) -- so run-1 relaxes and takes its force constants anew; once
     `jobset status` reads an optical call of run-1 done and run-1's index
-    lists the next one started (an optical call takes some 25 s here), the
-    run stopped with the line that launch printed and let end; the run as
+    lists the next one started, its engine's output there -- so the plugins
+    its job runs once a call's end is written, which add that call to the
+    run's result, are over (an optical call takes some 25 s here) -- the run
+    stopped with the line that launch printed and let end; the run as
     the stop left it kept -- its status (``stopped``) and its index
     (``stopped_index``) -- and, once that call was done, the Raman view a
     script read of run-1 while it went (``raman_going``,
@@ -2969,6 +2919,8 @@ def stopped(real_co2_vibration, tmp_path_factory):
                 index = _index_of(c, "freq", 1)
                 return any(r["phase"] == OPTICAL and r.get("started")
                            and r["facts"]["name"] not in done
+                           and any((c.attempt("freq", 1) / r["rel"]).glob(
+                               "*.out"))
                            for r in index["points"])
             until(one_done_and_the_next_started, within=900,
                    what="an optical call of run-1 done, the next started")
@@ -2996,7 +2948,7 @@ def stopped_after_fc(stopped, tmp_path_factory):
 
 
 def test_launched_again_warm_after_a_stop_runs_only_the_optical_calls(
-        stopped_after_fc):
+        stopped_after_fc, tmp_path, monkeypatch, web_client):
     """LAUNCHED AGAIN WARM after the person stopped the run once its force
     constants and its first optical call ended (`engines/vibration-siesta-run.md`
     § 6): run-2 takes over, from run-1 -- the run that computed
@@ -3015,7 +2967,12 @@ def test_launched_again_warm_after_a_stop_runs_only_the_optical_calls(
     calls its walk never started *not run* (`run-reports.md` § 2.4;
     `runs-of-points.md` § 4.5); and what each run continues from -- run-2
     from run-1, whose calls it took over, run-1, launched cold, from
-    nothing (`runs-of-points.md` § 3, *What the run continues from*).
+    nothing (`runs-of-points.md` § 3, *What the run continues from*).  The
+    export's steps file states each call of run-2 taken over from run-1's
+    (`taken_from`, `model/datafiles.md` § 9.5) or, walked here, started from
+    a call of its own run (`started_from`), none continued from; and the
+    Results tab's Run panel says run-2's force constants *Taken over from*
+    run-1's (`web/results.md` § 3a).
 
     MUTATIONS THIS MUST FAIL AGAINST: a walk stopped by the person read
     *running* for ever, or its never-started calls counted failed; a run
@@ -3116,6 +3073,37 @@ def test_launched_again_warm_after_a_stop_runs_only_the_optical_calls(
         run, n=2, computed_in={name: (run1 if name in finished else run2)
                                for name in _RUN_CALLS})
     _common_assertions(d, optical=True)
+    # THE EXPORT'S STEPS FILE, and the Run panel.
+    from conftest import point_the_one_door_at
+    from molbuilder.postprocess import read_steps_data
+    from molbuilder.task import of as task_of
+    from support.road import jobset
+    point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
+    exported = jobset("export", "--bundle", run.bundle, "--format", "netcdf",
+                      "--to", tmp_path)
+    assert exported.exit_code == 0, exported.output
+    label = task_of(run.bundle).label
+    rows = read_steps_data(tmp_path / f"{label}.vibration-netcdf"
+                           / f"{label}.steps.nc")["groups"]["runs"]["variables"]
+    calls = {name: said for name, *said in zip(
+        rows["run"]["data"], rows["taken_from"]["data"],
+        rows["continued_from"]["data"], rows["started_from"]["data"])
+        if name.startswith(f"{run2}/")
+        and name.rsplit("/", 1)[-1] in {RELAX, FC, *_RUN_CALLS}}
+    assert len(calls) == 2 + len(_RUN_CALLS), calls
+    for name, (was, continued, began) in calls.items():
+        below = name[len(run2) + 1:]
+        over = not below.startswith(f"{OPTICAL}/") \
+            or below.rsplit("/", 1)[-1] in finished
+        assert was == (f"{run1}/{below}" if over else ""), (name, was)
+        assert not continued, (name, continued)
+        assert bool(began) is not over and (
+            over or began.startswith(f"{run2}/")), (name, began)
+    got = web_client.get("/api/results/dir", query_string={
+        "path": str(run.attempt("freq", 2) / FC)})
+    assert got.status_code == 200, got.get_json()
+    launch = got.get_json()["record"]["computation"]["launch"]
+    assert launch.get("taken_over_from") == f"{run1}/{FC}", launch
 
 
 def test_a_call_the_stop_killed_says_it_was_stopped_in_its_session_log(
@@ -3222,11 +3210,25 @@ def test_a_stopped_run_says_its_calls_and_its_raman_line_as_its_run_answers(
     ``run.its_run_words``), its phase indicator's Raman dot says *empty*,
     never underway, its run not running (`engines/vibration.md` § 4.9),
     and the sentence under the mode positions says no mode on has both of
-    its sides done, never *yet* (`web/spectra.md` § 2); run-0, finished,
-    older, says its own calls -- the stretches
+    its sides done, never *yet* (`web/spectra.md` § 2); run-0, finished, older, says its own calls -- the stretches
     *finished* with strengths, the bends *left out* -- and its Raman line
-    no run state."""
+    no run state.
+
+    AND NOTHING HAS TO BE RUN BY HAND to see what it holds
+    (`execution/monitor-plugins.md` § 7): the result at its root has its
+    four modes, and the spectrum of exactly the calls the stop read done;
+    its ladder row says the modes; `jobset status`, the ladder and Task
+    setup open no finished optical call's folder but the two § 7 allows;
+    and each point's state as they show it is the one its own files give
+    (`continuation.read_points`) -- the killed call's and the never-started
+    ones' among them."""
+    from molbuilder import calculation
+    from molbuilder.jobset.continuation import points_shown, read_points
+    from molbuilder.jobset.runstatus import ladder_view
     from molbuilder.parse.dirs.job import status_words
+    from molbuilder.sidecars.spectra import parse_spectra_json
+    from support.pages import points_opened
+    from support.road import folder_answer, jobset
     from support.spectra_page import PARTIAL
     from molbuilder.runfiles import ROLE_SPECTRA
     from molbuilder.runpoints import state_word
@@ -3270,6 +3272,32 @@ def test_a_stopped_run_says_its_calls_and_its_raman_line_as_its_run_answers(
         "spectra-phase-dot spectra-phase-empty", "raman: empty"), dot
     assert "; no mode on has both of its sides done." in page["sentence"], \
         page["sentence"]
+    # ITS RESULT, as its job left it: the modes, and the calls done.
+    run1 = stopped.attempt("freq", 1)
+    assert len(parse_spectra_json(on_label_at(run1, ROLE_SPECTRA)).modes) \
+        == len(_EVERY_MODE)
+    done = {p["rel"] for p in stopped.stopped.points
+            if p["phase"] == OPTICAL and p["done"]}
+    assert done and set(_spectra_held(run1)) == done, done
+    # EACH VIEW, and the calls' folders it opened.  The relaxation and the
+    # force constants are prepared on their own, so the ladder compares
+    # their decks with their check reports (`web/results.md` § 2.4).
+    calc = calculation.open(stopped.bundle)
+    views = {
+        "status": lambda: jobset("status", "--bundle", stopped.bundle),
+        "ladder": lambda: ladder_view(calculation.open(stopped.bundle)),
+        "task setup": lambda: folder_answer(web_client, stopped.bundle)}
+    for name, ask in views.items():
+        opened, got = points_opened(run1, ask)
+        assert len({rel for rel in opened
+                    if rel.startswith(f"{OPTICAL}/")}) <= 2, (name, opened)
+        if name == "ladder":
+            row, = [r for r in got["stages"] if r["name"] == "freq"]
+            assert row["result_line"] == f"{len(_EVERY_MODE)} modes", row
+    def states(read):
+        return [(p["rel"], p["state"], p["done"], state_word(p))
+                for p in read(calc, "freq", run1).rows]
+    assert states(points_shown) == states(read_points)
 
     # (3) AN OLDER RUN, FINISHED: its own run's calls, never the newest's.
     older = spectra_answered(web_client, monkeypatch,
@@ -3583,7 +3611,6 @@ def test_a_force_constant_call_continued_over_runs_is_shown_whole(
     assert [str(r) for r in data["run_of_step"]["data"]].count(rel) == own
     if which == "continued_fc" and n == 1:
         from conftest import point_the_one_door_at
-        from playwright.sync_api import expect
         from support.sidebar import results_on
         page = request.getfixturevalue("page")
         app_at = request.getfixturevalue("app_at")
@@ -3765,20 +3792,23 @@ def test_a_failed_part_is_said_at_once_and_once_per_reason(failed_parts):
         "this point failed: a launch again takes the run's points done "
         "over and "), at_wall
     assert "again from its start" in at_wall.split(" -- ")[0], at_wall
-    # THE ENGINE'S OWN WORDS FOR ITS STOP, each walled call's state as
-    # `jobset status` reads it (`running-a-job.md` § 3.6, *What you see of
+    # THE ENGINE'S OWN WORDS FOR ITS STOP, the first walled call's state as
+    # `jobset status` reads it -- the one whose folder it opens, every other
+    # one's its index's (`execution/monitor-plugins.md` § 7)
+    # (`running-a-job.md` § 3.6, *What you see of
     # the wall*: "*failed* -- `stopped before its end: OUT_OF_TIME: Time is
     # up.`"; 2.65.1: the ending keeps SIESTA's own line).  THE SILENT
     # FAILURE: a call stopped at its wall read as an SCF failure, or failed
     # with no cause named.
     status = stage_status(run.bundle, "freq")
     assert status.attempt == run.attempt("freq", 2).name, status.attempt
-    by_rel = {p["rel"]: p for p in status.points}
-    for r in ran:
-        p = by_rel[r["rel"]]
-        assert p["state"] == "failed", p
-        assert (p["detail"].startswith("stopped before its end: ")
-                and p["detail"].endswith("OUT_OF_TIME: Time is up.")), p
+    why = {r["rel"]: r["why"] for r in ran}
+    failed, *others = [p for p in status.points if p["rel"] in why]
+    assert failed["state"] == "failed", failed
+    assert (failed["detail"].startswith("stopped before its end: ")
+            and failed["detail"].endswith("OUT_OF_TIME: Time is up.")), failed
+    assert [(p["state"], p["detail"]) for p in others] == [
+        ("failed", why[p["rel"]]) for p in others], others
     said, = told(run, "part_failed", "freq", n=2)
     head = (f"running ({first['words']}: failed -- {first['why']}) | the "
             f"run: relax taken over · fc taken over · optical {len(taken)} of "
@@ -3860,133 +3890,213 @@ def test_a_call_taken_over_twice_names_the_run_that_computed_it(
         index3
 
 
-@makes_a_real_run("module", "molbuilder-siesta")
-def finish_failed(real_co2_vibration, tmp_path_factory):
-    """THE RUN'S FINISH FAILED, EVERY CALL DONE (`execution/runs-of-points.md`
-    § 3, op. 17): a copy of the shared run's calculation
-    (`support.real_runs.copy_of`) whose run-0 is as a failed finish leaves
-    it -- its index's finish stamped with a non-zero exit, through the
-    index's own writer (`runpoints.stamp_finish`), and no result at the
-    run's root -- and each call's copy of the finish's bundle an earlier
+def _as_an_earlier_job_left_it(run: Path) -> None:
+    """THE RUN AT ``run`` AS AN EARLIER MOLBUILDER'S JOB LEAVES IT: no
+    result at its root, as a job that wrote its result only at its end
+    leaves it; no table of plugins, no summary and no lock, which its job
+    knew nothing of; and each call's copy of the job's bundle an earlier
     molbuilder's, as a run launched before an upgrade holds (a stand-in
-    that refuses to run): read by `jobset status` (``before``); then
-    `freq` launched again warm, in the foreground -- run-1."""
-    from molbuilder.jobset.naming import stage_home
-    from molbuilder.runfiles import ROLE_SPECTRA, VIBRATION_BUNDLE
-    from molbuilder.runpoints import index_of, stamp_finish, write_index
+    that refuses to run)."""
+    from molbuilder.runfiles import (PLUGINS_FILE, ROLE_OPTICAL,
+                                     ROLE_SPECTRA, ROLE_SPECTRA_DATA,
+                                     ROLE_SUMMARY, ROLE_SUMMARY_LOCK,
+                                     VIBRATION_BUNDLE, find_by_role)
     from molbuilder.runs import on_label_at
-    from molbuilder.task import of as task_of
+    for role in (ROLE_SPECTRA, ROLE_SPECTRA_DATA, ROLE_OPTICAL):
+        found = on_label_at(run, role)
+        if found is not None:
+            found.unlink()
+    for role in (ROLE_SUMMARY, ROLE_SUMMARY_LOCK):
+        for found in find_by_role(run, role):
+            Path(found).unlink()
+    (run / PLUGINS_FILE).unlink()
+    for older in run.rglob(VIBRATION_BUNDLE):
+        older.write_text("raise SystemExit('an earlier molbuilder')\n")
 
-    def failed_finish(c):
-        run0 = c.attempt("freq", 0)
-        index = _index_of(c, "freq", 0)
-        done = index["finish"]
-        stamp_finish(index, done["started"], done["ended"], 1)
-        names = stage_home(c.bundle, task_of(c.bundle), "freq").names
-        write_index(index_of(run0, names), index)
-        on_label_at(run0, ROLE_SPECTRA).unlink()
-        for older in run0.rglob(VIBRATION_BUNDLE):
-            older.write_text("raise SystemExit('an earlier molbuilder')\n")
-        c.before = stage_status(c.bundle, "freq")
+
+def _consolidated(stopped, tmp_path_factory, name: str, left, rebuilt):
+    """THE STOPPED RUN (:func:`stopped`) LEFT WITHOUT ITS RESULT AND REBUILT:
+    a copy of it, run-1 changed by ``left(run1)``; on its road, its stage's
+    folder as the Results tab's folder door answers it (``view``), every
+    file of run-1's calls by its bytes' hash (``calls``) and the
+    calculation's ladder (``ladder_before``, `runstatus.ladder_view`); then
+    ``rebuilt(copy, run1)``, which makes the result again, its words kept
+    under ``said``; and the calls hashed and the ladder read again
+    (``calls_after``, ``ladder``).  ``written``: what the job itself had
+    written in ``stopped``."""
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.jobset.runstatus import ladder_view
+    from molbuilder.persist import sha256_of
+    from support.road import served
+
+    def calls(run1):
+        return {f.relative_to(run1).as_posix(): sha256_of(f)
+                for f in sorted(run1.rglob("*"))
+                if f.is_file() and f.parent != run1}
+
+    def consolidate(c):
+        c.stopped = stopped.stopped
+        c.written = _what_it_holds(stopped.attempt("freq", 1))
+        run1 = c.attempt("freq", 1)
+        left(run1)
         with road_at(c.tree.parent, tmp_path_factory):
-            typed(c, "launch freq warm", "launch", "task", "--stage",
-                  "freq", "--mode", "direct", "--foreground", "--yes")
-    return copy_of(real_co2_vibration, "finish-failed", failed_finish)
+            c.view = served().get("/api/results/dir?path=" + str(
+                run1.parent.resolve())).get_json().get("stage") or {}
+            c.calls = calls(run1)
+            c.ladder_before = ladder_view(open_calculation(c.bundle))
+            rebuilt(c, run1)
+            c.calls_after = calls(run1)
+            c.ladder = ladder_view(open_calculation(c.bundle))
+    return copy_of(stopped, name, consolidate)
 
 
-def test_a_failed_finish_launched_again_runs_the_finish_alone(
-        finish_failed, real_co2_vibration, tmp_path, monkeypatch, web_client):
-    """EVERY CALL DONE OR LEFT OUT AND THE FINISH FAILED
-    (`execution/runs-of-points.md` § 3, op. 17, and § 1.2, *The kind's
-    pick*, rule 10; the person, 2026-12-09: "a finish of seconds never costs
-    a point again"): launched again warm, run-1 takes every call done over
-    from run-0 -- its index naming run-0's folder for each -- and opens the
-    bends' again, which its dry pick finds nothing to run, no mode on: no
-    engine runs, and its walk's one step is the run's end alone, in
-    `optical/`, which leaves the bends out again: the launch says
-    so, the finish is stamped clean in run-1's index, the result is at
-    run-1's root and states the modes run-0's own finish stated (the
-    shared run's), and the run sends `finish` alone -- no point started,
-    so no `start` (`run-reports.md` § 2.4).  The finish runs this prep's
-    bundles, never the earlier ones the calls were taken over with.  The
-    export's steps file states each call of run-1 taken over from run-0's
-    (`taken_from`, `model/datafiles.md` § 9.5), none continued or started
-    from, and run-0's later calls started from a call of their own run
-    (`started_from`), none continued from; the Results tab's Run panel says
-    run-1's force constants *Taken over from* run-0's (`results.md` § 3a).
+def _what_it_holds(run: Path):
+    """What the result at ``run``'s root says: its modes' frequencies, and
+    each optical call's spectrum by the call's place."""
+    from molbuilder.runfiles import ROLE_SPECTRA
+    from molbuilder.runs import on_label_at
+    from molbuilder.sidecars.spectra import parse_spectra_json
+    return ([m.frequency_cm1 for m in parse_spectra_json(
+                on_label_at(run, ROLE_SPECTRA)).modes],
+            _spectra_held(run))
 
-    THE SILENT COST: the launch handing the last call back to run, its
-    engine run again only to reach the finish."""
-    run = finish_failed
-    run0 = run.attempt("freq", 0).relative_to(run.bundle).as_posix()
-    # THE PREMISE: run-0 read failed by its finish, every call done or left
-    # out.
-    assert run.before.state == "failed", (run.before.state,
-                                          run.before.detail)
-    assert all(p["done"] or p["state"] == "left out"
-               for p in run.before.points), run.before.points
-    said = run.said["launch freq warm"]
-    assert said.exit_code == 0, said.output
-    # EVERY CALL DONE TAKEN OVER, none run: each one's index entry, and its
-    # row as `jobset status` reads it, name run-0's folder; the bends' none,
-    # never started, left out again.
-    index1 = _index_of(run, n=1)
-    opened = sorted(r["facts"]["name"] for r in index1["points"]
-                    if not (r.get("taken_from") or "").startswith(f"{run0}/"))
-    bends = sorted(set(_OPTICAL_CALLS) - set(_RUN_CALLS))
-    assert opened == bends, opened
-    assert not any(r.get("started") for r in index1["points"]), index1
-    assert [r["left_out"] for r in index1["points"]
-            if r["facts"]["name"] in bends] == ["its mode is off"] * len(
-                bends), index1
-    assert ("its end alone -- nothing to pick" in " ".join(
-        said.output.split())), said.output
-    # THE FINISH, alone and clean; the result whole, as run-0's finish
-    # stated it.
-    assert index1["finish"]["exit"] == 0, index1["finish"]
-    status = stage_status(run.bundle, "freq")
-    assert all((p["taken_from"] or "").startswith(f"{run0}/")
-               for p in status.points if p["call"] not in bends), \
-        status.points
-    got = _the_result(run, n=1)
-    want = _the_result(real_co2_vibration)
-    assert [m["frequency_cm1"] for m in got["modes"]] == pytest.approx(
-        [m["frequency_cm1"] for m in want["modes"]], abs=1e-6)
-    assert notified(run, "freq", 1) == ["finish"], notified(run, "freq", 1)
-    from conftest import point_the_one_door_at
-    from molbuilder.postprocess import read_steps_data
-    from molbuilder.task import of as task_of
-    from support.road import jobset
-    point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
-    exported = jobset("export", "--bundle", run.bundle, "--format", "netcdf",
-                      "--to", tmp_path)
-    assert exported.exit_code == 0, exported.output
-    label = task_of(run.bundle).label
-    runs = read_steps_data(tmp_path / f"{label}.vibration-netcdf"
-                           / f"{label}.steps.nc")["groups"]["runs"]["variables"]
-    run1 = run.attempt("freq", 1).relative_to(run.bundle).as_posix()
-    rows = list(zip(runs["run"]["data"], runs["taken_from"]["data"],
-                    runs["continued_from"]["data"],
-                    runs["started_from"]["data"]))
-    calls = {name: (taken, continued, started)
-             for name, taken, continued, started in rows
-             if name.startswith(f"{run1}/")
-             and name.rsplit("/", 1)[-1] not in bends}
-    assert calls and all(
-        taken == f"{run0}/{name[len(run1) + 1:]}" and not continued
-        and not started
-        for name, (taken, continued, started) in calls.items()), calls
-    # RUN-0'S CALLS, which ran: each later one STARTED FROM a call of its
-    # own run, none continued from another run (§ 5.4, *started from*).
-    first = [(name, continued, started) for name, _t, continued, started
-             in rows if name.startswith(f"{run0}/")]
-    assert first and not any(c for _n, c, _s in first), first
-    assert any(s.startswith(f"{run0}/") for _n, _c, s in first), first
-    got = web_client.get("/api/results/dir", query_string={
-        "path": str(run.attempt("freq", 1) / "fc")})
-    assert got.status_code == 200, got.get_json()
-    launch = got.get_json()["record"]["computation"]["launch"]
-    assert launch.get("taken_over_from") == f"{run0}/fc", launch
+
+@makes_a_real_run("module", "molbuilder-siesta")
+def consolidated_as_an_earlier_job_left_it(stopped, tmp_path_factory):
+    """The stopped run AS AN EARLIER MOLBUILDER'S JOB LEAVES IT
+    (:func:`_as_an_earlier_job_left_it`), rebuilt by the `jobset
+    consolidate` line its stage's folder names (``line``), typed as named
+    (:func:`_consolidated`)."""
+    import shlex
+    from support.road import TYPED, jobset
+
+    def typed_as_named(c, run1):
+        found = re.search(rf"({TYPED} jobset consolidate .*?) writes it",
+                          c.view.get("no_result") or "")
+        c.line = found.group(1) if found else None
+        if c.line is not None:
+            done = jobset(*shlex.split(c.line)[len(shlex.split(TYPED)) + 1:])
+            assert done.exit_code == 0, done.output
+            c.said["consolidate"] = done.output
+    return _consolidated(stopped, tmp_path_factory, "consolidated-earlier",
+                         _as_an_earlier_job_left_it, typed_as_named)
+
+
+@makes_a_real_run("module", "molbuilder-siesta")
+def consolidated_as_its_job_left_it(stopped, tmp_path_factory):
+    """The stopped run AS ITS JOB LEFT IT, ITS TWO RESULT FILES GONE -- its
+    lock still naming that job, which has ended (``keeper``), its summary
+    as it stood (``facts``) -- rebuilt by the Results tab's *Rebuild*
+    (:func:`_consolidated`), its summary's facts read again after
+    (``facts_after``)."""
+    from molbuilder import run_plugins
+    from molbuilder.runfiles import ROLE_OPTICAL, ROLE_SPECTRA
+    from molbuilder.runs import on_label_at
+    from support.road import served
+
+    def without_its_result(run1):
+        for role in (ROLE_SPECTRA, ROLE_OPTICAL):
+            on_label_at(run1, role).unlink()
+
+    def by_the_page(c, run1):
+        c.keeper = run_plugins.keeper(run1)
+        c.facts = run_plugins.read_summary(run1).facts
+        got = served().post("/api/results/rebuild",
+                            json={"path": str(run1.parent.resolve())})
+        assert got.status_code == 200, got.get_json()
+        c.said["consolidate"] = got.get_json()["line"]
+        c.facts_after = run_plugins.read_summary(run1).facts
+    return _consolidated(stopped, tmp_path_factory, "consolidated-own",
+                         without_its_result, by_the_page)
+
+
+@pytest.mark.parametrize("left", ["as its job left it",
+                                  "as an earlier molbuilder's job left it"])
+def test_consolidate_writes_a_stopped_runs_result_from_its_calls(
+        left, request):
+    """A run that holds no result at its root must name `jobset
+    consolidate`, and that command must write the result from the run's own
+    files, as the run stands, touching no call's file -- or a run stopped at
+    its wall has no definite way to be read (`execution/job-system.md` § 5.3,
+    *The definite rule*; `execution/monitor-plugins.md` § 6).  Run-1 stopped
+    in its optical calls, its result gone, in two states: AS ITS JOB LEFT IT,
+    its lock naming a job that has ended, so the *Rebuild* button goes on
+    without asking, and its summary ends with the facts it had; AS AN EARLIER
+    MOLBUILDER'S JOB LEFT IT, with no plugin table, no summary and no lock,
+    and the job's own program refusing to run, where the line its stage's
+    folder names is typed, and there is still no summary and no lock after.
+    In both the folder opens nothing and says why (`web/results.md` § 2.4) --
+    the ladder's row too, where no summary holds the result's facts -- and
+    the result then holds what the job itself
+    had written: the same modes, the same calls, the same spectra.
+
+    THE SILENT FAILURE: a stopped run of hours whose result the person can
+    read only by launching it again."""
+    import shlex
+    from molbuilder import run_plugins
+    from molbuilder.persist import sha256_of
+    from molbuilder.runfiles import (ROLE_OPTICAL, ROLE_SPECTRA, ROLE_SUMMARY,
+                                     ROLE_SUMMARY_LOCK, find_by_role)
+    from molbuilder.runs import on_label_at
+    from molbuilder.sidecars.spectra import parse_spectra_json
+    from molbuilder.siesta.vibration_phases import OPTICAL
+    from molbuilder.spectra.results import (PHASE_COMPLETE, PHASE_EMPTY,
+                                            ROUTE_OPTICAL)
+    earlier = left == "as an earlier molbuilder's job left it"
+    c = request.getfixturevalue(
+        "consolidated_as_an_earlier_job_left_it" if earlier
+        else "consolidated_as_its_job_left_it")
+    run1 = c.attempt("freq", 1)
+    if not earlier:
+        # THE PREMISE: the lock is the stopped job's.
+        assert c.keeper is not None and c.stopped.state == "failed", c.keeper
+    # (a) ITS STAGE'S FOLDER AND ITS LADDER ROW: the newest run, nothing
+    # opened, the line named for this calculation and this stage.
+    assert (c.view.get("run"), c.view.get("opens")) == (
+        str(run1.resolve()), None), c.view
+    assert "jobset consolidate" in c.view["no_result"], c.view
+    if earlier:
+        (before,) = [s for s in c.ladder_before["stages"]
+                     if s["name"] == "freq"]
+        assert (before["result_line"], before["no_result"]) == (
+            None, c.view["no_result"]), before
+        words = shlex.split(c.line)
+        assert words[words.index("--stage") + 1] == "freq", c.line
+        assert words[words.index("--bundle") + 1] == \
+            c.bundle.relative_to(c.tree).as_posix(), c.line
+    # (b) REBUILT: the stage's line answered, as the ladder reads it after.
+    (row,) = [s for s in c.ladder["stages"] if s["name"] == "freq"]
+    assert row["result_line"] and row["no_result"] is None, row
+    assert row["result_line"] in c.said["consolidate"], (
+        row, c.said["consolidate"])
+    # (c) ITS PHASES: the relaxation whole, the Raman asked and not whole.
+    result = parse_spectra_json(on_label_at(run1, ROLE_SPECTRA))
+    assert (result.phase_relaxation, result.phase_raman,
+            result.raman_route) == (PHASE_COMPLETE, PHASE_EMPTY,
+                                    ROUTE_OPTICAL), result
+    # ...and it cites the data file made with it.
+    data = on_label_at(run1, ROLE_OPTICAL)
+    assert (result.optical["data_file"], result.optical["data_sha256"]) == (
+        data.name, sha256_of(data)), result.optical
+    # (d) WHAT THE JOB ITSELF HAD WRITTEN, from exactly the calls the stop
+    # read done.
+    modes, spectra = _what_it_holds(run1)
+    was_modes, was = c.written
+    assert modes == pytest.approx(was_modes, abs=1e-6)
+    done = {p["rel"] for p in c.stopped.points
+            if p["phase"] == OPTICAL and p["done"]}
+    assert done and set(spectra) == set(was) == done, (spectra, was, done)
+    for call in done:
+        np.testing.assert_allclose(spectra[call], was[call], rtol=1e-6)
+    # (e) ITS SUMMARY AND ITS LOCK.
+    if earlier:
+        assert run_plugins.table_of(run1) is None
+        assert not [*find_by_role(run1, ROLE_SUMMARY),
+                    *find_by_role(run1, ROLE_SUMMARY_LOCK)]
+    else:
+        assert c.facts and c.facts_after == c.facts, (c.facts, c.facts_after)
+    # (f) NO FILE OF A CALL CHANGED.
+    assert c.calls_after == c.calls
 
 
 @makes_a_real_run("module", "molbuilder-siesta")

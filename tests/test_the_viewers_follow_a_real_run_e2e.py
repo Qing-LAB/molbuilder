@@ -86,6 +86,7 @@ from support.real_runs import (copy_of, left_to_end, makes_a_real_run, pyscf,
                                road_at, stage_status, taken)
 from support.node_esm import LIB, lifted, run_node
 from support.spectra_page import PARTIAL, page_says
+from support.tooling import expect
 
 
 TRAJECTORY = LIB / "trajectory" / "core.js"
@@ -1357,7 +1358,6 @@ def test_a_followed_runs_news_keeps_the_box_and_the_zoom(probed_going, page,
     from conftest import point_the_one_door_at
     from molbuilder.runfiles import ROLE_SPECTRA
     from molbuilder.runs import on_label_at
-    from playwright.sync_api import expect
     from support.live_server import serve
     from support.road import until as _until
     from support.sidebar import WAIT_MS, result_picked, results_on

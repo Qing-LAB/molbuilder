@@ -9,7 +9,7 @@
 
 - `jobset prep` writes a **run script**, `<stem>.run.sh`, beside each deck, for the machine that will run it, and — where that machine has a queue — a scheduler header `<stem>.sbatch` that starts it. The launch starts it, here or through the queue ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0); nothing else does (§ 5.5).
 - It is **self-contained**: everything about the machine is baked in at prep, and on the node it reads only what the scheduler granted and the hardware (§ 2, § 2.1).
-- In order, it reads its arguments, refuses a folder that already holds a start, checks the launch's claim, enters its environment, resolves its counts (§ 3.1, § 3.2), places GPU ranks (§ 3.3), starts the monitor, tells the engine its time limit (§ 3.6), runs the engine as its child, says how a failure ended and what a launch again will do (§ 3.5), and writes the conclusion marker as its last act. § 1 shows the whole sequence.
+- In order, it reads its arguments, refuses a folder that already holds a start, checks the launch's claim, enters its environment, resolves its counts (§ 3.1, § 3.2), places GPU ranks (§ 3.3), starts the monitor, tells the engine its time limit (§ 3.6), runs the engine as its child, says how a failure ended and what a launch again will do (§ 3.5), writes the conclusion marker, and raises the run's plugins as it exits. § 1 shows the whole sequence.
 - **A run is one start.** To continue, launch the stage again; it opens the next `run-<n>/` (§ 3.4).
 - How a run directory reads afterwards — `pending`, `queued`, `running`, `finished`, `failed`, `not run`, `left out`, `unreadable` — and what *finished* means is § 4.2, the one home of a run's states.
 
@@ -58,6 +58,7 @@ sequenceDiagram
     R->>R: your own lines after the engine
     R->>R: write stem.concluded, the exit code and the time
     R->>M: SIGTERM from the exit trap, then wait for its closing lines
+    R->>R: the run's plugins — point_ended, and ended where the run is over
 ```
 
 Each step, in the order the rendered script runs it (`runwrap.render_run_wrapper`). What each block of the
@@ -86,10 +87,10 @@ section named in the last column.
 | 17 | the time limit | logs the job's start and the time limit it was told (`job: started at …, time limit …`, read by the run record); counts what is left of it and tells the engine on its own channel | § 3.6 |
 | 18 | the engine | logs the command as it starts it, as you would type it, the time limit's words of step 17 included (`the command:`); runs it as a child, its stdout written to the output — where the file catalogue cuts a file from the output (the timing log's row's `cut_from`: a SIESTA output), its SCF rows stamped and teed into `<stem>.scf-timing.log` too — its exit code captured; logs the engine's wall time (`benchmark:`) | § 2.0a, § 4.1 |
 | 19 | after a failure | says how it ended, the advice for its cause where the output's family keeps some (SIESTA's `propor` hint), and what a launch again will do | § 3.5 |
-| 20 | point ended | *(a point of a run of points)* stamps its end, runs its kind's step after the engine, and — no point left — the run's finish | [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 10 |
+| 20 | point ended | *(a point of a run of points)* stamps its end, runs its kind's step after the engine, and — no point left — the run's end: its index closed, its `finish` sent | [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 10 |
 | 20a | your own lines after the engine | runs the lines of the run script's zone after the engine, whatever its code, and after steps 19 and 20 | [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.5 |
-| 21 | the conclusion | writes `<stem>.concluded`, `rc=<code> at <date>`, its last act on the main line, and exits with the engine's code | § 4.2 |
-| 22 | the exit trap runs | a failure of the script's own that wrote no marker concludes here, `stopped before its end`; then it stops the monitor (waiting up to 10 s), removes the rank helper and stops the MPS daemon it started | § 2.0a |
+| 21 | the conclusion | writes `<stem>.concluded`, `rc=<code> at <date>` | § 4.2 |
+| 22 | the exit trap runs | a failure of the script's own that wrote no marker concludes here, `stopped before its end`; then it stops the monitor (waiting up to 10 s), raises the run's plugins — `point_ended` for a point, `ended` where this script ended the run ([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 2, § 3) — removes the rank helper and stops the MPS daemon it started, and exits with the engine's code, whatever the plugins did | § 2.0a |
 
 **Which items step 16 lists** follows one rule, `template.reads`: the items the
 calculation's kind carries and its stage reads — or, for a point of a run of
@@ -207,7 +208,7 @@ What follows, each checked in the rendered script:
   its process gone says it ended (§ 4.2, *Asked once, written once*).
 - **The one EXIT trap** runs however the script ends. A failure of the script's own before its marker (under
   `set -e`) writes the marker with the exit code, `stopped before its end`; then the trap stops the monitor and
-  waits up to 10 s for its closing lines, removes the GPU rank helper and stops the MPS daemon this run started.
+  waits up to 10 s for its closing lines, raises the run's plugins (§ 1, row 22), removes the GPU rank helper and stops the MPS daemon this run started.
 
 > **`set -e` stays on across the preamble, and that is deliberate.**
 > A failed `module load` means the job is about to run in the wrong environment — on a cluster's hours,
@@ -285,7 +286,7 @@ program alone (§ 2.3;
   exit code, say how the run ended and what a launch again will do (§ 3.5), run a point's report steps around
   its engine where the run is a run of points — which run the kind's own steps, such as a SIESTA vibration's
   record step that derives the modes ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, ops 9 and
-  10) — and write the conclusion marker as its last act
+  10) — and write the conclusion marker
   ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3).
 
 Everything else — which directory to run in, creating it, arranging files, recording the launch — is
@@ -325,7 +326,7 @@ run script starts. There is nothing for bash to dereference, localise or wait fo
   Logic that runs there is shell, or a shipped bundle run on `$_mb_py`, or broken. Three bundles ship beside a
   job (`runfiles.MONITOR_BUNDLE`, `VIBRATION_BUNDLE`, `PYSCF_BUNDLE`): `mb_monitor.pyz`, beside every job — the
   monitor, the reader the run script asks how the run ended (§ 3.5), the deck as its engine reads it (§ 1 step
-  16) and a point's report steps;
+  16), a point's report steps and the run's plugins' events;
   `mb_vibration.pyz`, beside a SIESTA vibration's points; and `mb_pyscf.pyz`, which a PySCF deck imports. What
   each carries, and the rule for joining one (*its bundle's packages AND travels*), is
   [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3, *What ships beside a job*. None is a pattern to copy for anything that could run on the
@@ -759,7 +760,7 @@ decide.
 | **monitor** — utilisation every 10 s, progress, notifications | `<stem>.monitor.log` · `<stem>.util.csv` | both | start to end | a person; the run record; `run_status` (its closing record) — [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.5 |
 | **SCF timing** — every SCF row of both phases (`scf:`, `ts-scf:`), stamped | `<stem>.scf-timing.log` | where the file catalogue cuts the file from the run's output (its row's `cut_from`): SIESTA's (a PySCF deck stamps its own, in its progress log) | as rows print | the timing instrument ([`model/parse.md`](?doc=model/parse.md) § 5c) |
 | **failure hint** — how the run ended, where its output and log are, and the reader's advice for its cause (SIESTA's `propor`: the causes, § 3.1a) | the session log | both | on a nonzero exit | a person |
-| **conclusion marker** — the exit code and the time | `<stem>.concluded` | both | the run script's last act, or its exit trap's; never on a signal | `run_status`, the launch gate, the run record ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3) |
+| **conclusion marker** — the exit code and the time | `<stem>.concluded` | both | the run script's, as the run ends, or its exit trap's; never on a signal | `run_status`, the launch gate, the run record ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3) |
 
 The banner names the host, the folder, the environment, the program and its version, the launch mode, threading,
 what the run starts from (the restart files launch copied in, and whether its deck reads them), the atoms its deck
@@ -820,7 +821,7 @@ Each state's **detail** is one line for a person:
   [`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a; `runs.standing_of`): *PENDING (Priority) · expected to
   start 2026-10-19T14:02:00 · priority 1234*. From any other machine the row says *ask on &lt;machine&gt;*.
 - **`running`** — *running*; *started, no output yet*; *no result file yet*; *the engine's output ended; the
-  job has not concluded*; *the engine ended; the job's finish is deriving the result*. Where the output states
+  job has not concluded*; *the engine ended; its step after the engine is at work*. Where the output states
   where the run is, in the reading pass's words ([`model/parse.md`](?doc=model/parse.md) § 2b, `doing`):
   *running · NEGF SCF iteration 12*, or a device's set-up, *running · computing the R lead's surface Green's
   function (estimated 49.170 GB)* — the monitor's words too. A sent run's bare *running* says how long since
@@ -835,7 +836,7 @@ Each state's **detail** is one line for a person:
     that is not a positive integer (-np)*, *finish cannot load (…)*, *stopped before its end*
   - *the engine's output ended, but the job exited with an error (rc=1 at …)*
   - *the engine ended, but its step after the engine failed (&lt;the marker&gt;); the session log says why*
-  - *the engine ended and the job's finish began, but the job stopped before it concluded*
+  - *the engine ended, but the job stopped during its step after the engine; the session log says how far it got*
   - *the engine's output ended, but the job stopped before it concluded -- no exit recorded*
   - *stopped before its end: no ending in its output and no exit recorded* — the monitor's closing record
   - *stopped before its end: the scheduler no longer listed job N (asked on &lt;machine&gt; at &lt;when&gt;); no
@@ -896,9 +897,10 @@ a point taken over or gathered asks the done door (`continuation.point_done`,
 [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.2).
 
 **A run's state, and each of its calls', is read through `continuation.read_run` and the run door beneath it
-alone**, from the run's own files and
-records by the order of evidence above — a point's from its own folder with its index's decisions
-([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3) — never from a file the job writes
+alone**. **To act on a run of points**, each point's state is read from its own folder by the order of evidence above,
+with its index's decisions ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3). **To show one**, it
+is read from the run's index, which the same job steps stamp as each point starts and ends, by the rule of
+[`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 7. Neither is ever read from a file the job writes
 for its result, which keeps what each call computed *(the person, 2026-12-30: "Why would there be two truths?
 And why would they be inconsistent?")*.
 
@@ -934,15 +936,15 @@ code, or whose output states a stop.
 This is the answer `status`, every hand-over and every launch use; *safe to build on* is its completeness,
 *complete* (above).
 
-**An output that states its end is not a run that ended.** The job may still be on its way out — a finish
-deriving its result, the run script's last lines — so it reads `running` until it concludes, and `failed` once
+**An output that states its end is not a run that ended.** The job may still be on its way out — a point's own
+step after the engine, the run script's last lines — so it reads `running` until it concludes, and `failed` once
 its job says it ended without concluding (below). For a point with a step after its engine
 ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 10;
 [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5): its `point ended` runs its kind's after-step — and,
-no call left, the run's finish — and only then does the point conclude. A marker naming a failed step reads
+no call left, closes the run's index — and only then does the point conclude. A marker naming a failed step reads
 `failed`; with no marker yet, the session log saying the step began (`finish started:`,
 `wrapper_log.FINISH_STARTED`, logged by `point ended`; a before-step never logs it) reads `running` — *the engine
-ended; the job's finish is deriving the result* — and `failed` once its job or its monitor says the job went.
+ended; its step after the engine is at work* — and `failed` once its job or its monitor says the job went.
 
 #### The order of evidence
 
@@ -1130,7 +1132,7 @@ molbuilder prepared it — or *waits for*, and *changed since prepared* with eac
 prepared, `described` or *waits before it can be prepared*.
 
 The badge and the panel read the same run's state, so they agree: an `.out` that ends `>> End of run` reads
-Running while its run, its run script's last lines or its finish still to come, reads `running`. Only a file that
+Running while its run, its run script's last lines or its step after the engine still to come, reads `running`. Only a file that
 belongs to no run is badged by its own ending.
 
 #### Worked examples

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Dict, List, Optional, Tuple, Union
 
-# TWO WAYS, because this reader travels: the SIESTA vibration's finish reads
+# TWO WAYS, because this reader travels: the SIESTA vibration's steps read
 # the deck with it beside the job (`runwrap.members`), where the
 # package is not installed.  Stdlib and its two siblings only.
 try:                                        # inside molbuilder
@@ -535,7 +535,7 @@ def deck_atoms(text: str) -> DeckAtoms:
     ``AtomicCoordinatesAndAtomicSpecies`` names, by its species index, a
     ``(Z, label)`` pair in ``ChemicalSpeciesLabel``, read through
     :func:`read_fdf` -- what a reader of a deck asks for its atoms and its
-    species.  Asked by the SIESTA vibration's finish beside a job (its
+    species.  Asked by the SIESTA vibration's steps beside a job (its
     atoms; the species a call's coordinates and the result's citation name,
     read once per deck) and by every reader of what a deck wrote.  Raises
     ``ValueError`` when an atom names a species the deck does not define --

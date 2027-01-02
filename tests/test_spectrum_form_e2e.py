@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import pytest
 
+from support.tooling import expect
+
 
 pytestmark = [pytest.mark.e2e]
 
@@ -280,7 +282,6 @@ def test_a_sends_answer_goes_when_the_sidebar_moves(
     THE SILENT FAILURE: the refusal, *too high in the tree*, kept under the
     button while the line above it names the folder a Send would write into
     now -- the Sol walk's finding."""
-    from playwright.sync_api import expect
     from molbuilder.projects import ensure_structure_dir
     from support.sidebar import WAIT_MS, walk_to
     calc = ensure_structure_dir("proj", "spectrum", "water-moves").resolve()

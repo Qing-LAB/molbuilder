@@ -4,7 +4,7 @@
 **Domain:** engines
 **Sub-document of:** [`engines/vibration.md`](?doc=engines/vibration.md) — its master, the
 vibration calculation on both engines; this document is its SIESTA route's
-one run (the master's § 5 holds the route's force constants, deck, finish,
+one run (the master's § 5 holds the route's force constants, deck, result writer,
 displacement sweep and the modes for the current).
 **Companions:** [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)
 (a run of points: its words, data, operations and doors — the rules every
@@ -91,7 +91,7 @@ the SIESTA run's own words:
   molbuilder's own code that travel beside every prepared deck — an optical
   call runs its container's copy — since the job's Python has no molbuilder
   installed. `mb_vibration.pyz` holds the vibration's own steps (`plan`,
-  `record`, `pick`, `finish-run`); `mb_monitor.pyz`
+  `record`, `pick`); `mb_monitor.pyz`
   the monitor and the two **report steps** every call runs around SIESTA
   (§ 3).
 - **a call's start** — the file a call starts from, its **seed** (a
@@ -107,11 +107,18 @@ the SIESTA run's own words:
   run's index records where it came from (§ 6).
 - **warm** · **cold** — a launch again that takes over each call done
   (the default), or none (`--cold`) (§ 6).
-- **plan step** · **record step** · **pick** · **finish step** — the
-  vibration's own steps, run in place of the report steps: before a call,
-  after it, before each optical call, and once no call is left (§ 3).
+- **plan step** · **record step** · **pick** — the vibration's own steps,
+  run in place of the report steps: before a call, after it, and before each
+  optical call (§ 3). None writes the run's result: that is the run's
+  result writer's.
 - **the result** — `<label>.spectra.json` and its NetCDF twin
   `<label>.spectra.nc`, at the run's root ([`engines/vibration.md`](?doc=engines/vibration.md) § 6).
+- **the run's result writer** — the one function that writes the run's
+  result and the optical data file it cites: the vibration's monitor
+  plugin, `spectrum` ([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md)).
+  What it writes when is § 8's. The
+  result's own file is written through *the result's one writer*,
+  `sidecars.spectra.write_spectra_payload` ([`model/datafiles.md`](?doc=model/datafiles.md) § 9.2).
 - **the kind table** — `molbuilder/data/kind_table.toml`: what each kind of
   calculation is on each engine; here, the vibration's run of points, its
   steps and its export's asks.
@@ -137,7 +144,7 @@ coordinates.fdf` (checked on H₂, § 11).
 | `relax` | Phase 0, geomeTRIC ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.2) | one relaxation, the held atoms fixed; its settings are § 9's | the structure is not stated relaxed (`already_relaxed`, [`engines/vibration.md`](?doc=engines/vibration.md) § 2.2) |
 | `fc` | Phases 1–2: the equilibrium SCF, the Hessian ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.3–4.5) | one force-constant call ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.3–5.4), with the charges SIESTA prints at every step when *Compute IR* is on ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.3); then Python: the modes ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5) | always |
 | `optical` | Phase 3, the polarizability sweep ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6) | one single point with the optical calculation per frame: the reference geometry, then $+\delta Q$ and $-\delta Q$ along every mode, those of the modes off left out ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) | *Compute Raman* is on (§ 9) |
-| the finish | the script writes the result | Python: the result and the optical data file, final | always |
+| the finish | the script writes the result | Python: the run's index closed and its `finish` sent; then the run's result writer, a last time (§ 8) | always |
 
 **One stage, one model.** Every phase of one calculation computes with the
 same basis, functional, real-space mesh and k-point grid, so a relaxation never serves
@@ -177,16 +184,19 @@ CO2/                                    THE CALCULATION
                                           coordinates.fdf             the structure's coordinates
                                           CO2_01_freq.validation.txt  prep's checks of the deck
                                           mb_vibration.pyz  mb_monitor.pyz    the bundles
+    plugins.json                        the run's plugins (execution/monitor-plugins.md § 3; a copy in the run)
     launch/
       CO2_01_freq-sweep.run.sh          the walk -- launch writes it (§ 3)
       CO2_01_freq-sweep.log             the walk's log
     run-0/                              THE RUN -- one job
       calcdir.json  run.json            the folder's record; the launch record
       CO2_01_freq.points.json           the run's index (below)
+      plugins.json  CO2_01_freq.summary.jsonl   its plugins, and the summary they keep
+      CO2_01_freq.summary.lock          while its job goes (execution/monitor-plugins.md § 6)
       notified.json                     the notifications sent for the run (§ 7a)
       CO2_01_freq.monitor.log           the run's own monitor log (§ 7a)
       CO2.spectra.json  CO2.spectra.nc  the result (§ 8)
-      CO2.optical.nc                    every optical call's ε₂, rewritten as each ends (§ 8)
+      CO2.optical.nc                    every optical call's ε₂, each added as it ends (§ 8)
       relax/                            A CALL -- a run folder of its own:
         CO2_01_freq.fdf  CO2_01_freq.run.sh  coordinates.fdf  mb_*.pyz  *.psml   the stage's copies
                                         (an optical call holds no mb_*.pyz: it runs optical/'s)
@@ -212,8 +222,8 @@ timing log and conclusion. The `optical/` folder between the run and its
 optical calls is a **container**: no SIESTA call runs in it — only the
 pick, before each call, and the run's end where no call's end ran it, a
 call never picked ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3). **Once per run,
-at its root**: the launch record, the index, the result and the optical
-data file. `coordinates.fdf` carries no label: its name is fixed, and the
+at its root**: the launch record, the index, the plugins and their summary, the result and
+the optical data file. `coordinates.fdf` carries no label: its name is fixed, and the
 list of a run's files names it, so the file card and the checkpoint know it.
 
 **A run keeps its files.** The optical calls are opened while the run goes,
@@ -281,11 +291,11 @@ optical calls.
 | **launch** | this machine | each later run, `run-<n>/`, opened the same way; the run's launch record, `run.json`; the walk and its log in `launch/`; the run's index, listing every call it can know; each prepared call's `.continued-from` where it starts from another call; on a launch again, the calls it takes over, copied whole (§ 6), and the rest opened again with what is their own — a force-constant call it continues, the first atom it goes on from, written into its deck (§ 6); where its dry pick finds nothing, how the pick ended ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
 | **the walk** | the compute node | each call's run script, in order; each call's seed, copied into its folder just before it runs (§ 3) |
 | **each call's run script** | the compute node | SIESTA's run in the call's folder — its output, its logs, its conclusion, SIESTA's own files — with the two report steps around it (§ 3) |
-| **the record step after the `fc` call** | the compute node | the modes and the result; each optical call planned, every mode's — its folder filled from the run's `optical/` copy with what is its own, its coordinates, its `.continued-from` and its index entry (§ 3's per-phase table) |
+| **the record step after the `fc` call** | the compute node | the modes; each optical call planned, every mode's — its folder filled from the run's `optical/` copy with what is its own, its coordinates, its `.continued-from` and its index entry (§ 3's per-phase table) |
 | **the pick, before each optical call** | the compute node | the call to run next, `optical/next-point`, its stamps in the index; nothing when no mode on is left ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
-| **the record step after each optical call** | the compute node | its ε₂ into the optical data file |
 | **you** | the machine the job runs on | the stage's `raman-order`, any time — the weights the next pick reads, and the run's next message says ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
-| **the finish step** | the compute node | the result and the optical data file, final |
+| **the `spectrum` plugin** — as each call ends, and at the run's end | the compute node | the result and the optical data file at the run's root, wherever its force constants are in hand (§ 8) |
+| **launch, for every run it fills** ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, step 4) | this machine | the run's result, by the same plugin, before the job starts, wherever the force constants are in hand — a run that took them over: a launch again's, every call it took over in it; a *Refine Raman* stage's, its Raman *empty* until its planning (§ 8) |
 
 **Where each datum is stored.** The run stores what it computed; what is
 computed from that when asked — the Raman strength at a laser — is never
@@ -294,7 +304,7 @@ written into the run ([`engines/vibration-raman.md`](?doc=engines/vibration-rama
 | data | file | where |
 |---|---|---|
 | SIESTA's own files of a call | `.out`, `.FC`, `.DM`, `.EPSIMG`, … | the call's folder, never moved |
-| what each call is, what it starts from, how it ended as the job saw it; the finish's end | the run's index, `<label>_01_freq.points.json` | the run's root |
+| what each call is, what it starts from, how it ended as the job saw it; when the run's end ran | the run's index, `<label>_01_freq.points.json` | the run's root |
 | the notifications sent for the run | `notified.json` | the run's root |
 | the modes, the charges, the relaxation record, the optical calls' citation | the result, `<label>.spectra.json` and `.spectra.nc` | the run's root |
 | every optical frame's ε₂(ω); the settings the calls read; each frame's mode, side, $\delta Q$, positions and SCF facts | `<label>.optical.nc` | the run's root |
@@ -327,15 +337,15 @@ sequenceDiagram
   R->>X: its end, and the relaxation record
   W->>F: relax's .DM copied in, the time check, then its run script
   Note over F: the plan step writes coordinates.fdf<br/>from relax's last geometry,<br/>then SIESTA nudges every free atom
-  F->>D: the record step: the modes, into the result
-  F->>X: its end, and each optical call planned at ±δQ
+  F->>X: the record step: its end, and each optical call planned at ±δQ
+  F->>D: then the run's result writer:<br/>the modes, and the calls planned
   loop the walk's loop, each optical call the pick names
     W->>X: the pick, in optical/: the call to run next, by the weights
     W->>O: fc's .DM copied in, the time check, then its run script
-    O->>D: the record step: its ε₂, into optical.nc
     O->>X: its end
+    O->>D: then the run's result writer:<br/>this call's ε₂ added to the data file
   end
-  Note over O,D: the run's end, once: at the last call's end,<br/>when the pick names none, a call never picked left out,<br/>or at a time check the time left cannot hold,<br/>each call not ended not run — the index closed,<br/>then the finish step writes the result final
+  Note over O,D: the run's end, once: at the last call's end,<br/>when the pick names none, a call never picked left out,<br/>or at a time check the time left cannot hold,<br/>each call not ended not run — the index closed,<br/>then the run's result writer, a last time
 ```
 
 **The walk** is a bash script launch writes into `launch/`. It activates no
@@ -424,14 +434,13 @@ runs **the two report steps** every point of a run of points runs
 whether SIESTA succeeded or not. They stamp the run's index, send the run's
 events, and **run the vibration's own steps in their place** — verbs of
 `mb_vibration.pyz`, run with the job's own Python, as the kind table names
-them (`steps = { before = "plan", after = "record", finish = "finish-run", pick = "pick" }`):
+them (`steps = { before = "plan", after = "record", pick = "pick" }`):
 
 | step | runs | does |
 |---|---|---|
 | `plan <deck>` | before SIESTA, from `point started` | writes the call's coordinates where they come from another call (the per-phase table below), and records in the call's index entry its deck's and coordinates' sha256, where the coordinates came from and its seed — a continued call's, its last run's, handed over by launch. **If it fails, the call fails**: SIESTA is not started, and the conclusion names the step — *finish failed (mb_vibration.pyz plan)* |
 | `record <deck> <out> --exit <rc>` | after SIESTA, from `point ended`, whether SIESTA succeeded or not, once the call's end, exit code and verdict are stamped | writes what the call came to (the per-phase table below), asking the one done rule whether the call is done (§ 6). After a clean SIESTA, **if it fails, the call fails** — *finish failed (mb_vibration.pyz record)*. It sends nothing: the run's events are the report step's |
 | `pick <deck>` | in the run's `optical/`, from `point pick`, before each optical call (the pick script) | names the call to run next by the stage's weights as they are then in `optical/next-point`, stamping it picked; nothing when no mode on is left, its end recorded ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3; [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, *The kind's pick*). It sends nothing |
-| `finish-run <deck>` | once: from `point ended` of the call that leaves none to run — every call listed has ended, or builds on a call that did not run (§ 5) — or, at the optical loop's end, from `point finish` in `optical/`; or from `point planned`, where a *Refine Raman* stage's taken-over `fc` call plans again and that planning fails or leaves no call to run ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 2); after the index is closed, the calls never picked stamped *left out* | writes the result and the optical data file final. The report step then stamps the finish's entry in the index (started, ended, exit code) and sends the run's `finish` (§ 7a); a finish that exits non-zero makes the run failed |
 
 No step knows whether it is first or last: the index and the notification
 record decide, so a launch again that runs three optical calls finishes
@@ -450,12 +459,10 @@ and writes:
 | phase | its coordinates (the plan step) | its seed (copied by the walk) | what the record step writes |
 |---|---|---|---|
 | `relax` | the structure, its held atoms listed first ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.2) — prep's `coordinates.fdf`, copied with the folder | none — or, when a launch again runs a `relax` call that was not done, that call's own last files (§ 6) | into its index entry, the relaxation record — its moves, its largest force, the fingerprint of the geometry reached — read from its output. The `fc` call's plan step reads the geometry itself from that output |
-| `fc` | the relaxed geometry, read from the `relax` call's output; the structure itself when it is stated relaxed | `relax`'s `.DM`; its `.continued-from` written by launch — or, when a launch again continues an `fc` call not done, that call's own last `.DM`, handed over by launch, which also writes its first atom (§ 6) | the modes, the result and the optical calls (below), read from the call whole (§ 6) |
-| `optical` | frame 0: $R_0$; each other frame: $R_0 \pm \delta Q\,L$, written by the `fc` call's record step as it planned the call (`vibration.displaced`, the rule a frame set is written by too) | `fc`'s `.DM` — $R_0$'s density, from which every displacement of the force-constant run started ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.3; frame 0 then converges in one SCF iteration, § 11); its `.continued-from` written by the `fc` call's record step, or by launch when it opens the call again | its ε₂(ω) and its SCF facts, into `<label>.optical.nc` |
+| `fc` | the relaxed geometry, read from the `relax` call's output; the structure itself when it is stated relaxed | `relax`'s `.DM`; its `.continued-from` written by launch — or, when a launch again continues an `fc` call not done, that call's own last `.DM`, handed over by launch, which also writes its first atom (§ 6) | the modes counted and the optical calls planned (below), read from the call whole (§ 6) |
+| `optical` | frame 0: $R_0$; each other frame: $R_0 \pm \delta Q\,L$, written by the `fc` call's record step as it planned the call (`vibration.displaced`, the rule a frame set is written by too) | `fc`'s `.DM` — $R_0$'s density, from which every displacement of the force-constant run started ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.3; frame 0 then converges in one SCF iteration, § 11); its `.continued-from` written by the `fc` call's record step, or by launch when it opens the call again | its ε₂(ω) and its SCF facts, into `<label>.optical.nc`, by the run's result writer, as it ends (§ 8) |
 
-**The `fc` call's record step**, in order — the result written last, so a
-planning that fails leaves no result on disk for an analysis it never
-finished:
+**The `fc` call's record step**, and what follows it, in order:
 
 1. **The modes.** The analysis ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5) derives the modes and the charges,
    read once from the force-constant call.
@@ -468,11 +475,11 @@ finished:
 3. **The step**, its rule, $f$ and $\delta$, into the index's `selection`;
    a mode the zero-point rule could not take is named in the call's
    session log.
-4. **The optical data file**, `<label>.optical.nc` at the run's root, no
-   frame computed yet — where calls are planned.
-5. **The result**, at the run's root: the modes and the charges, with
-   `phase_raman` `empty` where optical calls are planned (§ 8), and
-   where none is, *not requested* (*Compute Raman* off).
+4. **The result**, once the call's end is recorded, by the run's result writer
+   (§ 8), at the run's root: the optical data file, `<label>.optical.nc`, no
+   frame computed yet — where calls are planned — and the result citing it,
+   the modes and the charges, its Raman phase `empty` where optical
+   calls are planned, *not requested* with *Compute Raman* off.
    The first call to run is the pick's, before it ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3).
 
 **What the steps rest on.** The phases table,
@@ -488,12 +495,12 @@ Each call's index entry carries what it must hold and whether its verdict
 counts, so the job judges it with no molbuilder installed
 ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.2,
 § 2.3). The steps read the call's row and call the same functions prep and
-the finish use, with nothing of their own but the verb that walks the table:
+the run's result writer use, with nothing of their own but the verb that walks the table:
 
 | what it does | module | who else calls it |
 |---|---|---|
 | reads the previous call's output: the relaxed geometry; the force-constant run's reference geometry, charges and version | `parse/engines/siesta_reader.py`, SIESTA's one reading pass, with `siesta_frames.py` | every reader of a SIESTA output |
-| reads the force-constant call whole — its parts (`call_parts`), each run's `.FC` into the Hessian, and $\delta$ | `spectra/siesta_vibration.read_force_constant_run`, each `.FC` by `parse/engines/siesta_fc.py` | the record step after the force constants, each optical call's record step, the finish, the finish by hand, the displacement sweep ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) |
+| reads the force-constant call whole — its parts (`call_parts`), each run's `.FC` into the Hessian, and $\delta$ | `spectra/siesta_vibration.read_force_constant_run`, each `.FC` by `parse/engines/siesta_fc.py` | the record step after the force constants, which plans the optical calls; the run's result writer, whenever it writes the result (§ 8); the displacement sweep ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) |
 | the modes | `spectra/vibrational_analysis.py` → `results.result_modes` → `normal_modes.vibrational_modes` | the PySCF route ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.5) |
 | which modes | `spectra/selection.select_modes`, on *Raman for* as the deck's `vibration` block states it — on SIESTA, which modes are on where the stage's `raman-order` gives no line (`selection.mode_weight`, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) | the PySCF route |
 | the frames $R_0 \pm \delta Q\,L$, and $\delta Q$ | `vibration.displaced`; `vibration.raman_step_q` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1) | the frame-set maker ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ③) |
@@ -538,8 +545,8 @@ light's direction the optical deck's `Optical.Vector`. The carried CO₂'s
 `raman` holds *Raman for* and its range, the Raman step and its fraction
 ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1) — `null` with *Compute Raman* off. The block's reader
 (`deck_record.extract_vibration_record`) refuses no key; the force
-constants' reader (`read_force_constant_run`), which the record step and the
-finish both read through, refuses a block with no `raman` or no
+constants' reader (`read_force_constant_run`), which the run's result
+writer reads through at every write, refuses a block with no `raman` or no
 `masses_amu` (`VIBRATION_RECORD_ASKED`), naming *prepare the stage again*.
 
 **Every reader of a deck follows its include.** `parse/fdf.py`'s
@@ -570,17 +577,17 @@ rest — are [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)
   failed ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5).
 - **A relaxation that stopped at its step cap without converging is done**
   — a `relax` call is done once it finished, converged or not (§ 6). The
-  force constants run on it, and the finish's stationarity verdict warns
+  force constants run on it, and the result's stationarity verdict warns
   ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5). To relax further: launch again with `--cold`, or restore the
   state saved before the first launch
   ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0) and
   prepare it with more steps.
-- **The finish runs on whatever ended**, and the result states what exists:
-  the modes when `fc` is done — with no force constants done it writes
-  nothing, and the run's state says why; a mode's Raman when both its sides
+- **The run's result writer writes what exists**, at the run's end as
+  at every point: the modes when `fc` is done — with no force constants
+  done it writes nothing, and the run's state says why; a mode's Raman when both its sides
   are done, else the reason.
 - **The run's state** (§ 7) is *failed*, naming the first call short of
-  done — or the finish — and why; a call the walk never started is named
+  done and why; a call the walk never started is named
   *not run*.
 
 ## 6. Launched again — warm takes over every call done
@@ -610,7 +617,7 @@ names the failed step, so it did not finish ([`execution/runs-of-points.md`](?do
 
 **One rule, asked in two places.** This machine asks it, for `status` and
 for launch's take-over; the job asks it over the run's index, for what the
-record and finish steps build on, for the run's state the report step
+record step and the run's result writer build on, for the run's state the report step
 sends, and for where a call's monitor says its run is
 ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.8). Both
 read the same three things, each carried in the call's index entry:
@@ -741,8 +748,8 @@ finished:
   temperature, the molbuilder that prepared it — from its last run's deck,
   the one prepared for the run that computes now. Every reader of the force
   constants reads through it: the record step after the call (the modes,
-  the optical calls planned), each optical call's record step, the finish
-  and the finish by hand ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5), and the displacement sweep ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9). Its
+  the optical calls planned), the run's result writer, once the call is
+  done (§ 8; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5) — and the displacement sweep ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9). Its
   identity, wherever force-constant calls are compared (the merged Raman
   table's *one call*, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 5), is its last run's call; its result cites its
   first run's deck, whose range is the call's ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2, `config`).
@@ -856,18 +863,16 @@ no unfinished mode on, nothing left to pick ([`engines/vibration-raman.md`](?doc
 [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2,
 *The kind's pick*, rule 10):
 
-- **and the run finished** — the finish's index entry ended with exit code
-  0, and the result lies at the run's root — a warm launch is refused:
-  where some call was left out, saying *no mode on is left to run: raise a
-  weight in `<NN>_<stage>/raman-order`*; where every call is done, naming
-  `--cold`;
-- **and the run did not finish** — its finish entry missing or not ended,
-  its exit code not 0, no result at the root, or a call of a mode now off
-  failed — the calls done are taken over, the rest opened again, and no
-  call runs: the walk's one step is the run's end alone, in `optical/`,
-  which stamps the calls not done *left out* *(the person, 2026-12-09)*.
-  Launch asks what the run needs beyond its calls ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3), not
-  the calls alone.
+- **and every call is done or left out** — the run is finished, and a warm
+  launch is refused: where some call was left out, saying *no mode on is
+  left to run: raise a weight in `<NN>_<stage>/raman-order`*; where every
+  call is done, naming `--cold`. Its result has no part in it: one not
+  there, or behind, is `jobset consolidate`'s (§ 8);
+- **and a call is short of done** — one of a mode now off failed, or the
+  walk ended before it — the calls done are taken over, the rest opened
+  again, and no call runs: the walk's one step is the run's end alone, in
+  `optical/`, which stamps the calls not done *left out* *(the person,
+  2026-12-09)*.
 
 **A displacement sweep's later stage continues from the first stage**
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) — the stage the kind table's `continues` names: the first, where
@@ -887,7 +892,7 @@ What is taken over is copied whole by the one copier (`materialize.take_over`) �
   conclusion and its logs carry this stage's name, so this stage's readers
   find them;
 - its index entry's `taken_from` naming the call that computed it, the entry
-  carrying what that run knew of it — the relaxation record the finish puts in
+  carrying what that run knew of it — the relaxation record the run's result writer puts in
   the result.
 
 The remedy for a geometry off its stationary point names the stage whose
@@ -912,7 +917,7 @@ this table names only what is the vibration's:
 | a call, in words | the vibration's call type, `vibration_phases.Call`: its phase, name, mode, side and words, the same on the wire | *the relaxation*, *the force constants*, *the equilibrium*, *mode 3 (1245 cm⁻¹), +δQ* |
 | the run's index | its one reader, `runpoints.read_index`; the Results tab lists it as a part of the run | the run's facts and each call's (§ 2) |
 | `notified.json`, at the run's root | the monitor's own reader ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.5) | none: every event sent for the run (§ 7a) |
-| the run's folder, `run-<n>/` | the run reader ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2) | what the run opens: its result at the root once written, else the result of the call at work. A file at the root answers as the run, so a viewer of the result follows the run while it goes |
+| the run's folder, `run-<n>/` | the run reader ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2) | what the run opens: its result at the root once the run's result writer has written it (§ 8), else the result of the call at work. A file at the root answers as the run, so a viewer of the result follows the run while it goes. The stage's folder opens its newest run's result, never a call's ([`web/results.md`](?doc=web/results.md) § 0.1) |
 
 **The run's state, in the vibration's words** — the run of points' rule
 says which state; the vibration says it so:
@@ -921,18 +926,15 @@ says which state; the vibration says it so:
 - **queued** — no call the run walks has run, and its job is not over. The
   index lists `relax` and `fc` from launch, so the time before the first
   call reads *queued*, never *finished, 0 of 0*.
-- **running** — a call runs; or the walk is between two calls; or every
-  call has ended and the job still goes — the last call's record step, or
-  the finish, at work.
-- **finished** — every call is done or *left out* (its mode off, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3), **and** the finish's entry in the index says exit code 0,
-  **and** the result is on disk.
+- **running** — a call runs; or, while its job goes, the walk is between
+  two calls or a step after an engine is at work, the writer of the result
+  among them ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.4).
+- **finished** — every call is done or *left out* (its mode off, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3).
+  A result not at the run's root is said beside the state, with `jobset
+  consolidate` named, and never changes it.
 - **failed** — naming the first call short of done, in its words, and why,
   where its own step said; a call the walk never started reads
-  *&lt;words&gt;: not run -- &lt;why&gt;*. With every call ended and the job
-  gone: no ended finish entry reads *the finish did not end* (the entry is
-  written once the finish has ended); a finish that exited with code 1,
-  *the finish exited 1*; a finish that left no result, *the finish left no
-  result at the run's root*.
+  *&lt;words&gt;: not run -- &lt;why&gt;*.
 
 **The count.** The optical calls appear as the `fc` call's record step plans
 them, so the count says *optical: after fc* before and *optical 3 of 11
@@ -1013,7 +1015,7 @@ For a member:
 | **a call short of done, and the run goes on** | `point ended` of a call short of done by the one rule (§ 6), when its phase still has calls to run | `mb_monitor.pyz notify part_failed --dir <the run> --detail … --reason …`: the call's words and why, once per reason — a reason the run has already reported is not sent again ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.9) |
 | **every few hours** (`notify.every_hours`) | the call's monitor | timed **from the run's notification record**: the clock counts from the last event sent for the run, which the member monitor reads there and writes its own into — so a run of many short calls speaks every few hours, never once per call ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2, § 2.5) |
 | **its time limit is near** | the call's monitor | from the run's launch record, the run found by its folder's record: the early warning once for the run, and the message an hour before the time limit once for the job, each recorded ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.1b) |
-| **it ended** | `point ended` of the call that leaves none to run; `point finish` in `optical/`, at the optical loop's end or as a launch again's one step (§ 6); `point planned`, where a *Refine Raman* stage's taken-over `fc` call plans again and that planning fails or leaves no call to run ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 2); or `point fits`, before a call the time left cannot hold ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.8) — once | in order: the index closed — a call the walk never ran stamped *not run*, with why, one the pick never chose *left out*; the finish step run and its entry stamped; then `mb_monitor.pyz notify finish --dir <the run> --state … --detail …`, with the run's state from the one rule over the index (§ 7) — *failed* with the first call not done and how many are, or *the finish exited 1* — and the outcome of the phase that call ended ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.9) |
+| **it ended** | `point ended` of the call that leaves none to run; `point finish` in `optical/`, at the optical loop's end or as a launch again's one step (§ 6); `point planned`, where a *Refine Raman* stage's taken-over `fc` call plans again and that planning fails or leaves no call to run ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 2); or `point fits`, before a call the time left cannot hold ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.8) — once | in order: the index closed — a call the walk never ran stamped *not run*, with why, one the pick never chose *left out*; then `mb_monitor.pyz notify finish --dir <the run> --state … --detail …`, with the run's state from the one rule over the index (§ 7) — *failed* with the first call not done and how many are — and the outcome of the phase that call ended ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.9) |
 
 Every event carries the run's count — at the start, the calls launch
 listed, before any has ended — and, once a call has started, the run's
@@ -1095,34 +1097,93 @@ modes planned are the optical citation's and the index's (`selection`'s
 
 | field | PySCF | SIESTA, this run |
 |---|---|---|
-| `phase_relaxation` | *empty* → *complete*; *not requested* under *Structure is already relaxed* ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) | the `relax` call: *complete* in every result the run writes — the first is written after the force constants — its record's `n_steps` in `relaxation.n_steps`, `enabled` true; *not requested* under *Structure is already relaxed* |
+| `phase_relaxation` | *empty* → *complete*; *not requested* under *Structure is already relaxed* ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) | the `relax` call: *complete* in every result the run writes — the first is written once the force constants are in hand — its record's `n_steps` in `relaxation.n_steps`, `enabled` true; *not requested* under *Structure is already relaxed* |
 | `phase_frequencies` | *empty* → *complete* | *complete*: the `fc` call and its analysis, done before any result is written |
 | `phase_ir` · `ir_route` | the dipole sweep; `analytic` or `finite-difference` | *complete* once the charges are stored (`partial_charges`), `ir_route` `charges`: the infrared derived from them when asked ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ②). *not requested* with *Compute IR* off, `ir_route` `none` |
-| `phase_raman` · `raman_route` · `raman_fd_step_ang` | the polarizability sweep; `finite-difference`; `SWEEP_STEP_ANG` | *empty* from the `fc` call's record step, while the optical calls run, *complete* once the finish holds them all — and *complete* with `raman_route` `none` where every call was left out, no mode on ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3), or, a run planned before every mode was, where *Raman for*'s range kept no mode; *not requested* with *Compute Raman* off. `raman_route` **`optical`**: SIESTA's optical calculation at $\pm\delta Q$ along each mode. `raman_fd_step_ang` is $\delta$ under the force-constant displacement, `null` under the zero-point fraction, where each mode's push is its own $\delta Q$ in `optical` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1) |
+| `phase_raman` · `raman_route` · `raman_fd_step_ang` | the polarizability sweep; `finite-difference`; `SWEEP_STEP_ANG` | at every write, by the one rule below (*The Raman phase*) — `raman_route` `none` where every call was left out, no mode on ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3), or where *Raman for*'s range kept no mode. `raman_route` **`optical`**: SIESTA's optical calculation at $\pm\delta Q$ along each mode. `raman_fd_step_ang` is $\delta$ under the force-constant displacement, `null` under the zero-point fraction, where each mode's push is its own $\delta Q$ in `optical` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1) |
 | a mode's `raman_activity_a4_amu` | the Placzek activity, stored | **null in the file**: the strength depends on the laser and the width the person asks ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2), so it is computed when asked and served beside the result — the load's `raman` view, as its `infrared` view serves the charges' infrared. The page shows the view's value where the load computed one, else the file's (PySCF's) — in the modes table's Raman column and the chart's Raman lane |
 | `optical` | — | the citation a reader of the result needs: the data file's name and sha256, the light's direction, $\delta$, **the Raman step** (`step`: its rule and $f$, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1), the selection as applied, and per mode its $\delta Q$. $\varepsilon_2$ lives in the data file alone |
 | `partial_charges`, `engine_metadata`, `relaxation` | as [`engines/vibration.md`](?doc=engines/vibration.md) § 6 states | as [`engines/vibration.md`](?doc=engines/vibration.md) § 6 states; `relaxation` from the `relax` call's own record |
 
-**The result while the run goes** ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9's rule, on SIESTA):
+**The result while the run goes.** It is kept by the run's result writer, the
+pair's monitor plugin `spectrum`: when it runs, what it may do, its lock and how a failure is said
+are [`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md)'s. What is the
+vibration's own:
 
-- The result is written twice: by the `fc` call's record step — the modes,
-  the charges, `phase_raman` `empty` — and again by the finish. So the
-  viewer follows the run as it follows a PySCF run.
-- A run that took its `fc` call over from an earlier run did not run that
-  record step, so its root holds no result until its finish.
-- **`<label>.optical.nc`** is rewritten after each optical call, so it
-  holds every call computed so far.
-- **The optical calls' states are read from the calls' folders, with the
-  run's index's decisions**, through `continuation.read_run`
+- **What it writes, each by how it changes.** The result,
+  `<label>.spectra.json` and `<label>.spectra.nc`, through the result's one
+  writer (`sidecars.spectra.write_spectra_payload`): the modes, the
+  charges and the calls planned — once the force constants are in
+  hand, again once the optical calls are planned, and at the run's end. The
+  optical data file it cites, `<label>.optical.nc`
+  (`spectra.optical_data`): the new call added at each optical call's end.
+  Both at the run's root.
+- **The citation's sha256 is the data file's as the result was last
+  written.** While the run goes, the data file has grown since; a view takes
+  its numbers, and the sha256 it states, from the data file itself.
+- **It reads one call at a time**: the call that ended, its spectrum and its
+  eigenvalues by their roles; the force-constant call as it ends, and again
+  each time the result is written. Each
+  optical call's state is its row's, by its mode and side
+  (`siesta.vibration_phases.side_states`).
+- **The force constants are in hand** where the run's `fc` call is done by
+  the one done rule (§ 6), computed in this run or taken over from an
+  earlier one: one predicate over the run's rows, beside `side_states` in
+  `siesta.vibration_phases` (`force_constants_in_hand`), which travels with
+  the job and imports on this machine. The plugin, the
+  sentence of a run that holds no result (the pair's `no_result`), the
+  run's count (§ 7) and the Raman queue's newest run whose `fc` call is
+  done ask it, none spelling it again. **The plugin writes wherever it holds**; before, it
+  writes nothing, and the run's folder opens the call at work (§ 7).
+- **The Raman phase — the one rule**, while the run goes read from its
+  index, and stated in the result at the run's end, with *Compute Raman* on: *complete*
+  once every optical call the planning kept has run, done or failed, or was
+  left out by the pick — each by its row's state (`runpoints.rows_of`'s
+  `state`: *finished*, *failed*, *left out*); a call *queued*, *running* or
+  *not run* — one its walk never reached, whether the job was killed or
+  the index closed at a time check — leaves it *empty*, so a run stopped
+  mid-phase leaves it `empty` whatever stopped it
+  ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9). Not the
+  rows' `ended`: a call stamped *not run* at the index's close is ended,
+  and never ran. **The planning has run** where the force constants are in
+  hand and its record is written in the index's facts (`facts.selection`):
+  one function beside the predicate (`planning_ran`), asked by
+  the writer and the run's count (§ 7). Before it — a *Refine Raman*
+  stage's taken-over `fc` call not planned yet
+  (`runpoints.taken_over_unplanned`), or a run stopped before its planning
+  — the phase is *empty*, and the Methods sentence says Raman was asked and
+  its optical calls are not planned yet, never that none ran
+  ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2, *The Methods paragraph*); once the planning ran, *complete* with `raman_route`
+  `none` where no call was kept: every one left out, no mode on, or *Raman
+  for*'s range kept no mode (the table above). *Not requested* with
+  *Compute Raman* off.
+- **What a person sees**:
+  - a first run's modes appear when its `fc` call ends, and its Raman grows
+    with every optical call;
+  - a run that took its force constants over shows its modes from the moment
+    launch fills it: a launch again's with every call it took over; a *Refine
+    Raman* stage's with its Raman `empty` until its planning;
+  - a run stopped at its time limit holds every call computed until then.
+- **A run whose job still runs older code** — prepared before 2.120.0, its job's code copied at its prep (§ 2) —
+  writes the result at a first run's `fc` record step and at its finish,
+  and only the optical data file after each call between them, so the
+  result's citation of that file is out of date until its finish writes
+  both, or `consolidate` does; the numbers are read from the data file
+  itself. A launch again's run that took its force constants over holds
+  no result before its finish, or `consolidate`; a *Refine Raman* stage's
+  holds it from its planning, its Raman `empty`, only the optical data
+  file rewritten after.
+- **The optical calls' states, as this machine's readers say them**, are
+  read from the run's index to show them, and from the calls' folders to
+  act on them, through the run's one reading
   ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3,
   § 4.4); the optical data file and the result hold what each call computed.
   Who reads a call's state, and what an export writes of it, is
   [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2.
-- Each optical call's record step writes its frame in the person's atom
-  order — the order of the structure they gave — using the reference the
-  run's `fc` call gives: its structure, atom index map and masses, read
-  from that call's own files as the finish reads them, whether this run
-  computed it or took it over (§ 6).
+- The writer writes each frame in the person's atom order — the order of
+  the structure they gave — using the reference the run's `fc` call gives:
+  its structure, atom index map and masses, read from that call's own
+  files, whether this run computed it or took it over (§ 6).
 
 **The optical calls' data file, `<label>.optical.nc`.** Its title states the
 calculation in words, as the file holds it: *SIESTA's optical calculation:
@@ -1286,7 +1347,7 @@ tests of the Raman step, the strength at a laser, the weights and the
    - the result's phases and route wrong for the run: `phase_relaxation`
      *complete*, `phase_raman` *complete*, `raman_route` `optical`;
    - the run's state read *queued* before the first call, and *finished*
-     only with the finish's entry;
+     once every call is done;
    - the run's notification record missing its start, a milestone after the
      relaxation and after the force constants — each saying its phase's
      outcome and the run's count — or its finish ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.9); a
@@ -1329,21 +1390,40 @@ tests of the Raman step, the strength at a laser, the weights and the
     of the person's and an earlier run's `calculation` and `relaxation`
     records: the result's structure ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.10, part 1; e2e). Catches the person's
     notes dropped, or the earlier run's records carried as this run's.
-9. **The finish by hand** on a copy of the test suite's CO₂ at 150 Ry (e2e;
-    `tests/test_siesta_vibration_e2e.py`), run as [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5 tells a person:
-    `mb_vibration.pyz finish` in the force-constant call's folder, with the
-    job environment's own Python. Its result states the run's own
-    relaxation and Raman phase, its optical data lies beside it and the
-    run's root is left alone, and it says the reference geometry's largest
-    force against the tolerance the result's verdict was taken against
-    (`engine_metadata.reference_force_criterion_ev_ang`), in the force
-    constants' milestone's one sentence. On the sweep's later stage, its
-    deck stating a tolerance of its own, it says the one the relaxation it
-    took over ran to. Catches a run
-    that relaxed written *not requested*, a Raman asked written as none, the
-    root written over, a later stage's own tolerance printed beside a
-    verdict taken against its relaxation's — and the step checked on
-    molbuilder's own Python, where a job's would not run it.
+9. **`consolidate`** on two copies of the stopped CO₂ run (item 12's
+    `stopped` fixture; `tests/test_siesta_vibration_e2e.py`, one maker,
+    `_consolidated`; e2e), its stage's folder opening nothing and naming
+    `molbuilder jobset consolidate --stage freq --bundle …`. In one, run-1 is
+    as its own job left it, its two result files gone and its lock naming a
+    job that has ended: the Results tab's *Rebuild* goes on without asking,
+    and the summary ends with the facts it had. In the other, run-1 is as an
+    earlier molbuilder's job leaves it — no result at its root, no plugins'
+    table, no summary and no lock, each call's copy of the job's bundle
+    refusing to run, stood by one function, `_as_an_earlier_job_left_it`: the
+    line, typed as named, runs in molbuilder's own process
+    ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.3), and
+    leaves no summary and no lock. The run's root then holds what the job
+    itself had written — the same modes, and a spectrum for exactly the
+    optical calls the stop read done — its relaxation *complete* and its
+    Raman *empty* by the optical route, citing the optical data file beside it
+    byte for byte; no call's file changed; and the stage's ladder line is
+    answered (`::test_consolidate_writes_a_stopped_runs_result_from_its_calls`).
+    **Beside a job still going** it stops and names that job, both result
+    files as they were; with `--force` it rebuilds, and the run ends with every
+    call's spectrum all the same
+    (`::test_a_rebuild_beside_a_running_job_stops_and_names_it_unless_forced`).
+    Catches a `consolidate` that writes nothing, a run that relaxed
+    written *not requested*, a Raman asked written as none or whole, a
+    call's file written over — and the writer run from the job's copied
+    bundle, not in molbuilder's own process. The reference geometry's
+    largest force against the tolerance the verdict was taken against
+    (`engine_metadata.reference_force_criterion_ev_ang`) — on the sweep's
+    later stage, the one the relaxation it took over ran to — is the force
+    constants' milestone message's
+    ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.9),
+    and its guard of 2.94.1 is checked where that message is:
+    `freq_half`'s milestone in
+    `::test_a_displacement_sweep_compares_every_stages_force_constants`.
 10. **A force-constant call stopped and continued over runs** (§ 6) —
     the test suite's CO₂ stated relaxed, its run stopped by its line once
     its `fc` call has eight or more movements (run-0), again after two more
@@ -1373,6 +1453,35 @@ tests of the Raman step, the strength at a laser, the weights and the
     run takes the relaxation over and says the same inside the start's
     parentheses. Catches a call said to continue from nothing, and a run
     whose relaxation is done said to have left nothing to go on from.
+12. **The result current at every point** — the stopped CO₂ run
+    (`tests/test_siesta_vibration_e2e.py`, the `stopped` fixture; e2e),
+    stopped once its first optical call ended: run-1's root result read
+    directly — `runs.on_label_at(stopped.attempt("freq", 1), ROLE_SPECTRA)`,
+    parsed by `parse_spectra_json`, never through `_the_run`, which asks a
+    finished run — holds its modes, and the optical data file beside it
+    (`ROLE_OPTICAL`) a spectrum for exactly the calls the stop read done,
+    with nothing run by hand; each call's state as a view shows it is the one
+    an act reads; and no view opens a finished optical call's folder
+    (`::test_a_stopped_run_says_its_calls_and_its_raman_line_as_its_run_answers`;
+    the fixture waits for the next call's engine output, so the last call's
+    plugins have run). Catches a result written only at its `fc` call and its
+    end, and a view that reads a killed run otherwise than a launch does.
+13. **Launch writes a taken-over run's result** — on a copy of the test
+    suite's CO₂ (`tests/test_refine_raman_e2e.py`, the `refine_sent`
+    fixture; e2e) with a *Refine Raman* stage added, prepared and launched
+    with an activation that fails, so no call starts and anything at the
+    new run's root is launch's (as `_launched_h2`,
+    `tests/test_raman_order.py`): the refinement's run root holds
+    `<label>.spectra.json`, its `config.stage` *refine*, its frequencies
+    *complete*, `phase_raman` `empty`, and the Methods sentence saying its
+    Raman was asked and its calls are not planned yet, never that none ran
+    (`::test_a_launched_refinement_holds_its_result_before_its_job_starts`).
+    On the road it cannot run: the writer reads the `fc` call's output,
+    which the shipped example run does not carry, and a tier-1 test holds
+    no engine output ([`process/testing.md`](?doc=process/testing.md) § 0).
+    Catches a launched run whose folder opens nothing through the days it
+    waits in a queue. A write that fails is
+    `tests/test_run_plugins.py`'s, for every plugin.
 
 ---
 

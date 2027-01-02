@@ -181,8 +181,8 @@ structure and frame 0's relaxation record.
 | a folder inside a run — a call's, `run-0/fc`; a point's | that run | *read CO2/01_freq/run-0, the run CO2/01_freq/run-0/fc lies in* |
 | a stage's folder, `01_freq`, or one in it outside its runs | the stage's newest run | *read CO2/01_freq/run-0, the stage's newest run* |
 | the calculation's folder | its first stage's newest run | *read CO2/01_freq/run-0, the newest run of CO2's first stage* |
-| a result file at a run's root, `run-0/CO2.spectra.json`, or in a folder below it, `run-0/fc/CO2.spectra.json` | that run's, the file itself | nothing |
-| a result file in no run — a copy elsewhere, an export's output, a stage's or the calculation's folder | none | refused by name (below) |
+| a result file at a run's root, `run-0/CO2.spectra.json` | that run's, the file itself | nothing |
+| a result file in no run — a copy elsewhere, an export's output, a stage's or the calculation's folder, a folder inside a run | none | refused by name (below) |
 
 **Every door says which run it read** where it is not the folder named,
 in the answer the person reads: `vibration` in `v.said`, the views
@@ -199,9 +199,7 @@ file part the Spectra page's load too
 ([`web/spectra.md`](?doc=web/spectra.md) § 7). A result file named belongs to the run
 of points the one reading finds it in (`runstatus.run_reading`,
 [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 6): at
-its root, or in one of its calls' folders (a force-constant call finished by
-hand, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5), by
-whatever path it is named. **It reads
+its root, by whatever path it is named. **It reads
 the run's state first, then its result**, through the one function every
 reader of a run's result asks — `continuation.run_result` for a run named,
 `continuation.stage_result` for a stage's folder or the calculation's
@@ -235,14 +233,44 @@ to give, and that `vibration(path).said` says which run a folder names (*…
 is not a run's own folder, and outermost_move answers a number, which
 cannot say which run it read -- name the run's folder, …/CO2/01_freq/run-0,
 or its result file; vibration(path).said says which run a folder names*).
-The sentence of a run that holds no result is
-`vibration_frames.no_result_words(calc, run, state, detail)` — the
-calculation as its verb opened it, the run's folder, and the state and its
-words `continuation.run_result` answered its caller, never read again:
-*not ended* (pending,
-queued, running), its finish writes it; ended, it ended without one, its
-session log saying why — which the displacement sweep's record says too
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9). A run is
+The sentence of a run that holds no result is its pair's `no_result` part
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3) —
+each vibration pair's composing the one sentence, the run named and its
+state said (`_no_result_at`), with its own way on — handed the calculation
+as its verb opened it and `got`, the run's `RunResult` whole, as
+`continuation.run_result` answered its caller, never read again (A8): its
+state and detail and, a run of points, its one reading. The pair's part
+is asked for a run whose state was read; a run whose calculation does not
+open, or whose state cannot be read, has no `RunResult` and gets the run
+door's own sentence (below). **A SIESTA vibration's**, its words
+composed by `vibration_frames.no_result_words(calc, got)`: *pending*, its state's own
+way on (its next launch fills it anew); *queued* or *running*, the run's
+result writer writes it once its force constants are in hand
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8) — the one predicate, asked over
+`got.reading`'s rows; ended, it ended without one, its session log saying
+why; and, launched — queued, running or ended — where its force constants
+are in hand and the run is its stage's newest
+(`materialize.latest_attempt`), `jobset consolidate` named — when a run
+needs it is the definite rule's
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.3). A pending run holds no result
+`consolidate` could change, and a run that is not its stage's newest is
+never sent to it, which takes the newest alone: ended without one, its
+stage's newest run is named. **A PySCF vibration's**
+(`pyscf_no_result_words`): not ended, its script writes it as it starts
+([`engines/vibration.md`](?doc=engines/vibration.md) § 4.1); ended, it ended without one. **Where they
+live**: both vibration pairs' `no_result` and `result_line` parts are the
+vibration's own, in its package — `spectra.ladder_line`, declared in the
+kind table as every vibration part is
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3, a kind's own module in its kind's
+package). Each `no_result` part asks this module for its words — SIESTA's
+`no_result_words`, PySCF's `pyscf_no_result_words` — the reader's own
+sentence composers, which name the run and say its state
+(`_no_result_at`); the run door here asks the pair's part through the kind
+table, never a composer by its kind's name. The displacement sweep's record
+says it ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9), the run door, the ladder's row and the stage's
+folder where its newest run holds none
+([`web/results.md`](?doc=web/results.md) § 0.1, § 2.4) — each through the pair's part, never
+`_no_result_at` itself. A run is
 named one way in every sentence: the calculation's folder's name and the
 path below it, as the ledger spells it (`CO2/01_freq/run-0`). The run's
 folder a `Vibration` and a `NamedResult` hold (`run`) is the folder itself,
@@ -255,11 +283,9 @@ writes (`computed_in`).
 
 **A result file is read in its run** *(the person, 2026-12-31: "reading a
 .json outside a result dir without any sign of additional information is
-simply not the right way to do it")*: either of its two, at its run's root
-or in a folder below it — one of its calls' (a force-constant call finished
-by hand, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5) —
-whichever kind of run, a run of one (PySCF) or a run of points (SIESTA),
-is read itself, with the JSON's sha256, its run's one reading and how
+simply not the right way to do it")*: either of its two, at its run's
+root, whichever kind of run, a run of one (PySCF) or a run of points
+(SIESTA), is read itself, with the JSON's sha256, its run's one reading and how
 its run is doing, asked once (`runstatus.run_answer`), by
 `vibration_frames.result_in_its_run(path, *, run_of_points=None)`, the
 rule's file part, which `result_file_of` and the Spectra page's load ask
@@ -271,10 +297,13 @@ frame set…* reads it through the run's folder — reads it once per answer
 ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 6). A calculation
 copied whole, wherever it lies, carries its records, so its runs and their
 results read there as at home (`calcdirs.where`, its folders stating their
-place). **A result file in no run** — a copy elsewhere, a run's folder
-copied without its calculation, an export's output, one in a stage's or the
-calculation's folder (`calcdirs.Where`'s `run_folder` none) — is **refused
-by name**, in one sentence written once (`vibration_frames.IN_NO_RUN`):
+place). **A result file is its run's where it lies at the run's root**
+(`vibration_frames._placed_in_its_run`, which asks `runs.on_label_at` —
+where the run's own steps write its result, the one home of where a run's
+result lies); **any other is a result file in no run** — a copy elsewhere, a run's folder copied without its calculation,
+an export's output, one in a stage's or the calculation's folder
+(`calcdirs.Where`'s `run_folder` none), one in a folder inside a run — and
+is **refused by name**, in one sentence written once (`vibration_frames.IN_NO_RUN`):
 *…/copies/CO2.spectra.json: a result file in no run -- a vibration result
 is read in its run: name its run's folder (…/01_freq/run-0) or the result
 file there; or read this file as a record, as it is --
@@ -303,12 +332,18 @@ which CO2's description no longer holds -- put the stage back in the
 description to read its runs*); a stage with no run yet (*H2/01_freq has no run yet: there is no
 result to read*); and
 **a run that holds no result, named, with its state** as `run_result`
-answered it — not ended: *CO2/01_freq/run-1
+answered it — pending: *CO2/01_freq/run-1
 holds no vibration result yet (CO2.spectra.json): its state is pending
 (opened by a launch whose send was refused -- not launched; its next launch
-fills it anew) -- its finish writes it*; ended: *… holds no vibration
+fills it anew)*; queued or running: *… holds no vibration result yet
+(CO2.spectra.json): its state is running -- it is written once its force
+constants are in hand*; ended: *… holds no vibration
 result (CO2.spectra.json): its state is failed (…) -- it ended without
-one; the run's session log says why*; a state that cannot be read — its
+one; the run's session log says why*; launched — queued, running or
+ended — its force constants in hand, the stage's newest run: *… -- molbuilder jobset consolidate
+--stage freq --bundle P/spectrum/CO2 writes it from its calls*; ended, a
+run not its stage's newest: *… -- it ended without one; its stage's
+newest run is CO2/01_freq/run-1*; a state that cannot be read — its
 launch record does not read (`unreadable`), or its calculation does not
 open — *… holds no vibration result (CO2.spectra.json), and its state
 cannot be read: …*, never called ended — never another run's result read
@@ -318,11 +353,7 @@ schema among it ([`engines/vibration.md`](?doc=engines/vibration.md)
 The `frameset from-mode` command reads a folder so. *Write frame set…*
 hands the result the page shows, read in its run
 (`vibration_frames.frameset_from_result`): at its run's root, through the
-run's folder, so — its set naming its run; in a folder below it, a
-force-constant call's finished by hand
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5, step 3), which
-its run's folder does not read, through the file, as `vibration(path)`
-reads one — its set naming none, said as below. `read_frame_set` reopens a
+run's folder, so — its set naming its run. `read_frame_set` reopens a
 set's vibration from the run its `vibration_run` row names (§ 5).
 
 **What a set says of its provenance**, said and never refused:
@@ -330,16 +361,12 @@ set's vibration from the run its `vibration_run` row names (§ 5).
 - a vibration read from its result file, in its run, writes a set with no
   `vibration_run` row and no `info.calculation`, said in short sentences
   (`vibration_frames._no_run_said`): what it names and the one reason
-  below, why — read from its file, or finished by hand in a call's folder,
-  which its run's folder does not read — and the way on: read the run's
-  folder; or, finished by hand, launch the stage again warm, its finish
-  writing the run's result, and write the set from the run's folder —
-  *this frame set names no vibration run and carries no record of its
-  relaxation, so a transport calculation, which takes its settings from
-  that relaxation, cannot cite the set: its result was finished by hand in
-  fc/, which the run's folder does not read. To write one it can cite,
-  launch the stage again warm (its finish writes the run's result) and
-  write the set from the run's folder.*;
+  below, why — read from its file, not its run's folder — and the way on,
+  read the run's folder — *this frame set names no vibration run and
+  carries no record of its relaxation, so a transport calculation, which
+  takes its settings from that relaxation, cannot cite the set: the
+  vibration was not read from its run's folder but from CO2.spectra.json.
+  To write one it can cite, read the run's folder, vibration(run_folder).*;
 - a PySCF run's deck, which records no relaxation settings, and a
   structure stated already relaxed that states none, write a set with its
   `vibration_run` and no `info.calculation`, said so.
@@ -452,16 +479,22 @@ where a folder lies and the run a file belongs to, read once with how it is
 doing (`calcdirs`, `jobset.runstatus.run_reading`,
 `jobset.runstatus.run_answer`), the kinds' words (`kind_table`),
 the displacement sweep's one rule (`spectra.displacement_sweep`), the
-projects tree and the SIESTA calls' names (`siesta.vibration_phases`). It
+projects tree and the SIESTA calls' names (`siesta.vibration_phases`), and
+a printed command's spelling — the `consolidate` line its sentence names
+(`jobset.commands`: `command`, `option_flag`). It
 sits on no floor of
-[`execution/architecture.md`](?doc=execution/architecture.md) § 2.1: its
+[`execution/architecture.md`](?doc=execution/architecture.md) § 2.1 — it imports floor 6's `runstatus`, so
+what it holds is asked by floor 6 and above, never below — the `no_result`
+parts that ask its sentences among them (§ 1, *Where they live*): its
 callers are the surfaces, `postprocess`, the Spectra page's load, which
 asks its rule for a result file in its run (`result_in_its_run`), the
 export (floor 6), which asks
 its one rule of the run a path names and holds its reads in the which-run
 sentence (`NamedResult.refusals_name_the_run`), the displacement sweep's
 record (`spectra.displacement_sweep`, the sentence of a run that holds no
-result, `no_result_words`) and the tool that carries the example runs
+result, through the pair's `no_result` part, which the run door, the
+ladder and the stage's view ask too) and the tool that
+carries the example runs
 (`tools/make_example_runs.py`, the run a calculation's folder names). It imports with the notebook
 env's packages (`molbuilder-jupyternb`, numpy beside molbuilder's own
 modules), so the example notebook runs it there
@@ -477,8 +510,11 @@ modules), so the example notebook runs it there
   refusing a path that is neither by naming both forms (`TWO_FORMS`), a
   displacement sweep's folder by `SeveralResultsRefused`; each read after
   it held by `NamedResult.refusals_name_the_run()`, the which-run sentence
-  first in what it refuses; a run that holds no result in
-  `no_result_words(calc, run, state, detail)`'s sentence;
+  first in what it refuses; a run that holds no result in its pair's
+  `no_result` sentence;
+- the sentences the vibration pairs' `no_result` parts ask for (§ 1,
+  *Where they live*): SIESTA's `no_result_words(calc, got)`, PySCF's
+  `pyscf_no_result_words(calc, got)`;
 - a folder read as its run's `Vibration`, `vibration_of_run(folder)`: the
   run's result through the result's reader, the run, the JSON's sha256
   (`sidecars.spectra.result_sha256_of`), the structure and frame 0's
@@ -1886,10 +1922,8 @@ there (§ 2's table).
    pair's name refused by name before the run is read. The page's door,
    `vibration_frames.frameset_from_result(result, *, mode, out, chain,
    nodes)`, takes the result the page shows instead, read in its run (§ 1),
-   which way decided by its place before anything is read: at its run's
-   root through the run's folder, as above; a result finished
-   by hand in a call's folder through the file, its set naming no run, said
-   so — then writes as above, its refusals in the same order.
+   through the run's folder, as above — then writes as above, its
+   refusals in the same order.
 3. Many quanta — more than 1 eV in the mode, $\langle n\rangle hc\tilde\nu$
    (`HARMONIC_LIMIT_EV`) — are said in a note, the set written as asked,
    never refused; how the page's dialog asks first is

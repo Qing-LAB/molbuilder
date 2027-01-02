@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any, Dict, Optional, Union
 # THIS MODULE TRAVELS, and imports the standard library, numpy and netCDF4
 # (through its data file's writer) and the members its `TRAVELS_WITH` names at
 # load: the
-# SIESTA vibration's finish writes the file beside the job through it
+# SIESTA vibration's result writer writes the file beside the job through it
 # (`runwrap.members`), and the PySCF vibration script does
 # (`runwrap.members`) -- the one writer every engine's result goes
 # through, where the package is not installed.  The results class is an
@@ -120,7 +120,8 @@ def write_spectra_payload(payload: dict,
     the data file's name follows from it; another name is refused.
 
     The wire-format contract every writer follows: :func:`dump_spectra_json`
-    with a results object, the SIESTA finish through that, and the PySCF
+    with a results object, the SIESTA run's result writer through that, and
+    the PySCF
     vibration script -- importing it from ``mb_pyscf.pyz`` -- with the
     payload it builds phase by phase.
 
@@ -178,8 +179,8 @@ def dump_spectra_json(results: "SpectraResults",
 #  Read entry-point                                                      #
 #                                                                       #
 #  The results class is imported inside each reader, from the package:  #
-#  this module travels (what it loads is said at its head), and no      #
-#  module of either bundle asks the reader.                             #
+#  this module travels (what it loads is said at its head), and beside  #
+#  a job a result is read by what it states (`stated_result`) alone.    #
 # --------------------------------------------------------------------- #
 
 
@@ -215,7 +216,23 @@ def parse_spectra_json(
         path: Union[str, "os.PathLike[str]"], *,
         data: Optional[bytes] = None) -> "SpectraResults":
     """Read a ``<job>.spectra.json`` file and return a typed
-    :class:`SpectraResults` -- the file's one reader.  ``data`` the file's
+    :class:`SpectraResults` -- the file's one reader: what it states
+    (:func:`stated_result`, whose ``data`` this takes too), its derived
+    values and its modes checked against its force constants.  On the host
+    alone (`engines/vibration.md` § 6.6).  Raises as it does, and
+    :class:`SpectraJsonFieldError` for a field that does not hold."""
+    from ..persist import file_label
+    p = os.fspath(path)
+    return _validate_dict_to_results(stated_result(p, data=data), repr(p),
+                                     label=file_label(p))
+
+
+def stated_result(
+        path: Union[str, "os.PathLike[str]"], *,
+        data: Optional[bytes] = None) -> Dict[str, Any]:
+    """WHAT A ``<job>.spectra.json`` STATES, its fields by their keys,
+    nothing computed from them -- what a run's plugins ask of a result
+    beside its job.  ``data`` the file's
     bytes where the caller has read them already -- an export, which cites
     the bytes it read by their sha256 -- read instead of the file, ``path``
     naming it in what is said.  Read by key, every version from the floor
@@ -254,8 +271,13 @@ def parse_spectra_json(
 
     # READ BY KEY (`execution/job-contracts.md` § 6.1b), as the data file's
     # door reads its payload (`spectra.datafile.read_spectra_data`).
-    from ..persist import ActingRefused, by_key, file_label
-    from ..spectra.results import FAMILY
+    try:                                    # inside molbuilder
+        from ..persist import ActingRefused, by_key, file_label
+        from ..spectra.results import FAMILY
+    except ImportError:                     # beside a job, in a bundle
+        from persist import (ActingRefused, by_key,  # type: ignore[no-redef]
+                             file_label)
+        from results import FAMILY  # type: ignore[no-redef]
     label = file_label(p)
     try:
         d = by_key(d, FAMILY, label=label, error=SpectraJsonUnreadable)
@@ -264,7 +286,7 @@ def parse_spectra_json(
         raise
     except (KeyError, TypeError, ValueError, AttributeError) as e:
         raise _malformed(repr(p), label, e) from e
-    return _validate_dict_to_results(d, repr(p), label=label)
+    return d
 
 
 def result_role_of(path: Union[str, "os.PathLike[str]"]) -> Optional[str]:
@@ -340,6 +362,7 @@ __all__ = [
     "write_spectra_payload",
     "dump_spectra_json",
     "parse_spectra_json",
+    "stated_result",
     "read_vibration_result",
     "SpectraJsonError",
     "SpectraJsonUnreadable",
@@ -354,7 +377,8 @@ __all__ = [
 TRAVELS_WITH = ("molbuilder.persist",
                 "molbuilder.runfiles",
                 "molbuilder.spectra.datafile",
-                "molbuilder.spectra.derived")
+                "molbuilder.spectra.derived",
+                "molbuilder.spectra.results")
 
 
 #: ITS NAME BESIDE A JOB (`runwrap.bundle_members`): its last name,

@@ -1538,7 +1538,7 @@ _SIESTA = Recipe(
     # before run time.
     # python: uniform across every env -- see `_PYTHON_SPEC` for the
     # measurement.  A SIESTA job's own python runs the wrapper's monitor and
-    # a vibration's finish, which plans and records each call of its run in
+    # a vibration's steps, which plan and record each call of its run in
     # phases (`engines/vibration-siesta-run.md`).  It costs 9 packages and
     # leaves the siesta build untouched.
     conda_packages=(_PYTHON_SPEC, "siesta=5.4.2=mpi_openmpi_*", "numactl",
@@ -1564,12 +1564,12 @@ _SIESTA = Recipe(
                     # we need them"; the planned electronic kind,
                     # `engines/vibration.md` § 5.10 D5).
                     # netCDF4: a vibration result's data file, written by
-                    # the job's finish (`engines/vibration.md` § 6.10,
+                    # the run's result writer (`engines/vibration.md` § 6.10,
                     # parts 5-6); sisl brings it, and it is listed for its own
                     # reason.
                     "numpy", "ase", "sisl", "netcdf4"),
     # The self-test imports what a job's own python needs from this env --
-    # numpy and netCDF4, for a vibration's finish (above) -- and then asks
+    # numpy and netCDF4, for a vibration's steps (above) -- and then asks
     # SIESTA its version; a missing import fails it before the banner
     # (`engines/vibration.md` § 6.10, part 6; the user, 2026-10-26: "siesta can
     # check for numpy and netcdf4").
@@ -2525,8 +2525,9 @@ def _siesta_gpu(cuda_version: str) -> Recipe:
             # SIESTA 5.4 INSTALL.md § "Required domain-specific
             # libraries" recommends.
             #
-            # numpy: what the job's own python imports to finish a
-            # vibration (`engines/vibration.md` § 5.5); ASE, which every job
+            # numpy: what the job's own python imports to run a
+            # vibration's steps (`engines/vibration.md` § 5.5); ASE, which
+            # every job
             # env carries (`ops/installation.md` § 3, the job envs' row); and
             # sisl, SIESTA's own
             # reader of its binary outputs: the same three the packaged
@@ -2610,7 +2611,7 @@ def _siesta_gpu(cuda_version: str) -> Recipe:
                 _hints.fix_cmd("install", DEFAULT_ENV_NAMES["siesta-gpu"]))
             + '" >&2 ;; '
             'esac; '
-            # numpy and netCDF4 for a vibration's finish, as in
+            # numpy and netCDF4 for a vibration's steps, as in
             # `_SIESTA`'s self-test.
             "\"${CONDA_PREFIX:?}/bin/python\" -c 'import numpy, netCDF4' "
             # ITS OWN siesta, in the folder its build installs it to, which

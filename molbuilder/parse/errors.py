@@ -30,6 +30,12 @@ class FileUnreadable(ParseError, FileRefused):
     The registry's two answers below are no file's refusal and carry none."""
 
 
+class FileCutShort(FileUnreadable):
+    """The file stops before its own end: its engine was stopped while
+    writing it, so nothing of it is used as if it were whole
+    (`execution/monitor-plugins.md` § 4.1, *incomplete*)."""
+
+
 class UnknownFormatError(ParseError):
     """No registered parser claims to understand the given path.
 

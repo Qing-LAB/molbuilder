@@ -29,6 +29,7 @@ import pytest
 
 
 from support.sidebar import WAIT_MS, committed, picked
+from support.tooling import expect
 
 
 #: A second structure beside the road's water: the road's H2, as a pair.
@@ -50,7 +51,6 @@ def tree(isolated_projects_root_module):
 @pytest.mark.parametrize("tab", TABS)
 def test_a_describing_tab_keeps_its_structure_and_forms_across_a_reload(
         page, app_at, tree, tab):
-    from playwright.sync_api import expect
     from support.road import STRUCTURE
     picked(page, app_at, tab, tree / STRUCTURE)
     page.click("#load-from-sidebar-btn")
@@ -75,7 +75,6 @@ def test_a_file_picked_while_another_loads_is_the_one_the_tab_holds(
     what the tab holds once both have answered -- read off the electrons the
     chemistry card counts on the structure the tab would send, asked again
     by a charge typed afterwards (H2 at -1: 3; the water: 11)."""
-    from playwright.sync_api import expect
     from support.road import STRUCTURE
     from support.sidebar import walk_to
     picked(page, app_at, tab, tree / STRUCTURE)

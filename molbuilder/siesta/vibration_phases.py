@@ -31,7 +31,10 @@ ROLE    the one table of the phases (:data:`PHASES`): what each phase's
         stage's weights read and written
         (:func:`stage_weights`, :func:`write_stage_weights`) and each
         mode's state and place (:func:`mode_queue`); each optical call's
-        state, by its mode and side (:func:`side_states`).  The index
+        state, by its mode and side (:func:`side_states`); the force
+        constants in hand (:func:`force_constants_in_hand`) and the
+        planning run (:func:`planning_ran`), the one predicate and the one
+        function every reader of a run asks.  The index
         itself, its stamps and its rules are every run of points'
         (`runpoints`).
 USED-BY prep, through the rung (`spectra.siesta_rung`) and the engine's seam
@@ -552,6 +555,29 @@ def side_states(rows) -> Dict[Tuple[Optional[int], int], str]:
             for r in rows if r.get("phase") == OPTICAL}
 
 
+def force_constants_in_hand(rows) -> bool:
+    """WHETHER THE RUN'S FORCE CONSTANTS ARE IN HAND
+    (`engines/vibration-siesta-run.md` § 8): its `fc` call done by the one
+    done rule (§ 6) -- computed in this run or taken over from an earlier
+    one -- among ``rows``, either rows :func:`side_states` takes.  The one
+    predicate the run's plugin `spectrum`, the pair's
+    ``no_result``, the run's count (:func:`count_words`) and the Raman
+    queue's newest run ask, none spelling it again."""
+    return any(r.get("done") for r in rows if r.get("phase") == FC)
+
+
+def planning_ran(rows, facts) -> bool:
+    """WHETHER THE RUN'S PLANNING OF ITS OPTICAL CALLS HAS RUN
+    (`engines/vibration-siesta-run.md` § 8): its force constants in hand
+    (:func:`force_constants_in_hand`) and the planning's record written in
+    the index's facts (``facts``' ``selection``).  Before it -- a *Refine
+    Raman* stage's taken-over `fc` call not planned yet, or a run stopped
+    before its planning -- the Raman phase is *empty* and no call is
+    planned.  Asked by the writer and the run's count (:func:`count_words`)."""
+    return (force_constants_in_hand(rows)
+            and (facts or {}).get("selection") is not None)
+
+
 def write_stage_weights(stage_dir: Path, weights) -> Path:
     """A STAGE'S WEIGHTS, WRITTEN (`engines/vibration-raman.md` § 3.2, *the
     weights written*; `web/spectra.md` § 3.4): its ``raman-order`` replaced
@@ -657,10 +683,9 @@ def count_words(rows, facts) -> str:
                 # planned -- the planning's answer, recorded
                 # (`engines/vibration-siesta-run.md` § 7): a planner taken over
                 # that has not planned this run's calls yet is still before it
-                # (`engines/vibration-raman.md` § 3).
-                planned = (any(r["done"] for r in by.get(p.planned_by)
-                               or [])
-                           and (facts or {}).get("selection") is not None)
+                # (`engines/vibration-raman.md` § 3): the one function of
+                # the planning run (:func:`planning_ran`).
+                planned = planning_ran(rows, facts)
                 parts.append(f"{p.name}: no call planned" if planned
                              else f"{p.name}: after {p.planned_by}")
             continue
@@ -820,6 +845,7 @@ __all__ = ["RELAX", "FC", "OPTICAL", "FROM_STRUCTURE", "FC_FIRST", "FC_LAST",
            "force_constants_call", "relaxation_call", "LEFT_OUT_WHY",
            "raman_for", "queue_of", "recorded_next", "stage_weights",
            "MODE_STATE_ORDER", "mode_queue", "side_states",
+           "force_constants_in_hand", "planning_ran",
            "write_stage_weights"]
 
 

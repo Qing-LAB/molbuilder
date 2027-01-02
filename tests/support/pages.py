@@ -7,15 +7,20 @@ server sentence as a page draws it (:func:`drawn`), the words on a box
 (:func:`label_of`), what a chart's own
 Export hands over (:func:`chart_exported`), where it stands beside the
 chart's toolbar (:func:`export_clear_of_the_chart`), the one save-where
-question answered (:func:`where_and_name_answered`), a line of a
+question answered (:func:`where_and_name_answered`), which points' folders
+an answer opened (:func:`points_opened`), a line of a
 result's run summary as shown (:func:`summary_said`), and each axis title
 of a chart as drawn against its panel (:func:`axis_titles_fitted`,
 :func:`titles_out`)."""
 from __future__ import annotations
 
 import json
+import os
 import re
+import sys
 from pathlib import Path
+
+from support.tooling import PageTimeout
 
 
 def chart_exported(page, box, form: str, to) -> Path:
@@ -25,13 +30,12 @@ def chart_exported(page, box, form: str, to) -> Path:
     ``form`` (``PNG``, ``SVG``, ``NetCDF``, ``CSV``) pressed, as a person
     presses them; the download saved in ``to`` under the name it was handed
     over with, its path answered."""
-    from playwright.sync_api import TimeoutError as NoDownload
     box.locator(".chart-export-open").click()
     try:
         with page.expect_download(timeout=120000) as got:
             box.locator(".chart-export-items").get_by_role(
                 "button", name=form, exact=True).click()
-    except NoDownload:
+    except PageTimeout:
         said = box.locator(".chart-export-said").inner_text()
         raise AssertionError(f"{form}: no download; the chart's Export "
                              f"said {said!r}") from None
@@ -103,7 +107,6 @@ def axis_titles_fitted(page, plot: str, *, lanes: int = 1,
     and ``test`` -- a page script's test of the measures ``d`` -- holds, or
     at the bound: the fitting follows the drawing, and the assertion says
     what was drawn."""
-    from playwright.sync_api import TimeoutError as PlaywrightTimeout
     from support.sidebar import WAIT_MS
     measured = axis_titles_drawn(plot)
     settled = ("() => { const d = (" + measured + ")(); return !!d"
@@ -111,7 +114,7 @@ def axis_titles_fitted(page, plot: str, *, lanes: int = 1,
                + " && d.titles.every((t) => t.text) && " + test + "; }")
     try:
         page.wait_for_function(settled, timeout=WAIT_MS)
-    except PlaywrightTimeout:
+    except PageTimeout:
         pass
     return page.evaluate(measured)
 
@@ -276,6 +279,41 @@ def label_of(html: str, box_id: str) -> str:
         return ""
     before, after = parser.found[0], " ".join(parser.found[1:]).strip()
     return f"{before} … {after}" if after else before
+
+
+#: WHAT OPENS A FILE OR LISTS A FOLDER, as Python says it does; asking only
+#: whether one is there says nothing (`conftest._TOUCHES`).
+_OPENS = ("open", "os.listdir", "os.scandir")
+_opened_now: list = []
+
+
+def _note_opened(event, args):
+    if _opened_now and event in _OPENS and args and isinstance(
+            args[0], (str, os.PathLike)):
+        _opened_now[-1].append(os.path.abspath(os.fspath(args[0])))
+
+
+sys.addaudithook(_note_opened)
+
+
+def points_opened(run, ask) -> tuple:
+    """WHICH POINTS' FOLDERS BELOW ``run`` WERE OPENED OR LISTED while
+    ``ask()`` ran, each by its place below the run, and what it answered --
+    the points those the run's index lists (`execution/monitor-plugins.md`
+    § 7)."""
+    from molbuilder.runfiles import ROLE_POINTS, find_by_role
+    from molbuilder.runpoints import read_index
+    run = Path(run).resolve()
+    rels = [e["rel"] for e in read_index(
+        next(iter(find_by_role(run, ROLE_POINTS))))["points"]]
+    _opened_now.append([])
+    try:
+        answer = ask()
+    finally:
+        paths = _opened_now.pop()
+    return {rel for rel in rels
+            if any(p == str(run / rel) or p.startswith(f"{run / rel}/")
+                   for p in paths)}, answer
 
 
 def spectra_answered(web_client, monkeypatch, path, **ask) -> dict:

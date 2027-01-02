@@ -90,7 +90,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import (Any, Callable, Dict, List, Optional, Sequence,
                     Tuple)
@@ -122,6 +122,7 @@ try:                                        # inside molbuilder
     from .parse.instruments.scf_timing_rows import timing_file, timing_of
     from . import calcdirs as _cd
     from . import persist as _persist
+    from . import run_plugins as _plugins
     from . import runpoints as _rp
     from .trajectory_log import keys as _K
     from .units import UNIT_ON_A_PAGE
@@ -139,6 +140,7 @@ except ImportError:                         # beside the job
     from scf_timing_rows import timing_file, timing_of
     import calcdirs as _cd
     import persist as _persist
+    import run_plugins as _plugins
     import runpoints as _rp
     import keys as _K
     from units import UNIT_ON_A_PAGE  # type: ignore[no-redef]
@@ -189,6 +191,12 @@ class JobStatus:
     #: states it from its grammar (`run-reports.md` § 2.2): a relaxation's
     #: move does, a force-constant displacement does not.
     step_moves: Optional[bool] = None
+    #: How a relaxation ended -- ``True`` converged, ``False`` out of steps
+    #: -- as its output states it: a SIESTA one's once it printed the
+    #: geometry it ends on, and every one's at the run's end
+    #: (`_run_ending.RunEnding.relaxed`); ``None`` before, and for a run that
+    #: relaxes nothing.  Said at the end alone (`run-reports.md` § 2.8).
+    relaxed: Optional[bool] = None
     #: ``{name: (value, tolerance or None, unit)}`` -- dDmax, dHmax, and a
     #: NEGF loop's dQ, each beside the criterion the run states for it.
     residuals: Dict[str, Tuple[float, Optional[float], str]] = field(
@@ -224,10 +232,6 @@ class JobStatus:
     #: At the end: each SCF phase's convergence, keyed by the phase in its
     #: words (`RunEnding.phase_words`), and the process's goodbye.
     converged: Dict[str, Optional[bool]] = field(default_factory=dict)
-    #: At the end of a relaxation: whether its geometry converged, as the
-    #: output states it (`_run_ending.RunEnding.relaxed`); ``None`` for a run
-    #: that relaxes nothing.
-    relaxed: Optional[bool] = None
     exit: Optional[str] = None
     #: A job sent with a wall: the wall, and the time it has left, counted
     #: from the job's start (`run-reports.md` § 2.1b); ``None`` for a run
@@ -341,7 +345,7 @@ class JobStatus:
             bits.append("converged: " + ", ".join(
                 f"{ph} {'yes' if ok else 'no' if ok is False else '?'}"
                 for ph, ok in self.converged.items()))
-        if self.relaxed is not None:
+        if self.relaxed is not None and self.state not in LIVE_STATES:
             bits.append("geometry relaxed" if self.relaxed
                         else "geometry did not converge within its moves")
         if self.exit:
@@ -615,6 +619,7 @@ class WatchedRun:
             st.step_kind = state.get("step_kind")
         st.steps_done = state.get("steps_done")
         st.step_moves = state.get("step_moves")
+        st.relaxed = state.get("relaxed")
         if "scf_rows" in state:
             st.n_iters = state["scf_rows"]
         st.residuals.update(state.get("residuals") or {})
@@ -956,17 +961,11 @@ def _read_mem_limit_gb() -> Optional[float]:
 _PROC = "/proc"
 
 
-#: THE SCHEDULER'S ID FOR THE JOB in molbuilder's name
-#: (`scheduler/kinds.JOB_ID`): the monitor travels without `kinds`, so the
-#: name is spelled once here, as `kinds.py` allows.
-_JOB_ID_VARIABLE = "MB_JOB_ID"
-
-
 def _in_scheduler_job() -> bool:
     """Is this run inside a scheduler's job?  Then the job is its cgroup.
     The scheduler's id for it, in molbuilder's name (`scheduler/kinds.py`),
     says so."""
-    return bool(os.environ.get(_JOB_ID_VARIABLE))
+    return bool(os.environ.get(_plugins.JOB_ID_VARIABLE))
 
 
 def _proc_stat(pid: str) -> Optional[List[str]]:
@@ -2106,7 +2105,7 @@ def run_identity(watched: Optional["WatchedRun"] = None) -> Dict[str, str]:
             pass                     # an identity never stops a report
     # THE SCHEDULER'S ID FOR THE JOB, in molbuilder's name -- set only
     # inside one (`scheduler/kinds.py`).
-    v = os.environ.get(_JOB_ID_VARIABLE)
+    v = os.environ.get(_plugins.JOB_ID_VARIABLE)
     if v:
         ident["job"] = str(v)[:64]
     try:
@@ -2555,6 +2554,17 @@ def run_monitor(watched: "WatchedRun", *,
                          f"underway may not finish before the time limit")
             _said(st, "wall_near", now)
 
+        # A STEP OF THE ENGINE'S WORK IS DONE -- a geometry step, or the SCF
+        # of a run that states no step: the run's plugins
+        # (`execution/monitor-plugins.md` § 2), handed what this wake read;
+        # a member's are its run's, which no one point's reading speaks for.
+        if (st.steps_done is not None
+                and st.steps_done > (prev.steps_done or 0)
+                or st.steps_done is None and st.scf_converged
+                and not prev.scf_converged):
+            _plugins_at(watched.run_folder, _plugins.STEP_FINISHED,
+                        handed=None if member else asdict(st), now=now)
+
         # --- the two settable triggers (`run-reports.md` § 2) ------------
         #
         # A STEP FINISHING means its SCF reached its criterion
@@ -2593,6 +2603,54 @@ def run_monitor(watched: "WatchedRun", *,
         prev = st
         if max_ticks is not None and ticks >= max_ticks:
             return st
+
+
+def _plugins_at(run, event: str, point: Optional[str] = None,
+                **said) -> None:
+    """``event`` raised for the run's plugins (`run_plugins.raise_event`):
+    nothing of theirs stops a monitor or a run's script -- what cannot even
+    be raised is said in the session log."""
+    try:
+        _plugins.raise_event(run, event, point, **said)
+    except Exception as exc:                            # noqa: BLE001
+        say("WARN", f"the run's plugins were not run at {event} -- "
+            f"{type(exc).__name__}: {exc}")
+
+
+def _keeps(run) -> None:
+    """THE JOB TAKES THE RUN'S LOCK as it starts (`run_plugins.take`,
+    `execution/monitor-plugins.md` § 6); a run prepared without plugins has
+    none."""
+    try:
+        if _plugins.table_of(run) is not None:
+            _plugins.take(run)
+    except (OSError, ValueError) as exc:
+        say("WARN", f"the run's lock was not taken -- {exc}")
+
+
+def _concluded_main(argv) -> int:
+    """``mb_monitor.pyz concluded`` -- A RUN SCRIPT'S LAST CALL, in its
+    folder, once its conclusion is written (`running-a-job.md` § 1, row
+    22; `execution/monitor-plugins.md` § 2): ``point_ended`` for a point of
+    a run of points, and ``ended`` where this script ended the run -- its
+    engine was the run's one, or its point's end closed the index.  Always
+    0: the script's exit is the engine's."""
+    here = Path.cwd().resolve()
+    run, rel = _point_of(here)
+    if run is None or rel is None:
+        _plugins_at(run or here, _plugins.ENDED)
+        return 0
+    _plugins_at(run, _plugins.POINT_ENDED, rel)
+    found = _rp.index_in(run)
+    try:
+        over = (found is not None
+                and _rp.read_index(found).get("finish") is not None)
+    except (OSError, ValueError, KeyError) as exc:
+        say("WARN", f"the run's index not read -- {exc}")
+        return 0
+    if over:
+        _plugins_at(run, _plugins.ENDED)
+    return 0
 
 
 def measurement_provenance(basis: Optional[_Basis] = None, *,
@@ -2752,7 +2810,8 @@ def _sleep_until_stopped(seconds: float) -> None:
 def main(argv=None, *, prog=None) -> int:
     """The entry of the SHIPPED bundle, ``mb_monitor.pyz``
     (`runfiles.MONITOR_BUNDLE`): argparse for the monitor, and each verb that
-    is no monitor -- ``ending``, ``point``, ``notify``, ``deck`` -- handed to
+    is no monitor -- ``ending``, ``point``, ``notify``, ``deck``,
+    ``concluded``, ``plugin`` -- handed to
     its handler (:data:`BUNDLE_VERBS`), all travelling in the same file.
 
     ONE command line: ``molbuilder monitor`` hands its arguments here, so
@@ -2848,6 +2907,9 @@ def main(argv=None, *, prog=None) -> int:
                          directory=Path(a.directory),
                          launched_in=(_run_of(Path(a.directory))
                                       if a.member else None))
+    if prog is None:
+        # THE JOB'S OWN MONITOR: one a person starts only watches.
+        _keeps(watched.run_folder)
     signal.signal(signal.SIGTERM, _on_stop_signal)
     try:
         os.nice(max(0, a.nice_level))
@@ -2962,7 +3024,7 @@ def _kind_step(bundle: Optional[str], verb: str, *args: str) -> int:
 def _point_main(argv) -> int:
     """``mb_monitor.pyz point started|ended|finish|planned|pick --label L
     --stage S --deck D [--exit RC --output OUT] [--bundle B --before V
-    --after V --finish V --pick V]`` -- ONE OF A POINT'S TWO REPORT STEPS,
+    --after V --pick V]`` -- ONE OF A POINT'S TWO REPORT STEPS,
     run in the point's folder by its run script, or a kind's step alone,
     run by its script -- the run's end (its finish script: op. 17, or a
     picking container's loop's end, in the container, once), a planner's
@@ -2986,18 +3048,16 @@ def _point_main(argv) -> int:
     stamped -- its failure after a clean engine the point's, a
     ``step_error`` stamped where the step wrote none; then what the run's
     rule calls for (`runpoints.said`): with no point left to run, the index
-    closed, the kind's finish step (``--finish``) run and its entry
-    stamped, and the run's `finish` sent with its state; else a round's
+    closed and stamped, and the run's `finish` sent with its state; else a round's
     `milestone`, or a `part_failed` once per reason.  Exits with the
     after-step's code after a clean engine, else 0.
 
     ``finish``, the run's end alone, as ``ended`` ends it with no point
-    left to run -- every point of the run taken over and none run (op. 17),
-    run in the run's last point's folder; a picking container's loop
-    ended, or a launch again with nothing left to pick, run in the
-    container (§ 1.2, rules 6 and 10) -- by its finish script.  Where the
-    index holds a ``finish`` already, the run's end has run: nothing done,
-    exit 0 (rule 6, once).  Else exits with the finish step's code.
+    left to run -- a picking container's loop ended, or a launch again with
+    nothing left to pick, run in the container (§ 1.2, rules 6 and 10) by
+    its finish script -- then the event ``ended`` raised.  Where the index
+    holds a ``finish`` already, the run's end has run: nothing done (rule
+    6, once).
 
     ``pick``, before each point of a picking container: its kind's pick
     (``--pick``) run in the container, naming the point to run next in its
@@ -3011,8 +3071,9 @@ def _point_main(argv) -> int:
     the point as computed, told its output and a clean exit -- nothing of
     the point stamped again, its failure the point's, a ``step_error``
     stamped; then, where it failed or planned no point left to run, the
-    run's end as ``ended`` ends it.  Run in the planner's folder by its plan
-    script.  Exits with the step's code.
+    run's end as ``ended`` ends it.  The event ``point_ended`` is raised for
+    the planner, and ``ended`` where the run ended.  Run in the planner's
+    folder by its plan script.  Exits with the step's code.
 
     **The report never fails a point**: what it cannot do -- an index that
     does not read, a message not sent -- is said in the point's session
@@ -3034,7 +3095,6 @@ def _point_main(argv) -> int:
                    help="the job's bundle, whose verbs the kind's steps are")
     p.add_argument("--before", default=None)
     p.add_argument("--after", default=None)
-    p.add_argument("--finish", default=None)
     p.add_argument("--pick", default=None)
     a = p.parse_args(argv)
     here = Path.cwd().resolve()
@@ -3063,26 +3123,18 @@ def _point_main(argv) -> int:
     said_as = (["--label", a.label, "--stage", a.stage, "--dir",
                 str(run_dir)] if run_dir is not None else None)
 
-    def _the_run_ends(index, rows, detail) -> int:
+    def _the_run_ends(index, rows, detail) -> None:
         # THE WALK IS OVER: a point it never ran said *not run*, as the
-        # status door says it; the kind's finish step; the run's state by its
-        # one rule (`runpoints.run_state`).  Returns the finish step's exit.
-        closed = _write(lambda index: _rp.close(index, rows))
+        # status door says it; the run's state by its one rule
+        # (`runpoints.run_state`).
+        closed = _write(lambda index: _rp.stamp_finish(
+            _rp.close(index, rows), _rr.stamp()))
         if closed is not None:
             index, rows = closed, _rp.rows_of(closed, run_dir)
-        fin = 0
-        if a.finish:
-            began = _rr.stamp()
-            fin = _kind_step(a.bundle, a.finish, a.deck)
-            stamped = _write(lambda index: _rp.stamp_finish(
-                index, began, _rr.stamp(), fin))
-            if stamped is not None:
-                index, rows = stamped, _rp.rows_of(stamped, run_dir)
         state, why = _rp.run_state(rows, index)
         words = "; ".join(w for w in (why, detail) if w) or None
         _notify_main(["finish"] + said_as + ["--state", state]
                      + (["--detail", words] if words else []))
-        return fin
 
     def _own_step(verb: str, *args: str, counts: bool = True) -> int:
         # THE KIND'S OWN STEP ``verb`` -- its before or after step -- by its
@@ -3122,12 +3174,18 @@ def _point_main(argv) -> int:
             say("INFO", "report step: the run's end ran already, at its "
                 "last point's end")
             return 0
-        return _the_run_ends(index, rows, None)
+        # THE LOCK BEFORE THE END: the index closed with none reads as over.
+        _keeps(run_dir)
+        _the_run_ends(index, rows, None)
+        _plugins_at(run_dir, _plugins.ENDED)
+        return 0
     if a.verb == POINT_PLANNED:
         # A PLANNER TAKEN OVER, ITS STAGE PLANNING AGAIN: its step after the
         # engine alone, the engine's exit the one its run stamped -- clean,
         # or the call would not have been taken over (`runs-of-points.md`
         # § 3; `engines/vibration-raman.md` § 3).
+        if run_dir is not None:
+            _keeps(run_dir)
         rc = (_own_step(a.after, a.deck, a.output or "", "--exit", "0")
               if a.after else 0)
         if said_as is None:
@@ -3138,13 +3196,19 @@ def _point_main(argv) -> int:
         except (OSError, ValueError, KeyError) as exc:
             say("WARN", f"report step: the run's index not read -- {exc}")
             return rc
-        if rc != 0 or not _rp.still_to_run(rows):
+        over = rc != 0 or not _rp.still_to_run(rows)
+        if over:
             # IT FAILED, OR PLANNED NOTHING LEFT TO RUN -- a run of no
             # mode: the run's end, as a point's end with none left;
             # the walk runs no step that needs this one.
             _the_run_ends(index, rows, None)
+        _plugins_at(run_dir, _plugins.POINT_ENDED, rel)
+        if over:
+            _plugins_at(run_dir, _plugins.ENDED)
         return rc
     if a.verb == POINT_STARTED:
+        if run_dir is not None:
+            _keeps(run_dir)
         _write(lambda index: _rp.stamp_start(index, rel, _rr.stamp()))
         # ITS OWN STEP COULD NOT RUN: the step's failure -- the engine never
         # runs, and the run script tells `point ended` this exit.
@@ -3326,6 +3390,8 @@ BUNDLE_PYTHON_FLAGS = ("-I",)
 #: which the run script calls (`runwrap`), and a run's events, which a
 #: point's report steps send.
 DECK_VERB, NOTIFY_VERB = "deck", "notify"
+#: ...and a run script's last call, once its conclusion is written.
+CONCLUDED_VERB = "concluded"
 
 #: THE BUNDLE'S VERBS THAT ARE NO MONITOR, verb -> its handler, which
 #: :func:`main` hands the rest of the command line: a question or a step the
@@ -3346,6 +3412,10 @@ BUNDLE_VERBS: Dict[str, Callable[[List[str]], int]] = {
     # THE DECK AS ITS ENGINE READS IT, for its run script's record of what
     # the engine will read (`running-a-job.md` § 1, step 16).
     DECK_VERB: _deck_main,
+    # A RUN SCRIPT'S LAST CALL, and ONE OF THE RUN'S PLUGINS alone in its
+    # process (`execution/monitor-plugins.md` § 2, § 3).
+    CONCLUDED_VERB: _concluded_main,
+    _plugins.PLUGIN_VERB: _plugins.main,
 }
 
 
@@ -3393,6 +3463,7 @@ TRAVELS_WITH = ("molbuilder.parse.engines._run_ending",
                 "molbuilder.report_cards",
                 "molbuilder.report_fields",
                 "molbuilder.runfiles",
+                "molbuilder.run_plugins",
                 "molbuilder.runpoints",
                 "molbuilder.runrecord",
                 "molbuilder.runtime_info",

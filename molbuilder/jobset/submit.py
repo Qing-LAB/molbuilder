@@ -104,7 +104,7 @@ class SubmitError(Exception):
 JOB_RESULTS: Tuple[str, ...] = (
     "submitted", "ran", "failed", "unread", "started", "planned", "asked",
     "not asked", "scheduler refused", "stays pending", "rides", "already run",
-    "skipped", "takes")
+    "skipped", "takes", "unwritten")
 
 
 @dataclass
@@ -133,7 +133,10 @@ class JobResult:
     * ``already run`` (ask) / ``skipped`` (direct) -- a trial measured
       before, passed over by name;
     * ``takes`` -- a member, and what it takes (``said``: ``WOULD launch it
-      ...`` when planned or asked, ``launched ...`` when sent)."""
+      ...`` when planned or asked, ``launched ...`` when sent);
+    * ``unwritten`` -- a run it filled whose result or summary its plugins
+      could not write (``detail``: their words; ``said``: its way on) -- said, and the send goes on
+      (`job-system.md` § 6.0, step 4)."""
     name:       str
     command:    List[str]
     status:     str
@@ -873,6 +876,12 @@ class LaunchPlan:
     #: save, so the state saved holds no line of this launch, as it holds
     #: none of a prep (§ 5.0, checkpoint 7).
     held: List[dict] = field(default_factory=list)
+    #: THE CALCULATION A TASK'S LAUNCH FILLS RUNS OF, as the verb opened it
+    #: (A16): the event ``filled`` raised on each run it fills
+    #: once the plan is carried out (`job-system.md` § 6.0, step 4) --
+    #: ``None`` for a benchmark's, and for a sequence's job, whose groups
+    #: each fill their runs at their turn.
+    calc: object = None
 
     def record(self, decision: str, **facts) -> None:
         """One of this launch's decisions, written down (§ 6.0, step 5;
@@ -1866,7 +1875,7 @@ def send_launch(plan: LaunchPlan, *, said,
             elif m.first and m.continuation is None:
                 plan.record("starts-cold", stage=m.name, asked=m.cold)
 
-    results: List[JobResult] = list(plan.skipped)
+    results: List[JobResult] = list(plan.skipped) + _consolidated(plan)
     refused: List[str] = []
     for s in plan.submissions:
         results += [JobResult(m.name, [], "takes", said=m.note())
@@ -1887,6 +1896,28 @@ def send_launch(plan: LaunchPlan, *, said,
         raise SubmitError("no shelf was accepted by the scheduler:\n"
                           + "\n".join(f"  {r}" for r in refused))
     return results
+
+
+def _consolidated(plan: LaunchPlan) -> List[JobResult]:
+    """EACH RUN THE LAUNCH FILLED, ITS PLUGINS RUN ONCE: the event ``filled``
+    (`execution/monitor-plugins.md` § 2; `job-system.md` § 6.0, step 4),
+    through the one entry (`materialize.consolidate`), once the plan is
+    carried out and before the send -- not one of the plan's writes: it
+    reads each run as the plan left it.  A failure is a line of its own
+    (``unwritten``), its way on `jobset consolidate`; the send goes on, as
+    at a point.  Nothing for a launch of no task's runs."""
+    if plan.calc is None:
+        return []
+    from .commands import command
+    from .materialize import consolidate
+    done = consolidate(plan.calc, filled=[m.run_dir for s in plan.submissions
+                                          for m in s.members])
+    return [JobResult(c.stage, [], "unwritten", detail=c.failed, said=(
+                "its result or its summary was not written; "
+                + command("consolidate", base=plan.base,
+                          flags=("--stage", c.stage))
+                + " writes it"))
+            for c in done if c.failed is not None]
 
 
 def changed_since_prepared(calc, plan) -> List[str]:
@@ -2022,7 +2053,8 @@ def launch_results(results: List[JobResult], *, dry_run: bool = False,
                 (f"rc={r.returncode}"
                  + (f" -- {r.detail}" if r.detail else "")
                  if r.returncode is not None else
-                 (r.detail or "") if r.status in ("started", "submitted")
+                 (r.detail or "") if r.status in ("started", "submitted",
+                                                  "unwritten")
                  else ""))
         # a skipped trial was not run and WOULD not be -- its verb says so;
         # a trial or a point riding a shelf or a chain is launched BY that
@@ -2035,6 +2067,8 @@ def launch_results(results: List[JobResult], *, dry_run: bool = False,
              else "pending  " if r.status == "stays pending"
              # A RUN HERE THAT DID NOT FINISH says so in its first word.
              else "FAILED   " if r.status == "failed"
+             # A RUN WHOSE RESULT LAUNCH COULD NOT WRITE, and the send went.
+             else "UNWRITTEN" if r.status == "unwritten"
              else "UNREAD   " if r.status == "unread"
              else verb)
         lines.append(f"  {v}  {r.name:<12} {' '.join(r.command)}  "
@@ -2973,8 +3007,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     and nothing of the stage's own runs -- each named for this stage, its
     record the point that computed it, its entry what that run knew of it (a
     sweep's later stage, the first stage's relaxation, `engines/vibration.md`
-    § 5.9).  Every point done and nothing more needed: refused, naming
-    ``--cold`` (:func:`_all_done`).
+    § 5.9).  Every point done: refused, naming ``--cold``.
 
     THE WALK runs round by round -- the rounds in the order the listing
     first meets them, each round's points in the listing order -- a step
@@ -2990,7 +3023,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     from ..calcdirs import RunPlace
     from ..identity import next_run_words
     from ..kind_table import WALL_ONE, description_part
-    from ..runpoints import (CONTINUE, add_point, empty_index, entry_of,
+    from ..runpoints import (CARRIED, CONTINUE, add_point, empty_index, entry_of,
                              index_at, index_path, pick_empty, planned_by,
                              taken_over_unplanned,
                              rows_of, write_index)
@@ -3077,9 +3110,6 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     taken = [(pdir, pt) for pdir, pt in calls if done[pt.rel]]
     walked = [(pdir, pt) for pdir, pt in calls if not done[pt.rel]
               and (across is None or not across.covers(pt))]
-    #: EVERY POINT TAKEN OVER, the run's end alone: the point in whose
-    #: folder its finish script runs, the walk's one step (:func:`_all_done`).
-    finish_alone = None
     if not walked and across is not None:
         # BOTH WAYS ON, each its line (`job-system.md` R-L18): its group
         # prepared again, which copies the stage in, or a cold launch.
@@ -3105,19 +3135,16 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         return taken_over_unplanned(prev_index, [c.planner.rel])
     plans_again = [c for c in containers if _plans_again(c)]
     if not walked and not plans_again:
-        # EVERY POINT DONE: refused, unless the run needs more than its
-        # points -- then every point is taken over and the walk's one step
-        # is the run's end, its finish script in the last point's folder, a
-        # picking kind's in its container (:func:`_all_done`;
-        # `runs-of-points.md` § 3, op. 17; § 1.2, rule 10) -- the
-        # stage's own run judged where the points come from it.
-        if own:
-            _all_done(calc, stage, prev, names, record, prev_launch)
-        # ITS FOLDER: the last point's -- a picking kind's, its container,
-        # which holds the run's programs (§ 1.2, rule 10).
-        finish_alone = ((place.point(containers[0].point.rel),
-                         containers[0].point) if picks and containers
-                        else taken[-1])
+        # EVERY POINT DONE: refused, whatever became of the run's result,
+        # which `jobset consolidate` writes (`runs-of-points.md` § 3,
+        # op. 17).
+        raise SubmitError(
+            f"{stage}: every {record.unit} of "
+            f"{rel_to(base, prev) if own else cont.source} is done, so a "
+            f"warm launch has nothing to run -- to run them all again, "
+            f"launch it cold:\n"
+            + block(launch_lines(TASK, stage, base=base,
+                                 typed=(("--cold", True),))))
     walked_rels = {pt.rel for _p, pt in walked}
     every = [pt for _p, pt in calls]
     # THE POINTS TAKEN OVER, each copied by the one copier
@@ -3213,8 +3240,8 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                  "verdict_counts": declared.verdict_counts(pt)}
         if pt.rel in taken_from and prior is not None:
             # A POINT TAKEN OVER keeps what its computing run knew of it.
-            e["facts"] = {**e["facts"], **(prior.get("facts") or {})}
-            e["outcome"] = prior.get("outcome")
+            e.update({k: prior.get(k) for k in CARRIED if k != "facts"},
+                     facts={**e["facts"], **(prior.get("facts") or {})})
         entries[pt.rel] = e
         rounds.setdefault(e["round"], len(rounds))
     listing = {pt.rel: k for k, (_p, pt) in enumerate(calls)}
@@ -3318,13 +3345,6 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         needs.append(())
         steps.append((f"{stage}@{rel}", place.walked(rel), script, "", ()))
         said.append(words)
-    # THE RUN'S END ALONE, every point taken over -- or, a picking kind's,
-    # none left to pick: its finish script, run in the last point's folder,
-    # a picking kind's in its container (§ 3, op. 17; § 1.2, rule 10).
-    if finish_alone is not None:
-        pdir, pt = finish_alone
-        script = names.name(ROLE_FINISH_SCRIPT)
-        step_alone(pt.prepared, pdir, pt.rel, script, "its finish alone")
     # EACH PLANNER TAKEN OVER THAT PLANS AGAIN: its step after the engine
     # alone, from its plan script -- a step before its container's loop
     # step, which needs it.
@@ -3393,7 +3413,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                   verdict_counts=e["verdict_counts"],
                   planned_by=e.get("planned_by"),
                   taken_from=taken_from.get(pt.rel), facts=e["facts"],
-                  outcome=e.get("outcome"))
+                  outcome=e.get("outcome"), verdict=e.get("verdict"))
     # THE DRY PICK (§ 1.2, *The kind's pick*, rule 10): the kind's pick
     # asked here, as the next walk will see the run -- the done points
     # taken over, none picked yet -- by the record's `queue` part, resolved
@@ -3407,8 +3427,8 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                                          index.get("facts"), stage_dir)
         if not dry.turns:
             if own:
-                _all_done(calc, stage, prev, names, record, prev_launch,
-                          nothing=dry.none_left)
+                _none_left(calc, stage, prev, names, prev_launch,
+                           dry.none_left)
             pick_empty(index, dry.why_left_out)
             steps.clear(), needs.clear(), said.clear(), empties.clear()
             c = containers[0]
@@ -3442,8 +3462,6 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     source = (RunRef.read(cont.source) if cont is not None
               else RunRef.at(base, prev) if own else None)
     read_from = place.prepared(order[0][1].prepared if order
-                               else finish_alone[1].prepared
-                               if finish_alone is not None
                                else containers[0].point.prepared)
     member = dataclasses.replace(
         m, read_from=read_from, walk=walk,
@@ -3498,32 +3516,21 @@ def _send_walk(plan: LaunchPlan, w: _Walk, calc, *, machine,
                      redo=_redo(calc, w.member.job), rides="rides the sweep")
 
 
-def _all_done(calc, stage: str, prev: Path, names, record, launch, *,
-              nothing: Optional[str] = None) -> None:
-    """NOTHING FOR A WARM LAUNCH TO RUN in ``prev`` -- every point done, or,
-    its kind picking, nothing left to pick (``nothing``, the kind's words
-    of why; `runs-of-points.md` § 1.2, *The kind's pick*, rule 10): a run
-    its one state door does not call finished (`continuation.points_state`,
-    § 4.4) -- its finish step failed, a call failed, or what it needs
-    beyond its points is not there (`points.PointsOf.also_needs`, a
-    vibration's result) -- has its end run alone, and this returns; a
-    finished run is refused, in the kind's words, else naming `--cold`
-    (§ 3, op. 17)."""
+def _none_left(calc, stage: str, prev: Path, names, launch,
+               nothing: str) -> None:
+    """NOTHING LEFT TO PICK in ``prev``, some point of it short of done --
+    ``nothing``, the kind's words of why (`runs-of-points.md` § 1.2, *The
+    kind's pick*, rule 10): a run its one state door calls finished
+    (`continuation.points_state`, § 4.4) is refused in those words, whatever
+    became of its result; any other has its end run alone, and this
+    returns (§ 3, op. 17)."""
     from .continuation import points_state
-    base = Path(calc.base)
     state, _detail, _rows = points_state(calc, stage, prev, names,
                                          launch=launch)
-    if state != "finished":
-        return
-    if nothing is not None:
-        raise SubmitError(f"{stage}: {rel_to(base, prev)} is finished and a "
-                          f"launch again has nothing to run -- {nothing}")
-    raise SubmitError(
-        f"{stage}: every {record.unit} of {rel_to(base, prev)} is "
-        f"done, so a warm launch has nothing to run -- to run them all "
-        f"again, launch it cold:\n"
-        + block(launch_lines(TASK, stage, base=base,
-                                  typed=(("--cold", True),))))
+    if state == "finished":
+        raise SubmitError(
+            f"{stage}: {rel_to(Path(calc.base), prev)} is finished and a "
+            f"launch again has nothing to run -- {nothing}")
 
 
 def _shares(calc, job, prepared: Path, folder: Path, pt, held,
@@ -3677,7 +3684,7 @@ def _plan_group(calc, names: List[str], *, machine, mode: str, told,
     jobs = [jobset.job(n) for n in names]
     # THE HEADER PREP WROTE, named by the rows it formed the job of.
     gn = names_in_plan(jobset, names)
-    plan = LaunchPlan(base, mode, [])
+    plan = LaunchPlan(base, mode, [], calc=calc)
     members: List[_Member] = []
     steps: list = []
     walls: List[Optional[int]] = []
@@ -3926,7 +3933,10 @@ def _plan_stage(calc, jobset: JobSet, *, machine, mode: str,
               "mode as much as submit: a stage that builds on another is "
               "launched after you have looked at the one it builds on.")
 
-    plan = LaunchPlan(base, mode, [])
+    # A BENCHMARK'S TRIAL fills no run of the task's ladder: no event
+    # raised on it here (:attr:`LaunchPlan.calc`).
+    plan = LaunchPlan(base, mode, [],
+                      calc=calc if jobset.kind == KIND_LADDER else None)
     for job in named:
         m = (_plan_trial(jobset, base, job, mode=mode,
                          named=only is not None)

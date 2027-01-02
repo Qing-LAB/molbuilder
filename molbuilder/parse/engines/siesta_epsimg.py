@@ -7,8 +7,8 @@ ROLE    :class:`SiestaEpsimgFileParser`, ``siesta-epsimg`` →
         answers for an ``.EPSIMG`` -- a person's script through
         `molbuilder.postprocess.parse`, the Results tab's file card -- read
         by the file's one reader (`siesta_epsimg_reader.read_epsimg`), the
-        same function an optical call's record step reads it with beside the
-        job
+        same function the run's plugin `spectrum` reads each optical call's
+        with
 USED-BY the registry (`parse.engines.__init__`)
 
 **Claimed by its first line, never by its name alone**: SIESTA writes

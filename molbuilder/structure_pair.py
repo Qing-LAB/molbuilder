@@ -8,7 +8,7 @@ ROLE    the three refusals, named once: the codec (`sidecars.molstruct`)
         raises them, and the structure (`structure.Structure`) raises the
         pairing refusal for a deck's atom-metadata block -- one name for one
         condition
-TRAVELS beside a PySCF script and a vibration finish, with the codec and
+TRAVELS beside a PySCF script and a vibration's steps, with the codec and
         the structure (`runwrap.members`), and `persist` with it
         (:data:`TRAVELS_WITH`)
 """

@@ -1538,8 +1538,8 @@
 
     /* WHERE THE RUN IS RIGHT NOW, one line: the phases underway as the
      * load serves them (`phases.underway`, engines/vibration.md § 4.9); a
-     * live run with none underway, *Still running*; a run not live, no
-     * line.  Relaxation runs FIRST: frequencies of an unrelaxed structure
+     * live run with none underway, its state -- *Waiting in the queue*,
+     * *Still running*; a run not live, no line.  Relaxation runs FIRST: frequencies of an unrelaxed structure
      * would be wrong, so it gates the rest.  The run and the phases as the
      * page holds them (`state.fileState`). */
     function _watchProgressLine(results) {
@@ -1569,7 +1569,10 @@
                                     : "";
             return "Computing per-mode orbital energies (displaced SCFs)" + planTxt;
         }
-        return state.fileState.run.live ? "Still running" : "";
+        const run = state.fileState.run;
+        return !run.live ? ""
+            : run.state === "queued" ? "Waiting in the queue"
+            : "Still running";
     }
 
     /* THE FIVE DOTS (web/spectra.md § 3.1): each its phase as the load

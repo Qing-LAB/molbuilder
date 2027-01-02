@@ -502,3 +502,41 @@ def test_a_benchmarks_summary_says_each_trials_memory_as_its_card_does(
         assert card["machine_brief"] in row, (card, row)
         # ...the machine's memory in the same spelling: *48c 500 GB A100*.
         assert " GB " in card["machine_brief"], card["machine_brief"]
+
+
+@pytest.mark.parametrize("fixture, folder", [
+    ("real_h2_layered", "01_coarse"), ("real_h2_pyscf", "01_coarse"),
+    ("real_water_vibration", "01_freq")],
+    ids=["SIESTA optimization", "PySCF optimization", "PySCF vibration"])
+def test_a_stages_line_says_what_its_run_holds(
+        fixture, folder, request, monkeypatch):
+    """A stage's one line must give its run's own numbers, or the person
+    reads a wrong result off the ladder (`web/results.md` § 2.4).  Each
+    calculation's ladder as the Results tab is served it, its stage's newest
+    run: an optimization's steps and the force it aims at, the same numbers
+    as the relaxation record a viewer makes of that run's output
+    (`parse.contract.relaxation_of`); a free water's three modes, its Raman,
+    which it was asked for, named and its infrared, which it was not, not.
+    *Break:* the first geometry counted as a step; every phase named whether
+    the result holds it or not."""
+    from conftest import point_the_one_door_at
+    from molbuilder.parse.contract import relaxation_of
+    from support.road import served
+    real = request.getfixturevalue(fixture)
+    point_the_one_door_at(real.tree.parent, monkeypatch.setenv)
+    got = served().get("/api/results/dir",
+                       query_string={"path": str(real.bundle)}).get_json()
+    row, = [s for s in got["ladder"]["stages"]
+            if s["launch"] and s["dir"].endswith(folder)]
+    line = row["result_line"]
+    assert line, row
+    if fixture == "real_water_vibration":
+        assert line.startswith("3 modes"), line
+        assert "Raman" in line and "infrared" not in line, line
+        return
+    want = relaxation_of(Path(row["opens"]["path"]), source="its output")
+    steps, aimed = re.fullmatch(
+        r"(\d+) steps?, forces below (\S+) eV/Å", line).groups()
+    assert (int(steps), float(aimed)) == (
+        want["n_steps"], pytest.approx(want["force_tolerance_ev_ang"],
+                                       rel=1e-4)), (line, want)

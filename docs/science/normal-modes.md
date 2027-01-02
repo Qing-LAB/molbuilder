@@ -1416,7 +1416,7 @@ afterwards is geomeTRIC's final one over the free atoms. Under
 `already_relaxed` the optimiser is skipped and the deck checks the gradient
 instead: it warns when the largest force component over the free atoms is
 above `geom_gmax` ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.3). The statement is answered with a
-number rather than believed, by the same rule the SIESTA finish applies to
+number rather than believed, by the same rule the SIESTA run's result writer applies to
 `relax_force_tol`. geomeTRIC's own `gmax` is a per-atom length, and an
 atom's force can be up to $\sqrt3$ times its largest component, so the
 deck's component test is the looser reading of the same number. That is
@@ -1536,8 +1536,8 @@ person's explicit choice ([`engines/vibration.md`](?doc=engines/vibration.md) §
 run's `relax` phase comes first — an ordinary SIESTA relaxation holding the
 set, then the force constants at the geometry it left, in the cell it ran
 in, one run ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)) — and with it ticked the force constants
-alone measure at the geometry as given. **What the tool measures:** the finish
-reads the forces SIESTA evaluated at its first, unmoved step into the result and
+alone measure at the geometry as given. **What the tool measures:** the run's
+result writer reads the forces SIESTA evaluated at its first, unmoved step into the result and
 judges the largest component on the free atoms against the description's
 own `relax_force_tol` — 0.01 eV/Å at the kind's recommendation — (R5 on both
 routes; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5); a structure exported from a finished
@@ -1556,7 +1556,7 @@ displaced, so 300 atoms with 30 active cost 90 displaced coordinates rather
 than 900, while every SCF stays a 300-atom SCF. *Tool:* exactly that —
 `MD.TypeOfRun FC`, `FC.First..FC.Last` over the free range of the sorted
 copy, `FC.Displacement` (its default and range: [`engines/vibration.md`](?doc=engines/vibration.md) § 3.1), the `.FC`
-file in eV/Å² read by the job's finish, the two sides of each nudge averaged
+file in eV/Å² read by the run's result writer, the two sides of each nudge averaged
 (a central difference) and the free block symmetrised
 (`parse/engines/siesta_fc.py::hessian_from_fc`).
 
@@ -1575,7 +1575,7 @@ them into `<label>.fc-sweep.json` — each mode's frequency per stage,
 matched by shape, and the force constants themselves from the raw `.FC`
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9). The symmetry diagnostic is recorded —
 `engine_metadata.fc_asymmetry_max_ev_ang2`, $\max\lvert H_{ij} - H_{ji}\rvert$ over the free
-block before the finish symmetrises it — and on a block whose off-diagonals
+block before the run's result writer symmetrises it — and on a block whose off-diagonals
 vanish by symmetry it says nothing (10⁻¹² eV/Å² on H₂ along its axis); an atom
 at a low-symmetry site shows it from one free atom on. The ladder itself was measured on
 the same H₂, one atom held, tightly relaxed (three stages of one description, $\delta$ = 0.02, 0.04 and

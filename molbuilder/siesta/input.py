@@ -569,8 +569,8 @@ def spec_for(struct: Structure, config: "SiestaConfig",
     `vibration` block, built by `prep`
     (`spectra.siesta_vibration.vibration_record`): placed in the record as
     given and never read here, because only `prep` holds its facts (§ 5.3).
-    Every vibration deck names the bundle that runs its phase's Python steps
-    and finishes the run (`DeckSpec.finish`, § 5.5,
+    Every vibration deck names the bundle of its phase's Python steps and
+    of the plugin that writes the result (`DeckSpec.finish`, § 5.5,
     `engines/vibration-siesta-run.md` § 3).
 
     ``state`` is a transport calculation's electronic state, which `prep`
@@ -885,8 +885,8 @@ def spec_for(struct: Structure, config: "SiestaConfig",
             "k_meshes": tuple(m for m in (_derived["k_mesh"],)
                               if m is not None)}),
         # A FORCE-CONSTANT RUN LEAVES FORCE CONSTANTS, NOT THE RESULT: the
-        # run is finished by the bundle that derives the modes, and the
-        # force-constant deck carries what that finish reads; every phase's
+        # run's plugin derives the modes, and the force-constant deck
+        # carries what it reads; every phase's
         # deck names the bundle, whose steps plan and record its call
         # (`engines/vibration.md` § 5.3, § 5.5,
         # `engines/vibration-siesta-run.md` § 3).

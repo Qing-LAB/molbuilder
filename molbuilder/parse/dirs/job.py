@@ -24,9 +24,9 @@ in the file:
   job tells (:func:`_job_ended`): the scheduler's own line in the job's
   error file, or the answer about the job written once into its launch
   record -- else the monitor's closing record (:func:`_monitor_ended`);
-* **whether the job is still deriving its result after its engine ended**
-  -- a job with a finish (`engines/vibration.md` § 5.5), whose run's
-  session log says the finish began (:func:`_finish_started`).
+* **whether the point's own step after its engine is at work** -- a kind's
+  step (`execution/runs-of-points.md` § 1.2), whose session log says it
+  began (:func:`_finish_started`).
 
 A run whose files state no ending, no exit and no such record is
 ``running`` -- not finished -- however long it has been quiet: nothing in
@@ -106,13 +106,16 @@ def _enumerate_files(run_dir: Path, basename: str) -> Dict[str, List[Path]]:
 #: run begins with.  Declared here beside the marker's other notes; the
 #: wrapper imports it.
 STOPPED = "stopped before its end"
+
+#: A RUN THAT ENDED ON ITS OWN WITH EXIT 0, as its detail says it -- a
+#: point's too, told by its run's index (`jobset.continuation`).
+ENDED_WELL = "ended, exit 0"
 #: ...and how a run is said whose job ended before its start began -- no
 #: session log (:func:`_started`): a run its group's walk never reached, a
 #: job cancelled in its queue.
 NEVER_STARTED = "never started"
 #: What a conclusion marker says when the job's FINISH failed -- a step the
-#: wrapper runs with the finish bundle when the engine alone leaves no
-#: result: a SIESTA vibration call's plan step before its engine and its
+#: wrapper runs with the bundle of its kind's steps: a SIESTA vibration call's plan step before its engine and its
 #: record step after (`engines/vibration-siesta-run.md` § 3).  The wrapper
 #: writes ``rc=<N> at <date>; finish failed (<bundle> <verb>)`` and this reader
 #: reads the job as failed although the engine's output ended: the engine
@@ -381,7 +384,7 @@ def _output_endings(paths: List[Path], run_dir: Path,
 
 
 def _finish_started(run_dir: Path, path: Path, basename: str) -> bool:
-    """Did the run that wrote ``path`` begin its job's finish -- does its
+    """Did the run that wrote ``path`` begin its own step after its engine -- does its
     session log (the one :func:`_stderr_of` finds) record it
     (`wrapper_log.FINISH_STARTED`)?  Asked only of an output that ended with
     no conclusion yet, so the log is read in that one case."""
@@ -671,8 +674,8 @@ def _build_status(out_paths: List[Path],
     how it ended speaks beside it: the engine's end, its error, its memory
     running out -- and an output saying the engine stopped is a failure
     whatever followed.  **An output that ended is not a run that ended**:
-    the job may still be on its way out -- a finish deriving its result
-    after the engine (`engines/vibration.md` § 5.5), the wrapper's own last
+    the job may still be on its way out -- a point's own step after the
+    engine (`execution/runs-of-points.md` § 1.2), the wrapper's own last
     lines -- so it is ``running`` until it concludes, and ``failed`` once
     its job says it ended (``job_ended``: the scheduler's own line,
     `scheduler.md` R16, or the answer recorded once) or the monitor's
@@ -772,7 +775,7 @@ def _build_status(out_paths: List[Path],
                   f"({said}); the session log says why")
     elif end.concluded:
         if end.ok:
-            state, detail = "finished", ("ended, exit 0" if ended
+            state, detail = "finished", (ENDED_WELL if ended
                                          else f"concluded ({said})")
         else:
             state, detail = "failed", (
@@ -787,23 +790,23 @@ def _build_status(out_paths: List[Path],
         if stopped is not None:
             state, detail = "failed", stopped
         elif ended and finish_started(active):
-            # THE ENGINE ENDED AND THE JOB'S FINISH BEGAN, and the wrapper
-            # has not concluded: the finish is deriving the result now -- or
-            # the job was stopped inside it (a walltime, a kill), which
-            # leaves no marker and whose monitor saw the process go.
-            # Neither is finished: a force-constant run without its spectrum
-            # has not finished.
+            # THE ENGINE ENDED AND THE POINT'S OWN STEP AFTER IT BEGAN, and
+            # the wrapper has not concluded: that step is at work -- or the
+            # job was stopped inside it (a walltime, a kill), which leaves
+            # no marker and whose monitor saw the process go.  Neither is
+            # finished: that step is part of the calculation
+            # (`execution/runs-of-points.md` § 1.2).
             over = None if monitor_ended() else past_wall()
             if monitor_ended() or over:
                 state = "failed"
-                detail = ("the engine ended and the job's finish began, but "
-                          "the job stopped before it concluded -- no result "
-                          "was derived; the session log says how far it got"
+                detail = ("the engine ended, but the job stopped during its "
+                          "step after the engine; the session log says how "
+                          "far it got"
                           + (f" ({over})" if over else ""))
             else:
                 state = "running"
-                detail = ("the engine ended; the job's finish is deriving "
-                          "the result")
+                detail = ("the engine ended; its step after the engine is "
+                          "at work")
         elif ended:
             # THE ENGINE ENDED AND THE JOB HAS NOT CONCLUDED: on its way out
             # -- or stopped there, which its monitor saw.  Not finished

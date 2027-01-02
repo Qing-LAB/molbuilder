@@ -8,14 +8,15 @@ plans its own optical calls from them -- its own *Raman for*, its own cutoff
 -- and the calculation is read across its stages, each mode's strength from
 the stage with the finest cutoff that computed it; that table written as a
 file by the Results tab's *Write the table* and by `summarize task` at the
-laser its next step asks for.
+laser its next step asks for; and, on another copy, the refinement launched
+where its job starts no call, its result held from launch.
 """
 from __future__ import annotations
 
 import pytest
 
 from support.real_runs import (RealRun, copy_of, makes_a_real_run, prepped,
-                               road_at, stage_status, taken)
+                               road_at, stage_status, taken, typed)
 from support.road import co2_in_the_persons_order, each_push_along_its_mode
 
 #: THE REFINEMENT'S OWN SETTINGS: the switch, *Raman for* above 1280 cm-1 --
@@ -93,6 +94,8 @@ def test_a_refinement_takes_the_force_constants_over_and_runs_its_own_optical_ca
     assert all(f["homo_lumo_gap_ev"] and f["homo_lumo_gap_ev"][0] > 0
                for f in computed), data["frames"]
     result = parse_spectra_json(on_label_at(run, ROLE_SPECTRA))
+    # READ WITH ITS OWN `vibration` BLOCK (§ 6.2): its stage, never `freq`.
+    assert result.config["stage"] == "refine", result.config
     # THE MODES COMPUTED, as the view says them from the run's calls.
     from molbuilder.postprocess import raman_view
     view = raman_view(run, laser_nm=633.0)
@@ -106,45 +109,69 @@ def test_a_refinement_takes_the_force_constants_over_and_runs_its_own_optical_ca
     assert "taken over, planning this stage's calls again" in said, said
 
 
-def test_a_refinement_finished_by_hand_states_what_its_own_finish_states(
-        refined):
-    """`engines/vibration.md` § 5.5 (the finish by hand, step 3) and `engines/vibration-raman.md` § 5
-    (a stage that took the force constants over reads its own `vibration`
-    block wherever it reads the force constants -- the finish too): the
-    analysis run by hand in the refinement's force-constant call's folder,
-    as a person runs it -- ``mb_vibration.pyz finish <deck> <output>``, the
-    job environment's own Python -- states the refinement's stage and its
-    *Raman for*, as the refinement's own finish wrote them.  THE SILENT
-    FAILURE (the Raman audit, 2026-12-18): read with the block of the deck
-    the force constants were computed with -- the first stage's -- the
-    result named stage `freq` and the first stage's Raman picks beside the
-    refinement's own optical calls."""
-    import subprocess
-    from support.real_engine import env_bin
-    from molbuilder.runfiles import ROLE_SPECTRA, VIBRATION_BUNDLE, compose
-    from molbuilder.runs import on_label_at, run_of
-    from molbuilder.sidecars.spectra import parse_spectra_json
-    from molbuilder.siesta.vibration_phases import FC
+@makes_a_real_run("module", "molbuilder-siesta")
+def refine_sent(real_co2_vibration, tmp_path_factory) -> RealRun:
+    """The shared CO2 vibration's copy with `refine` added, prepared and
+    launched in the foreground on a machine whose activation fails
+    (``false``), so its job starts no call: the refinement's run as launch
+    leaves it, its force constants taken over from `freq`'s run.  The
+    test's own shell's environment is kept out of the run script
+    (`support.road.SHELL_CARRIED`)."""
+    from conftest import write_machine_record
+    from support.road import SHELL_CARRIED, ladder_edited
 
-    def finished_by_hand(copy):
-        fc = run_of(copy.call("refine", FC))
-        bundle = next(copy.attempt("refine").rglob(VIBRATION_BUNDLE))
-        copy.said["finish"] = subprocess.run(
-            [str(env_bin("molbuilder-siesta") / "python"), str(bundle),
-             "finish", fc.deck.name, fc.stdout.name],
-            cwd=fc.folder, capture_output=True, text=True, timeout=300)
-    copy = copy_of(refined, "refined-finished-by-hand", finished_by_hand)
-    said = copy.said["finish"]
-    assert said.returncode == 0, said.stdout + said.stderr
-    fc = run_of(copy.call("refine", FC))
-    by_hand = parse_spectra_json(str(fc.folder / compose(fc.label,
-                                                         ROLE_SPECTRA)))
-    own = parse_spectra_json(on_label_at(copy.attempt("refine"),
-                                         ROLE_SPECTRA))
-    assert by_hand.config["stage"] == own.config["stage"] == "refine", (
-        by_hand.config["stage"], own.config["stage"])
-    assert by_hand.methods_text == own.methods_text, (by_hand.methods_text,
-                                                      own.methods_text)
+    def alter(copy: RealRun) -> None:
+        with road_at(copy.tree.parent, tmp_path_factory), \
+                pytest.MonkeyPatch.context() as mp:
+            for var in SHELL_CARRIED:
+                mp.delenv(var, raising=False)
+            write_machine_record(env_init={"activation": "false",
+                                           "preamble": "true"})
+            assert ladder_edited({"added": [{"name": "refine",
+                                             "overrides": REFINE}]},
+                                 copy.bundle)
+            prepped(copy, "prep refine", stages=("refine",))
+            typed(copy, "launch refine", "launch", "task", "--stage",
+                  "refine", "--mode", "direct", "--foreground", "--yes")
+    return copy_of(real_co2_vibration, "refine-sent", alter)
+
+
+def test_a_launched_refinement_holds_its_result_before_its_job_starts(
+        refine_sent):
+    """A run launch fills with its force constants taken over must hold its
+    result before its job starts, or its stage's folder opens nothing while
+    the job waits in a queue (`engines/vibration-siesta-run.md` § 8;
+    `execution/job-system.md` § 6.0, step 4).  The refinement launched on a
+    machine whose activation fails (:func:`refine_sent`), no call of it
+    started: its run's root holds its result, read with its own `vibration`
+    block (`engines/vibration-raman.md` § 6.2) -- stage `refine` -- its
+    frequencies whole, its Raman *empty*, and its Methods saying Raman was
+    asked and its calls are not planned yet, never that none ran.  THE
+    SILENT FAILURE: a launched refinement whose folder opens nothing until
+    its job starts, or whose result says no optical calculation ran."""
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.runfiles import ROLE_SPECTRA
+    from molbuilder.runpoints import index_at
+    from molbuilder.runs import on_label_at
+    from molbuilder.sidecars.spectra import parse_spectra_json
+    from molbuilder.spectra.results import PHASE_COMPLETE, PHASE_EMPTY
+    run = refine_sent.attempt("refine")
+    index = index_at(run, open_calculation(refine_sent.bundle).home(
+        "refine").names)
+    # THE PREMISE: no call of the refinement started.
+    assert not any(p.get("started") for p in index["points"]), index
+    written = on_label_at(run, ROLE_SPECTRA)
+    assert written is not None, (sorted(p.name for p in run.iterdir()),
+                                 refine_sent.said["launch refine"].output)
+    result = parse_spectra_json(written)
+    assert result.config["stage"] == "refine", result.config
+    assert (result.phase_frequencies, result.phase_raman) == (
+        PHASE_COMPLETE, PHASE_EMPTY), result
+    assert ("Raman strengths were asked; the run's optical calls are not "
+            "planned yet.") in result.methods_text, result.methods_text
+    assert "no optical calculation ran" not in result.methods_text, \
+        result.methods_text
+
 
 def test_the_calculation_is_read_across_its_stages_from_the_finest_cutoff(
         refined, tmp_path):

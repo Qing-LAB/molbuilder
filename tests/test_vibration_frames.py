@@ -1896,8 +1896,9 @@ def test_a_run_that_holds_no_result_is_refused_naming_it_and_its_state(
     -- is refused by every road to it, the
     stage's folder, the calculation's and its own, naming that run and its
     state as the status door reads it, never another run's result read in
-    its place; the first run, named, still reads.  THE SILENT FAILURE: a
-    refusal that names no run and says its finish writes the result where
+    its place; the first run, named, still reads -- its pending state's own
+    way on said, its next launch filling it anew.  THE SILENT FAILURE: a
+    refusal that names no run and says its job writes the result where
     the run has ended and never will, or a stage's older run read unsaid."""
     import re
     import shutil
@@ -1914,7 +1915,7 @@ def test_a_run_that_holds_no_result_is_refused_naming_it_and_its_state(
                 "CO2/01_freq/run-1 holds no vibration result yet "
                 "(CO2.spectra.json): its state is pending (")) as refused:
             vibration(path)
-        assert str(refused.value).endswith("-- its finish writes it")
+        assert str(refused.value).endswith("its next launch fills it anew)")
     assert vibration(stage / "run-0").said == ()
 
 

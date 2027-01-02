@@ -306,11 +306,15 @@
      * THE ONE READING OF A FOLDER'S ANSWER (`/api/results/dir`, results.md
      * § 0.2): what the menu lists -- the file the folder opens outside
      * itself first, a transmission run's report (§ 2) or a run of points'
-     * point at work's file (§ 3a), then the folder's own result files --
-     * the file it opens (its `openable`; at a run of points' root, the
-     * view's `points.opens`), where that first file lies, the point the
-     * report opens at, the run of points' view where the folder IS one's
-     * root, and every file with what it is (§ 3b).  The picker's scan and
+     * point at work's file (§ 3a), a stage's folder its newest run's result
+     * (§ 0.1) -- then the folder's own result files -- the file it opens
+     * (its `openable`; at a run of points' root, the view's `points.opens`;
+     * at a stage's folder, the view's `stage.opens`), where that first file
+     * lies, the point the report opens at, the run of points' view at its
+     * root and its stage's folder, the record the Run panel shows (a stage's
+     * folder, its newest run's, § 3a), why a stage's folder opens nothing
+     * (its pair's `no_result`, § 2.4), and every file with what it is
+     * (§ 3b).  The picker's scan and
      * a run picked off the ladder (`results/viewer.js` `_pickRun`, § 2.4)
      * read an answer through it alike.
      *
@@ -323,10 +327,16 @@
             pickResult);
         const pts = b.points || null;
         const ofPoints = !!(pts && b.place && b.place.of_points);
-        const opens = (ofPoints ? pts.opens : b.openable) || null;
+        // A STAGE'S FOLDER opens its newest run's result, that file's row
+        // (§ 0.1) -- never a file of its own.
+        const stg = b.stage || null;
+        const opens = (ofPoints ? pts.opens
+                       : stg ? (stg.opens ? stg.opens.path : null)
+                       : b.openable) || null;
         const atWork = ofPoints && pts.at_work && pts.at_work.opens
             && pts.at_work.opens.path === opens ? pts.at_work.opens : null;
-        const leadRow = b.report || atWork;
+        const atStage = stg && stg.opens ? stg.opens : null;
+        const leadRow = b.report || atWork || atStage;
         const lead = leadRow
             ? filterToResultFiles([leadRow], b, pickResult) : [];
         return {
@@ -336,15 +346,25 @@
             opens: opens,
             leadPath: lead.length ? lead[0].path : "",
             leadRow: lead.length ? leadRow : null,
-            leadLies: !lead.length ? "" : b.report ? "report" : "at_work",
+            leadLies: !lead.length ? ""
+                : b.report || (stg && stg.opens_report) ? "report"
+                : atWork ? "at_work" : "stage",
             // THE POINT THE REPORT OPENS AT: the folder's own (a
             // transmission point's), else, at a run of points' root, its
-            // point at work's (§ 0.1).
+            // point at work's; at a stage's folder, its newest run's
+            // (§ 0.1).
             point: b.report
                 ? (b.point || (ofPoints && pts.at_work ? pts.at_work.point
                                                        : null))
-                : null,
-            points: ofPoints ? pts : null,
+                : (stg ? stg.opens_at : null) || null,
+            // THE RUN OF POINTS the panel names its point at work by: the
+            // folder's own, else a stage's folder's newest run's (§ 3a).
+            points: ofPoints ? pts : (stg ? stg.points : null) || null,
+            // THE RUN THE PANEL SHOWS: the folder's own, else a stage's
+            // folder's newest run's (§ 3a).
+            record: b.record || (stg ? stg.record : null) || null,
+            // WHY A STAGE'S FOLDER OPENS NOTHING, its pair's sentence (§ 2.4).
+            noResult: stg && !stg.opens ? (stg.no_result || null) : null,
             files: (b.files || []).concat(lead.length ? [leadRow] : []),
         };
     }
@@ -526,13 +546,15 @@
         let lastFiles       = [];     // every file, with what it is, the
                                       // lead's row with them (§ 3b)
         //: THE FILE THE FOLDER OPENS OUTSIDE ITSELF, listed first -- a
-        //: transmission run's report (§ 2), or a run of points' point at
-        //: work's file (§ 3a) -- its path, and where it lies by the
-        //: answer: "report" or "at_work".
+        //: transmission run's report (§ 2), a run of points' point at
+        //: work's file (§ 3a), or a stage's newest run's result (§ 0.1) --
+        //: its path, and where it lies by the answer: "report", "at_work"
+        //: or "stage".
         let lastLead        = "";
         let lastLeadLies    = "";
         let lastPoint       = null;   // the point the folder opens a report at
         let lastPoints      = null;   // the run of points' view (§ 3a)
+        let lastNoResult    = null;   // why a stage's folder opens nothing
         let lastRunDir      = "";     // the folder the menu's paths are in
         let cachedResults   = [];  // last successful scan -- flat, newest first
         let cachedGroups    = [];  // same data bucketed via groupResultFiles;
@@ -589,7 +611,8 @@
             metaEl.classList.remove("is-busy");
             /* THE FILE THE FOLDER OPENS OUTSIDE ITSELF -- a transmission
              * run's report (results.md § 2), a run of points' point at
-             * work's file (§ 3a) -- is not one of the folder's files: the
+             * work's file (§ 3a), a stage's newest run's result (§ 0.1) --
+             * is not one of the folder's files: the
              * "N of M" counts the folder's own, and it says only its age. */
             if (file && file === lastLead) {
                 const hit = cachedResults.find(r => r.path === file);
@@ -664,6 +687,7 @@
             lastLeadLies = "";
             lastPoint = null;
             lastPoints = null;
+            lastNoResult = null;
             lastRunDir = "";
             if (!dir) {
                 // No directory selected (sidebar cleared).  Show
@@ -737,7 +761,7 @@
                      * with the file it opens outside itself listed FIRST,
                      * under its own heading; what it opens; the point the
                      * report opens at; the run of points' view at its root
-                     * alone (§ 3a). */
+                     * and at its stage's folder (§ 3a). */
                     const a = readAnswer(body, inspReg.pickResult);
                     const results = a.results;
                     const opens = a.opens;
@@ -745,9 +769,10 @@
                     lastLeadLies = a.leadLies;
                     lastPoint = a.point;
                     lastPoints = a.points;
+                    lastNoResult = a.noResult;
                     lastPlace = body.place || null;
                     lastLadder = body.ladder || null;
-                    lastRecord = body.record || null;
+                    lastRecord = a.record;
                     lastNotifyOff = body.notify_off ?? null;
                     lastFiles = a.files;
                     cachedResults = results;
@@ -797,7 +822,13 @@
                      * through it, so the next branch cannot forget. */
                     if (metaEl) metaEl.classList.remove("is-busy");
                     if (chosen === null) {
-                        if (results.length === 0) {
+                        if (a.noResult) {
+                            /* A STAGE'S FOLDER WHOSE NEWEST RUN HOLDS NO
+                             * RESULT: its pair's sentence, why and the way
+                             * on, is the card's note (§ 0.1, § 2.4). */
+                            _populatePlaceholder(selEl,
+                                "(its newest run holds no result)");
+                        } else if (results.length === 0) {
                             _populatePlaceholder(selEl,
                                 "(no result file in this folder)");
                         } else {
@@ -865,7 +896,8 @@
         function _mirrorToSidebar(path) {
             if (_divergedFromSidebar()) return true;
             // A FILE OUTSIDE THE FOLDER -- the report a transmission run's
-            // folder opens (§ 2), a point at work's file (§ 3a) -- has no
+            // folder opens (§ 2), a point at work's file (§ 3a), a stage's
+            // newest run's result (§ 0.1) -- has no
             // row in it to highlight: only one of the folder's own files,
             // by the answer (`_liesOf`), is mirrored.
             if (_liesOf(path) !== "folder") return true;
@@ -1031,20 +1063,22 @@
                      * because this is said out loud. */
                     /* `record` rides along for the Run panel (§ 3a), which
                      * listens to this event and nothing else: the run the
-                     * folder's files came from, or null for a container or a
-                     * folder with no run in it -- and `points`, a run of
-                     * points' view, at its root alone; `notify_off`, its
+                     * folder's files came from -- a stage's folder, its
+                     * newest run -- or null for a folder with no run in it
+                     * -- and `points`, a run of points' view, at its root
+                     * and at its stage's folder; `notify_off`, its
                      * messages' switch, and `run_dir`, the folder the answer
                      * was read for, which the switch is sent for.
                      * `files` -- EVERY file of
                      * the folder, each with what it is (`about`), and the
-                     * file the menu lists first beside them, the report or
-                     * the point at work's -- rides for the file card
+                     * file the menu lists first beside them, the report, the
+                     * point at work's or the stage's newest run's -- rides for the file card
                      * (§ 3b), which explains a file the menu does not list
                      * as readily as one it does. */
                     /* `point` rides with the report the folder opens -- a
                      * transmission run's, at its point, or at a run of
-                     * points' root at its point at work's (§ 0.1, § 2):
+                     * points' root or its stage's folder at its point at
+                     * work's (§ 0.1, § 2):
                      * the viewer selects it, as the ladder row's *open*
                      * does. */
                     { detail: { file: file || "", meta: _metaFor(file),
@@ -1057,6 +1091,7 @@
                                 notify_off: lastNotifyOff,
                                 run_dir: lastRunDir,
                                 files: lastFiles,
+                                no_result: lastNoResult,
                                 dir: boundDir,
                                 diverged: _divergedFromSidebar(),
                                 rescan: !!rescan,

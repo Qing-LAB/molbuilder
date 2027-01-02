@@ -19,6 +19,7 @@ from __future__ import annotations
 import pytest
 
 from support.sidebar import WAIT_MS, history_shown, walk_to
+from support.tooling import expect, PageTimeout
 
 pytestmark = pytest.mark.e2e
 
@@ -33,9 +34,6 @@ def test_the_graph_draws_a_dot_for_each_saved_state(page, app_per_test,
     bar's toggle, both states listed, the Graph tab clicked: the graph is an
     svg with one dot per state, each by the state's id, no *Graph viewer
     unavailable*, and no error on the page."""
-    from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
-    from playwright.sync_api import expect
-
     from molbuilder.checkpoint import Repo
     from support.road import ladder_edited
 
@@ -68,7 +66,7 @@ def test_the_graph_draws_a_dot_for_each_saved_state(page, app_per_test,
             "() => !!document.querySelector('#ps-checkpoint-graph svg circle')"
             "      || !document.getElementById('ps-checkpoint-advisory')"
             "             .hidden", timeout=WAIT_MS)
-    except PlaywrightTimeoutError:
+    except PageTimeout:
         pass
     assert errors == [], errors
     said = advisory.inner_text() if advisory.is_visible() else ""

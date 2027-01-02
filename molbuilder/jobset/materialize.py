@@ -360,7 +360,8 @@ def bring_files(calc, job, src_dir, run, plan, *,
     from .planned import bring
     # WHAT TRAVELS BESIDE THE DECK, as its prep listed it (`Job.beside_deck`:
     # the bundles, a charged SIESTA deck's post-run script, the run script,
-    # the header, a call's coordinates file, then the job's finish) -- a
+    # the header, a call's coordinates file, then the bundle of its kind's
+    # steps) -- a
     # folder holding none of one brings none.  A job an older molbuilder
     # prepared states none, and launch refuses it before a run is opened
     # (`submit`, `Job.older_prep_words`).
@@ -411,6 +412,7 @@ def open_sweep_run(calc, stage_name: str, *, plan) -> SweepRun:
     container.  What the
     points take from upstream is the caller's (launch's gather), and what
     each starts from the walk's."""
+    from .planned import bring
     from .points import points_of
     jobset, base, task = calc.jobset, Path(calc.base), calc.task
     job = jobset.job(stage_name)
@@ -455,6 +457,7 @@ def open_sweep_run(calc, stage_name: str, *, plan) -> SweepRun:
     # § 2a.11): the rung declares it (`Job.scratch_dir`).
     if job.scratch_dir:
         open_scratch(base, place.scratch(job.scratch_dir), plan)
+    bring(plan, [runfiles.PLUGINS_FILE], into=run, from_dir=stage_dir)
     return SweepRun(stage=stage_name, dir=run, points=points, fresh=fresh)
 
 
@@ -797,7 +800,7 @@ def prepare_attempt(calc, stage_name: str, *,
                            detail=detail)
         if continue_from and not cold else [])
 
-    from .planned import Plan
+    from .planned import Plan, bring
     own = plan is None
     plan = Plan() if own else plan
     stage_dir = job_folder(calc, job)
@@ -827,6 +830,7 @@ def prepare_attempt(calc, stage_name: str, *,
                      .scratch(job.scratch_dir), plan)
 
     brought = bring_files(calc, job, stage_dir, attempt, plan)
+    bring(plan, [runfiles.PLUGINS_FILE], into=attempt, from_dir=stage_dir)
 
     # WHAT IT CONTINUES FROM, ONE HAND-OVER (`job-system.md` § 5.4): the
     # files the run holds of what the stage takes, and the record of the
@@ -939,7 +943,117 @@ def _source_job(jobset: JobSet, dir_of: Dict[str, str], continue_from):
     return None
 
 
+@dataclass(frozen=True)
+class Consolidated:
+    """ONE RUN'S ANSWER TO `consolidate` (:func:`consolidate`): its stage,
+    its run's folder (``None`` for a stage with no run yet); the write's
+    failure in its plugin's words (``failed``); each of its files that did
+    not read, said (``unread``: `run_plugins.trouble_said`), its result
+    written without them; the job that kept the verb
+    from it, said (``kept``); and, for a run the verb named, its
+    `continuation.RunResult` as it is shown after, which the stage's line is
+    composed from (`runstatus.stage_line`)."""
+    stage: str
+    run: Optional[Path]
+    failed: Optional[str] = None
+    unread: Tuple[str, ...] = ()
+    kept: Optional[str] = None
+    got: object = None
+
+
+def consolidate(calc, stage: Optional[str] = None, *, force: bool = False,
+                filled: Optional[List[Path]] = None
+                ) -> Tuple[Consolidated, ...]:
+    """A RUN'S RESULT AND SUMMARY BROUGHT IN LINE WITH ITS OWN FILES, by its
+    plugins (`execution/monitor-plugins.md` § 2, § 6;
+    `execution/job-system.md` § 5.3) -- the one entry for its callers,
+    ``calc`` the calculation as the verb opened it (A16); one answer per
+    run.  **For a person** -- `jobset consolidate` and the Results tab's
+    *Rebuild* -- ``stage``'s newest run, or with no stage every stage's in
+    turn: the event ``asked``, each handed its run's calls, read from their
+    own files.  A run whose lock names a job still going, or one this machine
+    cannot ask about, is left as it is and the job named, unless ``force``;
+    a pending run, or a stage with no run, is left too; one that does not
+    read is its answer's ``failed``, in its reader's words.  **For launch** --
+    ``filled``, the runs it filled, once its plan is carried out
+    (`execution/job-system.md` § 6.0, step 4) -- the event ``filled``.  A
+    plugin's failure is its answer's ``failed``, never raised."""
+    from .. import run_plugins
+    from ..joblist import going_of
+    from ..kind_table import plugins_of
+    from ..parse.dirs.job import LIVE_STATES
+    from ..runs import openable
+    entries = plugins_of(str(calc.task.calculation), str(calc.task.engine))
+
+    def rebuilt(run: Path, event: str, handed=None) -> dict:
+        try:
+            done = run_plugins.raise_event(run, event, entries=entries,
+                                           handed=handed)
+        except (OSError, ValueError) as exc:
+            return {"failed": str(exc)}
+        said = [o.words for o in done if not o.ok]
+        unread = tuple(run_plugins.trouble_said(t) for o in done
+                       if o.ok for t in o.troubles)
+        if not said and unread and openable(run)[0] is None:
+            # NO RESULT, AND A FILE IT IS WRITTEN FROM NOT READ.
+            said, unread = list(unread), ()
+        return {"failed": "; ".join(said) or None, "unread": unread}
+
+    if filled is not None:
+        from ..calcdirs import where
+        from ..identity import stage_name
+        return tuple(Consolidated(
+            stage=str(stage_name(where(Path(run)).stage)), run=Path(run),
+            **rebuilt(Path(run), run_plugins.FILLED))
+            for run in filled)
+    from .continuation import stage_result, stage_shown
+    answers = []
+    for name in ([stage] if stage is not None
+                 else [s.name for s in calc.task.stages]):
+        got = stage_result(calc, name)
+        if got.run is None or got.state in ("pending", "unreadable"):
+            answers.append(Consolidated(
+                name, got.run, got=got,
+                failed=got.detail if got.state == "unreadable" else None))
+            continue
+        run = Path(got.run)
+        keeps = None if force else run_plugins.keeper(run)
+        if keeps is not None:
+            going, job, _said = going_of(calc.base, run)
+            if job is None and got.state in LIVE_STATES:
+                # LAUNCHED FROM ANOTHER MACHINE, and its folder reads live:
+                # no job here to ask.
+                going = None
+            if going is not False:
+                answers.append(Consolidated(name, run, got=got,
+                                            kept=_kept_said(
+                                                calc, name, keeps, going, job)))
+                continue
+        made = rebuilt(run, run_plugins.ASKED, None if got.reading is None
+                       else {"rows": got.reading.rows})
+        answers.append(Consolidated(name, run, **made,
+                                    got=stage_shown(calc, name)))
+    return tuple(answers)
+
+
+def _kept_said(calc, stage: str, keeps, going, job) -> str:
+    """THE JOB THAT KEEPS A RUN'S SUMMARY, said to a person who asked for it
+    rebuilt (`execution/monitor-plugins.md` § 6), by the id `molbuilder jobs`
+    lists it under (``job``), or the lock's own where this machine holds
+    none: that it is still ``going``,
+    or cannot be asked about from here, and the line that rebuilds all the
+    same."""
+    from .commands import command
+    return (f"job {job.id if job is not None else keeps['job']} on {keeps['machine']} "
+            + ("is still going" if going else
+               "cannot be asked about from this machine")
+            + " and keeps this run's result itself -- to rebuild it all the "
+              "same: " + command("consolidate", base=calc.base,
+                                 flags=("--stage", stage, "--force")))
+
+
 __all__ = [
+    "Consolidated", "consolidate",
     "Attempt", "CONTINUED", "GATHERED", "HandOver", "hand_over",
     "write_deck_line", "gather_into", "take_over",
     "bench_owner", "bench_stage_of", "scratch_in", "ScratchFile",

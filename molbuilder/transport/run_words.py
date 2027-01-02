@@ -1,5 +1,6 @@
-"""A TRANSPORT RUN OF POINTS' WORDS -- its count and what a round's
-milestone says of each frame's point (`engines/transport.md` § 2a.11;
+"""A TRANSPORT RUN'S WORDS -- a run of points' count, what a round's
+milestone says of each frame's point, and the facts of a run of
+one's result (`engines/transport.md` § 2a.11; `web/results.md` § 2.4;
 `execution/runs-of-points.md` § 2.1, § 4.6, § 4.7; `run-reports.md`
 § 2.9).
 
@@ -12,7 +13,8 @@ ROLE    the kind table's ``count`` and ``outcome`` parts of a transport
         (`runpoints.rows_of`) or `status`'s (`continuation.point_rows`), one
         shape; :func:`round_outcome` -- a device round's NEGF iterations per
         frame, a transmission round's G/G0 at E_F per frame and the frames'
-        average -- read from each point's own files.  The index, its
+        average -- read from each point's own files; and its
+        ``result_facts``, :func:`result_facts`.  The index, its
         stamps and its rules are every run of points' (`runpoints`).
 USED-BY the kind table (`transport.on.siesta.points`), through
         `runpoints.part` beside the job and `kind_table.part` here;
@@ -105,6 +107,17 @@ def _state_words(row, rows) -> Optional[str]:
         return (f"{NOT_RUN} -- "
                 f"{row.get('not_run') or why_not_run(rows, row['rel'])}")
     return f"{state_word(row)} -- {row['why'] or row['state']}"
+
+
+def result_facts(run, names, reading) -> Optional[Dict[str, Any]]:
+    """A RUN OF ONE'S RESULT'S FACTS -- the pair's ``result_facts`` part (the
+    kind table; `execution/monitor-plugins.md` § 5): how many steps its SCF
+    took, as the monitor reads its output (``reading``) -- ``None`` before
+    the first one, and for a run with no SCF of its own: a run of points, a
+    transmission.  Which stages say it is the line's
+    (`transport.ladder_line`)."""
+    n = reading().n_iters
+    return {"scf_steps": int(n)} if n else None
 
 
 class _ScfSays:
@@ -274,4 +287,4 @@ TRAVELS_WITH = ("molbuilder.calcdirs",
                 "molbuilder.parse.engines.siesta_reader",
                 "molbuilder.parse.engines.tbtrans")
 
-__all__ = ["count_words", "round_outcome", "point_fact"]
+__all__ = ["count_words", "round_outcome", "point_fact", "result_facts"]

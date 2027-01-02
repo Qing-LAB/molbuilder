@@ -16,6 +16,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from support.tooling import expect
+
 #: The bound a browser test waits by for the page to answer an act -- a
 #: page drawn, a file listed, a load landed -- named, never a number of the
 #: test's own: every door of `support` that waits for the page to answer
@@ -36,7 +38,6 @@ def walk_to(page, target, *, use: bool = False) -> None:
     breadcrumb to the nearest folder on ``target``'s way, then down its rows,
     one click a level.  ``target`` lies under the projects root the page
     lists."""
-    from playwright.sync_api import expect
     target = Path(target).resolve()
     here = page.locator(".ps-crumb.is-current")
     here.wait_for(timeout=WAIT_MS)

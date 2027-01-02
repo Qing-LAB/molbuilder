@@ -5,9 +5,9 @@ MODULE  spectra.vibrational_analysis (L2; numpy, the standard library and its
 ROLE    the harmonic analysis's RESULT: a second-derivative block over the free
         atoms, the masses and the geometry with its held set and frame ->
         :class:`~molbuilder.spectra.results.SpectraResults`
-USED-BY spectra/siesta_vibration.py (the SIESTA job's finish: its record step
-        after the force-constant call, ``finish-run`` and the finish by
-        hand); its remedy, :func:`nonstationary_remedy`, by prep's settings
+USED-BY spectra/siesta_vibration.py (the run's plugin `spectrum`, once its
+        force constants are in hand);
+        its remedy, :func:`nonstationary_remedy`, by prep's settings
         check (`validation/sidecar.py`) and the PySCF deck's gradient check
         (`pyscf/vibration_deck.py`)
 TRAVELS in ``mb_vibration.pyz`` beside each call of a SIESTA vibration
@@ -250,7 +250,8 @@ def nonstationary_remedy(relaxation_stage: Optional[str],
                          stage: Optional[str] = None) -> str:
     """THE remedy for a reference geometry that is not a stationary point
     (`engines/vibration.md` § 2.2, § 5.5, § 5.8) — one text, written by
-    `prep`, by the SIESTA finish into the result, and by the PySCF deck's
+    `prep`, by the SIESTA run's result writer into the result, and by the
+    PySCF deck's
     gradient check, so the three cannot advise differently for one fact.
 
     ``relaxation_stage`` is the stage whose run relaxed the geometry, or
@@ -270,7 +271,7 @@ def nonstationary_remedy(relaxation_stage: Optional[str],
         # (`identity.launch_as_typed`): this remedy is written into a result
         # and read wherever it was copied, so it names no folder (W52).  The
         # words are `identity`'s, imported the module's two ways: this runs
-        # beside the job too, in the finish's `_stationarity`.
+        # beside the job too, in the run's analysis's `_stationarity`.
         s = str(relaxation_stage)
         if stage and stage != s:
             # TAKEN OVER from `s` (a displacement sweep's later stage,

@@ -161,7 +161,7 @@ def ending_stated(rec):
     written before its run's state was stated (:func:`ending_unstated`)
     with that ending as its ``file_ending``, the run's state not stated;
     any other record as it is.  What a writer carrying such a record into a
-    file of today writes (`siesta_vibration`'s finish, a `relax` call taken
+    file of today writes (`siesta_vibration`'s result writer, a `relax` call taken
     over from an older run's index: `execution/job-contracts.md` § 6.1b,
     *Writing stays strict*), as :func:`ending_unstated_row` reads one."""
     if not ending_unstated(rec):
@@ -485,7 +485,7 @@ def relaxation_judged_force(rec: Mapping[str, Any]) -> Optional[float]:
     § 2.2; `model/parse.md` § 5b.1): the largest on the atoms it moved
     (``max_force_free_ev_ang``) where the record says, else on every atom
     (``max_force_ev_ang``) -- the rule :func:`relaxation_of_output` judges
-    ``converged`` by, asked of its record by the finish's words and the
+    ``converged`` by, asked of its record by the relaxation's outcome words and the
     settings gate alike.  Named for the record it reads: a force table at a
     vibration's geometry is judged by `spectra.results.judged_force`."""
     free = rec.get("max_force_free_ev_ang")

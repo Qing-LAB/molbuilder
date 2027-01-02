@@ -8,14 +8,14 @@ not carry), § 5.3 (a rung that relaxes takes a step; a value refused draws
 that refusal alone) and § 5.4 (the setting door);
 ``docs/engines/stages.md`` § 4 R3 (the ladder check reads ``tightens`` on
 every engine and compares rungs of one role); ``docs/engines/vibration.md``
-§ 5.2a and § 5.5 (each stage's settings are its role's; the finish judges by
+§ 5.2a and § 5.5 (each stage's settings are its role's; the result writer judges by
 the relaxation rung's own criterion); ``docs/web/task-setup.md`` § 5 and § 9;
 ``docs/plans/plan.md`` § 5w K4.
 
 PREVENTS, each read in the code before 2026-09-30 (the M11 review):
 
 * a vibration's force-constant rung offered, and carrying, the relaxation's
-  settings, its copy of ``relax_force_tol`` becoming the finish's criterion
+  settings, its copy of ``relax_force_tol`` becoming the result writer's criterion
   -- a preset that relaxed at 0.05 eV/A judged at 0.01 (SS-C6);
 * an override of an item the kind does not carry, inert and said nowhere
   (the K3 review);

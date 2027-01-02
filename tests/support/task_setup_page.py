@@ -25,6 +25,7 @@ import json
 
 from support.node_esm import LIB, STATIC
 from support.sidebar import WAIT_MS
+from support.tooling import expect
 
 #: The page's one editor (`task-setup.md` § 9a): a document per record, the
 #: tab chosen showing its own.
@@ -96,7 +97,6 @@ def picked_by_the_page(page) -> None:
     """The machine card showing :data:`THIS_MACHINE` chosen by the page
     itself: the one machine listed, so no choice is required (`task-setup.md`
     § 6.4) -- asserted, never clicked in the page's place."""
-    from playwright.sync_api import expect
     expect(machine(page)).to_have_attribute("aria-pressed", "true",
                                             timeout=WAIT_MS)
 

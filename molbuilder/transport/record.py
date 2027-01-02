@@ -1096,7 +1096,7 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
     # § 6.1; `runstatus.unreadable_status`).
     from ..jobset.runstatus import jobset_status, unreadable_status
     try:
-        status = jobset_status(calc)
+        status = jobset_status(calc, from_files=True)
     except FileRefused as exc:
         status = unreadable_status(calc, str(exc))
     stages = _stage_facts(calc, status=status)

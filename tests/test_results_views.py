@@ -171,3 +171,84 @@ def test_a_runs_messages_switch_is_read_and_set_through_the_results_routes(
     assert not (run / "notify-off").exists()
     assert answer(bundle.resolve()).get("notify_off", "absent") is None
     assert switch(bundle.resolve(), True).status_code == 400
+
+
+@pytest.mark.parametrize("newest", ["holds-its-result", "holds-none-yet",
+                                    "finished-its-result-not-written"])
+def test_a_stages_folder_opens_its_newest_runs_result(tmp_path, monkeypatch,
+                                                      newest):
+    """A stage's folder must open its newest run's result, never an older
+    run's, or the person reads an older run as the stage's current result
+    (`web/results.md` § 0.1, § 2.4; `model/parse.md` § 5.2).  The carried
+    CO₂ (`support.real_runs.carried`), its stage's folder answered through
+    the route and read as the page reads it: its one run holds its result,
+    which the folder opens, that file's row, path whole; then a second run
+    opened beside it by a launch whose send was refused -- its folder's own
+    record alone, as `test_vibration_frames.py` keeps it -- which holds
+    none: the folder opens nothing and says why in its pair's sentence,
+    naming that run.  And its one run with its two result files gone, as a
+    write that failed leaves it: still *finished*, its sentence naming
+    `jobset consolidate` (`execution/monitor-plugins.md` § 4, rule 5)."""
+    import shutil
+    from support.real_runs import carried
+    from support.road import road_tree, served
+    calc = carried(road_tree(tmp_path, monkeypatch), "CO2").resolve()
+    stage = calc / "01_freq"
+    if newest == "holds-none-yet":
+        (stage / "run-1").mkdir()
+        shutil.copy(stage / "run-0" / "calcdir.json",
+                    stage / "run-1" / "calcdir.json")
+    elif newest == "finished-its-result-not-written":
+        for name in ("CO2.spectra.json", "CO2.spectra.nc"):
+            (stage / "run-0" / name).unlink()
+    body = served().get("/api/results/dir?path=" + str(stage)).get_json()
+    assert body["ok"] is True, body
+    page, view = _page_reading(body), body.get("stage") or {}
+    if newest == "holds-its-result":
+        result = str(stage / "run-0" / "CO2.spectra.json")
+        assert page["opens"] == result, page
+        assert (view["run"], view["opens"]["path"], view["no_result"]) == (
+            str(stage / "run-0"), result, None), view
+        return
+    assert page["opens"] is None, page
+    if newest == "finished-its-result-not-written":
+        assert (view["run"], view["opens"], view["state"]) == (
+            str(stage / "run-0"), None, "finished"), view
+        assert "jobset consolidate --stage freq" in view["no_result"], view
+        return
+    assert (view.get("run"), view.get("opens")) == (
+        str(stage / "run-1"), None), view
+    assert view["no_result"].startswith(
+        "CO2/01_freq/run-1 holds no vibration result yet"), view
+
+
+@pytest.mark.parametrize("ask", ["the stage's folder", "the run's folder",
+                                 "its Raman at a laser"])
+def test_showing_a_run_opens_no_finished_points_folder(
+        tmp_path, monkeypatch, web_client, ask):
+    """A view that opens every call's folder makes a long run slower to open
+    with each call it finishes (`execution/monitor-plugins.md` § 7).  The
+    carried CO2, its 9 optical calls done: its stage's folder and its run's
+    as the Results tab asks for them, and its result's Raman at 633 nm as
+    the Spectra page does, each naming the run as it is and opening two of
+    its points' folders at most.  *Break:* `continuation.points_shown`
+    reading the points as an act does."""
+    from support.pages import points_opened, spectra_answered
+    from support.real_runs import carried
+    from support.road import road_tree
+    calc = carried(road_tree(tmp_path, monkeypatch), "CO2").resolve()
+    run = calc / "01_freq" / "run-0"
+
+    def answered():
+        if ask == "its Raman at a laser":
+            return spectra_answered(
+                web_client, monkeypatch, run / "CO2.spectra.json",
+                raman={"laser_nm": 633})["run"]
+        got = web_client.get("/api/results/dir", query_string={
+            "path": str(run if ask == "the run's folder" else run.parent)})
+        return got.get_json()["points" if ask == "the run's folder"
+                              else "stage"]
+    opened, said = points_opened(run, answered)
+    assert said["state"] == "finished", said
+    assert "optical 9 of 9 done" in said["detail"], said
+    assert len(opened) <= 2, opened

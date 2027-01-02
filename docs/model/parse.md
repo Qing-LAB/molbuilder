@@ -502,8 +502,8 @@ result dir without any sign of additional information is simply not the
 right way to do it. the user would have to work with his own parser or read
 the raw record")*: **a run's doors** — `vibration`, `infrared_view`,
 `raman_view`, `outermost_move` and the frame-set doors — read a result in
-its run, a run's folder or a result file at its root or in a folder below
-it, and refuse a result file in no run by name, the way on said
+its run, a run's folder or a result file at its root, and refuse any other
+result file, in no run, by name, the way on said
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1,
 `vibration_frames.result_in_its_run`), and `export` takes a run by a folder
 or a file of its calculation, a path in no calculation refused
@@ -805,6 +805,7 @@ and none names one of its own; a PySCF run's rows state no phase, its one SCF.
 | `dDmax` · `dHmax` · `dq` | the latest row's residuals, `dq` in the NEGF phase | — |
 | `residuals` | {`dDmax`, `dHmax`, `dQ`: (value, tolerance, unit)}, each beside the tolerance its phase states | {`dE`, \|g\|, `ddm`: (value, tolerance, unit)}: dE and \|g\| beside PySCF's tolerances, in eV like the values; `ddm` has none |
 | `step` · `step_kind` · `steps_done` · `step_moves` | from `Begin <kind> = N`: step N begins once N are done; whether that kind is a geometry move, by the grammar's `MOVES_GEOMETRY` — an optimizer's `opt. move` is; a force-constant displacement is not, nor an MD step, which no kind of molbuilder's runs ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.2) | the block's index · — · the finished blocks, the preview excluded · `True`: every block is a geometry step (`molwatch_grammar.STEPS_MOVE_GEOMETRY`) |
+| `relaxed` | a relaxation's outcome once it prints the geometry it ends on: `True` converged (`Relaxed`), `False` out of steps (`Final (unrelaxed)`) | — |
 | `max_force` · `max_force_all` | the latest step's — the one in flight once it has printed them, else the last that did, its stress with them — largest force component on the free atoms — those the run does not hold — SIESTA's `Max … constrained` — and over every atom, its plain `Max`; SIESTA prints both after every step's forces (`write_subs.F`), the two the same when nothing is held | the last step's · — |
 | `forces_not_computed` | a TranSIESTA run that says it computes no forces (`ALL FORCES AFTER TRANSIESTA HAS RUN ARE WRONG`, below): the sentence every surface says in their place — and then no `max_force`, `max_force_all` or `stress_voigt_kbar`, nor any step's forces | — |
 | `stress_voigt_kbar` | the latest step's stress tensor as SIESTA prints it — `Stress tensor Voigt[x,y,z,yz,xz,xy] (kbar)`, six numbers in that order | — |
@@ -1000,7 +1001,8 @@ is read with beside it are floor 6's (`views_of`,
 | **a calculation's root** | no state, no record | its ladder — its stages, each stage's every run | what its kind's record says its root opens — a transport calculation's description, through which its report is opened; else a result at the root, where one is |
 | **a run of points' root** — a stage's run whose stage runs per point | no state, no record; its own result, or nothing — a transmission run's, its calculation's report (`openable`) | the run of points' view: its state and count, the point at work and that point's record | the view's: the run's own result once its root holds one, until then the point at work's |
 | **a benchmark's folder** | no state, no record | — (its trials compared, the bench summary) | its sweep's `job-set.json` |
-| **any other container** — a stage's folder, a trial holding its runs | no state, no record: its runs are the folders below it | — | a result in it, where one is |
+| **a stage's folder** — holding its runs | no state, no record: its runs are the folders below it | the stage's view (`stage`): its newest run's result (`continuation.stage_shown`), its state read first | **the stage's result**: what its newest run opens, as `continuation.stage_result` answers it — a run of one's, as the *a run* row above, its output until its result is written; a transmission run's, its calculation's report at its point; a run of points', its result at its root, never the point at work's file, and where that is missing nothing, the pair's `no_result` sentence beside it where it declares one — and never an older run's ([`web/results.md`](?doc=web/results.md) § 0.1, § 2.4) |
+| **any other container** — a trial holding its runs | no state, no record: its runs are the folders below it | — | a result in it, where one is |
 | **the engine's scratch** — a device run's `tsgf/` | nothing | — | nothing |
 | **a transmission point's `shared/`** | read with the point it lies in | the point it lies in (`point_of`) | what that point opens |
 | **a folder no calculation claims** | nothing claimed: read alone | — | nothing: its files are listed, each as the registry reads it, and the person picks one (`openable` is `null`) |
@@ -1026,10 +1028,10 @@ through its description, `task.json` — its kind's record (the record is
 composed on read; `<label>.transport.json` is `summarize task`'s copy). A
 PySCF vibration deck rewrites its `.spectra.json` atomically at each phase
 boundary, and the file carries its own `phase_*` flags. A SIESTA vibration's
-run writes it at its root by the force-constant call's record step — once that
-call has ended and the modes are derived — and again at the finish
-([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3), so until then each call's own output
-is what opens, in the call's folder, and after it the spectrum. The same file
+run's result writer writes it at its root
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8, its moments); the run's folder opens
+it once written, and before, the output of the call at work, in that
+call's folder. The same file
 is the live view during the run and the result after it, so nothing switches
 at conclusion: an optimization's rule applied to a spectrum run would open a
 progress log holding one `initial_preview` block (1340 bytes on a CO2 spectrum
@@ -1199,6 +1201,14 @@ Python's traceback in a PySCF stdout. They are not shared — SIESTA's are
 SIESTA's sentences, and read in a PySCF log they would call a log that merely
 quotes one *out of memory*. A `SystemExit` leaves no fingerprint at all; the
 run's `.concluded` code answers it (§ 2b).
+
+#### One door by role, for every engine file a plugin reads
+
+**A monitor plugin reads an engine's file by its role, through the reader its catalogue row names, and never opens
+the file itself** ([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 4.1). So
+each engine file a plugin reads — `.EPSIMG`, `.EIG`, `.FC`, an output — names its reader in `reads`, whichever of
+the catalogue's two tables its row is in. The door answers typed data, or one of the outcomes that section lists,
+and raises nothing to its caller.
 
 #### The rules
 
@@ -1429,7 +1439,7 @@ run did to the geometry it left**, from the run output a viewer has open — the
 | `max_force_ev_ang` · `max_force_free_ev_ang` | the last step that reported forces: the **largest absolute Cartesian component** over every atom, and over the atoms the run **moved** — the held set excluded, from that step's per-atom forces (the engine's own `Max` / `Max … constrained` lines, which are that same component, when the step carries no per-atom block). The component, not a per-atom norm: it is what SIESTA's `MD.MaxForceTol` tests and what both read-backs judge by; a norm would call a run the engine converged "not converged" by up to √3 |
 | `held_atom_keys` | the atoms the run held (`runtime_info.frozen_atoms`), as their `Structure.geometry_lines()` — element and rounded position — which is how a consumer compares held sets, because a deck's copy may list the atoms in another order. The record names atoms by their lines, never by an atom index: an index in a reordered run's engine order would outlive a restore |
 | `converged` | the moved atoms' largest component within the run's tolerance (when a run held nothing the two figures are one figure). A run whose last step reports no force at all has no record |
-| `run_state` | how its run stood when the record was read, in the run door's words ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2), handed by the writer's caller, which asks it before the output is read (`runs.state_of`, by the run's view, note 1); absent where no run of ours holds the file read, or where the record is written beside a job (a SIESTA vibration's, from its `relax` call). A record with no `file_ending` is an older one, its `run_state` the file's own ending ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) — read so, and so written as its `file_ending` by a writer that carries it into a file of today (`contract.ending_stated`: the SIESTA finish, a `relax` call taken over from an older run) |
+| `run_state` | how its run stood when the record was read, in the run door's words ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2), handed by the writer's caller, which asks it before the output is read (`runs.state_of`, by the run's view, note 1); absent where no run of ours holds the file read, or where the record is written beside a job (a SIESTA vibration's, from its `relax` call). A record with no `file_ending` is an older one, its `run_state` the file's own ending ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) — read so, and so written as its `file_ending` by a writer that carries it into a file of today (`contract.ending_stated`: the SIESTA run's result writer, a `relax` call taken over from an older run) |
 | `file_ending` | what the output file itself says of its end (§ 2b's `run_state`) — a fact of the file, one piece of evidence for its run's state, never read as it |
 | `geometry_sha256` | the **last frame's** `Structure.geometry_fingerprint()` — sha256 over the **sorted** `geometry_lines()` (element and position rounded to a millionth of an ångström, negative zero folded), so it is the same whatever order a copy lists the atoms in — so a consumer can tell whether the coordinates in front of it are the ones this record is about. A rigid shift is not folded in: a pair exported from a run carries the run's cell, and no deck shifts a structure that states one |
 | `edited_by_hand` | *absent* as the run wrote it; the time a person changed the record on MolView's Metadata page ([`web/molview.md`](?doc=web/molview.md) § 8.4a) — from then on its values are the person's word, not the run's, and the relaxation check says so. The contract (`info.calculation`) is stamped the same way |
@@ -2013,7 +2023,7 @@ case-blind throughout (user, 2026-05-28).
 | criteria: `redata: Require … convergence for SCF`, `redata: … tolerance for SCF`, TranSIESTA's echoed tolerances (`read_options.F90`, `m_ts_options.F90`) | `SCF_REQUIRE`, `SCF_TOLERANCE`, `SCF_CRITERION_OF`, `TS_CRITERIA` | `read_criterion_line`, `negf_criteria` | `{phase: {column: {tolerance, unit, required}}}` |
 | limits: `redata: Force tolerance`, `Max. number of SCF Iter`, … | `TARGET_LINES` | `read_target_line` | `convergence_targets` |
 | a step: `Begin Broyden opt. move = N` (or CG, FIRE), `Begin FC step = N`, `Begin MD step = N` (`state_init.F`); a single point prints none — and which of those kinds move the geometry | `STEP_BEGIN`, `MOVES_GEOMETRY` | the reading pass | `step_kind`, `step`, `step_moves` |
-| a force-constant run's steps after its reference: each displaced atom along x, y, z, side −1 before +1 (`Src/fc`) | `FC_STEP_PATTERN`; `fc_step_count(n)`, the run's steps over n atoms | the `.FC` reader (`siesta_fc`) — a stopped run's file read to its whole atoms: 51 blocks, 6 for each of 8 atoms and 3 of a 9th, read as the 8 atoms —, the vibration's finish and its result's charges check, the run's size words ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.4; a call continued over runs, [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6) | — |
+| a force-constant run's steps after its reference: each displaced atom along x, y, z, side −1 before +1 (`Src/fc`) | `FC_STEP_PATTERN`; `fc_step_count(n)`, the run's steps over n atoms | the `.FC` reader (`siesta_fc`) — a stopped run's file read to its whole atoms: 51 blocks, 6 for each of 8 atoms and 3 of a 9th, read as the 8 atoms —, the SIESTA run's result writer and its result's charges check, the run's size words ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.4; a call continued over runs, [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6) | — |
 | a step's forces, `Atomic forces (eV/Ang):` and its rows — and again, after the step's `Max` lines, each row prefixed `siesta:`, the same forces (`write_subs.F`) | `FORCES_BEGIN` | the reading pass | the step's `forces` |
 | a step's partial charges, `Hirshfeld Atomic Populations:` / `Voronoi Atomic Populations:` and one row per atom — its number, its charge in e, its electrons, [its spin,] its species — then a dashed rule and the total (`partial_charges.F90`), printed after the step's SCF when the deck asks (`Charge.Hirshfeld` / `Charge.Voronoi`) | `PARTIAL_CHARGES_BEGIN`, built from `CHARGE_PARTITIONS` — each partition's record word, the deck line that asks for it, the word SIESTA prints and its citation; `charge_partition(word)` its row for either word | the reading pass (its `partial_charges` section); the vibration deck, its result, the Methods paragraph ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ②) | the step's `charges`, each partition by its record word |
 | the forces' closing `Max` / `Max … constrained` (`write_subs.F`, printed both, always: every atom's largest component, then the free atoms') | `MAX_FORCE` | the reading pass | `max_force_all`, `max_force` |
@@ -2352,9 +2362,9 @@ engine's scratch ([`execution/job-contracts.md`](?doc=execution/job-contracts.md
 
 The registered parser, `siesta-epsimg` → `DielectricResult` (`result_kind`
 `dielectric`), answers through it — a person's script through
-`postprocess.parse`, the Results tab's file card — and an optical call's
-record step reads the file with the same function beside the job
-([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8). **It is
+`postprocess.parse`, the Results tab's file card — and the SIESTA run's
+result writer reads each optical call's file with the same function,
+wherever it runs ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8). **It is
 claimed by its first line**, never by its name alone: `.contrib.EPSIMG` ends
 the same way. **Refused by name**: a header missing a title or its value,
 a spin count other than one or two, a header line after the rows, a file
@@ -2386,8 +2396,8 @@ run's ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
 The registered parser, `siesta-eig` → `EigenvaluesResult` (`result_kind`
 `eigenvalues`, the gap taken about the file's own Fermi level), answers
 through it — a person's script through `postprocess.parse`, the Results
-tab's file card — and an optical call's record step reads the file with the
-same function beside the job, its gap taken about each channel's Fermi level
+tab's file card — and the SIESTA run's result writer reads each optical
+call's file with the same function, wherever it runs ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8), its gap taken about each channel's Fermi level
 the call's output states, kept in the optical data file
 ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 6). **It is
 claimed by its name and its first two lines.** **Refused by name**: a first

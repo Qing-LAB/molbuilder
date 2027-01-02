@@ -458,12 +458,12 @@ class Job:
     #: it to table value coordinates and to carry the winner's value pins
     #: into the benchmark's report (`generator.md` § 4.3a).
     point:      Dict[str, Any]  = field(default_factory=dict)
-    #: THE BUNDLE THAT FINISHES THIS JOB, run by its wrapper after the engine
-    #: exits cleanly, when the engine alone leaves no result: a SIESTA
-    #: force-constant run leaves force constants, and ``mb_vibration.pyz``
-    #: derives the modes from them in the same job (`engines/vibration.md`
-    #: § 5.5).  The deck's own statement, copied by `prep` from its spec
-    #: (`DeckSpec.finish`); ``None`` for a job whose engine writes its result.
+    #: THE BUNDLE OF THIS JOB'S KIND'S STEPS AND PLUGIN, where it has one: a
+    #: SIESTA vibration's ``mb_vibration.pyz``, whose steps plan and record
+    #: each call and whose plugin writes the result, in the same job
+    #: (`engines/vibration.md` § 5.5).  The deck's own statement, copied by
+    #: `prep` from its spec (`DeckSpec.finish`); ``None`` for a job whose
+    #: engine writes its result.
     finish:     Optional[str]   = None
     #: WHETHER A RE-RUN OF THIS JOB CONTINUES from what the last one left --
     #: the rung's kind's one section-level fact in its warm-files
@@ -510,6 +510,13 @@ class Job:
     #: its kind's declaration asks of each point it would take over
     #: (`points.PointsOf.carried`).  ``None`` for a stage of no run in phases.
     carried:    Optional[List[str]] = None
+    #: THE RELEASE OF MOLBUILDER THAT PREPARED THIS JOB, stamped in its row
+    #: by the prep that wrote the row (`persist.release`) and kept as it was
+    #: by a prep of another group, as the row is (`job-system.md` § 3.1).
+    #: ``None`` -- a row an older molbuilder prepared -- is read only by its
+    #: presence, by the one door (`calculation.Calculation.older_prep`),
+    #: never compared with a release.
+    prepared_by: Optional[str] = None
     #: THE STAGE ITS FIRST LAUNCH CONTINUES FROM BY DEFAULT, as its prep
     #: resolved the description (`ladder.stage_before`: an independent
     #: stage's stage before it, unless it starts clean; a displacement
@@ -527,7 +534,7 @@ class Job:
     group: Optional[int] = None
     #: THE FILES THAT TRAVEL BESIDE ITS DECK, by name, as its prep listed
     #: them (`runfiles.beside_the_deck`: the catalogue's travelling rows by
-    #: the stage's names, then its finish) -- what every launch brings into
+    #: the stage's names, then the bundle of its kind's steps) -- what every launch brings into
     #: a run with the deck (`materialize.bring_files`), never worked out
     #: again (`job-system.md` § 3).
     #: ``None`` for a job an older molbuilder prepared, which states none.
@@ -576,6 +583,7 @@ class Job:
                        else None),
             "carried": (list(self.carried) if self.carried is not None
                         else None),
+            "prepared_by": self.prepared_by,
             "program": self.program,
             "continues_from": self.continues_from,
             # NOT STATED -- a job an older molbuilder prepared, kept in a
@@ -622,6 +630,19 @@ class Job:
                 f"does not continue a stopped run of it as this molbuilder "
                 f"does: {PREPARE_AGAIN}")
 
+    @property
+    def not_writing_words(self) -> str:
+        """THE SENTENCE FOR A JOB AN OLDER MOLBUILDER PREPARED, OF A PAIR
+        THAT DECLARES PLUGINS OF ITS OWN, whose copied code does not write
+        its run's result as it goes (:attr:`prepared_by` ``None``;
+        `engines/vibration-siesta-run.md` § 8, *A run whose job still runs
+        older code*), given by the one door
+        (`calculation.Calculation.older_prep`) and said where
+        :attr:`older_prep_words` is."""
+        return (f"`{self.name}` was prepared by an older molbuilder, whose job "
+                f"does not write its result as it goes, as this molbuilder "
+                f"does: {PREPARE_AGAIN}")
+
     @classmethod
     def from_dict(cls, d: Dict[str, Any], *, label: str = "") -> "Job":
         # A sweep holds six of these; a refusal that does not say WHICH one
@@ -661,6 +682,7 @@ class Job:
             members=names("members"),
             phases=names("phases"),
             carried=names("carried"),
+            prepared_by=text("prepared_by"),
             program=text("program"),
             continues_from=text("continues_from"),
             group=(int(d["group"]) if d.get("group") is not None else None),
@@ -761,10 +783,12 @@ def warm_carry(job: "Job", source: Optional["Job"]) -> List[str]:
 #: § 6.1) -- its writer's own (:meth:`Job.to_dict`), which the reader checks
 #: a job against.
 JOB_KEYS = tuple(Job(name="", script="").to_dict())
-#: A JOB'S KEY AN OLDER PLAN OF NO RUN IN PHASES LEAVES OUT, meaning none:
-#: what a stage takes over, which only a run in phases records (one in
-#: phases reads it by :data:`FAMILY`'s dated row).
-_JOB_OPTIONAL = ("carried",)
+#: A JOB'S KEYS AN OLDER PLAN LEAVES OUT, meaning none: what a stage takes
+#: over, which only a run in phases records (one in phases reads it by
+#: :data:`FAMILY`'s dated row); and which release prepared it, which a row an
+#: older molbuilder prepared holds none of -- read by its presence alone
+#: (`job-contracts.md` § 6.1b's table of keys), never declared in ``added``.
+_JOB_OPTIONAL = ("carried", "prepared_by")
 #: WHAT EVERY JOB OF EVERY VERSION STATES -- the keys added since are the
 #: plan's family's (:data:`FAMILY`), said where an older plan lacks them.
 _JOB_NEEDED = tuple(k for k in JOB_KEYS

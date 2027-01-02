@@ -27,7 +27,7 @@ class RunPointsError(FileUnreadable):
 class RunPointsFileParser(FileParser):
     """Parse a run of points' index — every point of the run, what it
     needs and must hold, how it ended as the job saw it; the kind's facts
-    about the run; the finish step's entry.  Returns a
+    about the run; when the run's end ran.  Returns a
     :class:`SidecarResult` with ``schema = "run-points/v<N>"``, ``N`` the
     major of the index's own ``schema``."""
 

@@ -38,6 +38,7 @@ from molbuilder.projects import ensure_structure_dir
 from molbuilder.structure import FROZEN_LABEL, Structure
 from molbuilder.workingcopy_structure import StructureCodec
 from support.sidebar import WAIT_MS, committed, walk_to
+from support.tooling import expect
 
 
 # --------------------------------------------------------------------- #
@@ -128,7 +129,6 @@ def _use(page, path, atoms):
     """``path`` used -- its row double-clicked, *use it*
     (`web/projects.md`) -- and the tab showing its ``atoms``, its form drawn
     for what comes next to read."""
-    from playwright.sync_api import expect
     walk_to(page, path, use=True)
     expect(page.locator("#info-atoms")).to_have_text(str(atoms),
                                                      timeout=WAIT_MS)
@@ -202,7 +202,6 @@ class TestFormSchemasRender:
         (`form-schema.js`), which draws none only where the label already
         is the keyword.
         """
-        from playwright.sync_api import expect
         _open_build(page, app_at)
         for engine in ("siesta", "pyscf"):
             expect(page.locator(
@@ -328,7 +327,6 @@ class TestSidebarStructureFlow:
         and Send would write.  The silent failure (F12's review, SO-D2): the
         readout said "load failed: …" and no atoms while the first structure
         stayed on the canvas and in Send."""
-        from playwright.sync_api import expect
         first, second = two_xyz_files
         _open_build(page, app_at)
         _use(page, first, 3)
@@ -677,7 +675,6 @@ class TestSendToTaskSetup:
         folder is set*, warned while the folder the Send writes into holds
         every file -- and a person not told where a Send writes until it
         has."""
-        from playwright.sync_api import expect
         calc, xyz = self._calc_dir()
         bare = ensure_structure_dir("proj", "optimization",
                                     "no-pseudos").resolve()
@@ -719,7 +716,6 @@ class TestSendToTaskSetup:
         THE SILENT FAILURE: a refusal, *too high in the tree*, kept under the
         button once the sidebar stands where a Send would write, read as
         that folder's."""
-        from playwright.sync_api import expect
         calc, xyz = self._calc_dir()
         status = page.locator("#handover-status")
         self._open_on(page, app_at, calc)
@@ -838,7 +834,6 @@ class TestSendToTaskSetup:
         MUTATIONS THIS MUST FAIL AGAINST: a single click loading the file;
         the load dropping the sidecar; `exportFile` dropping the held atoms;
         the Send building its structure from the sidebar's file."""
-        from playwright.sync_api import expect
         from conftest import write_pseudos
         import numpy as np
         loaded_dir, dest = (
@@ -898,7 +893,6 @@ class TestSendToTaskSetup:
         the file loaded, and sent from the copy; `exportFile` answering the
         first frame, or the last, whatever is on screen; or every frame from
         the one on screen to the last."""
-        from playwright.sync_api import expect
         from conftest import write_pseudos
         import numpy as np
         calc = ensure_structure_dir("proj", "optimization", "scan").resolve()

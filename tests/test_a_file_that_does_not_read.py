@@ -175,13 +175,15 @@ _RESOLVED_SINCE_2_101 = ("group", "continues_from", "beside_deck",
 
 def _plan_before_2_101(path: Path) -> None:
     """A plan as molbuilder 2.100.0 prepared it (`job-set@1`): each job
-    without what its prep came to resolve at 2.101.0, no writer stated."""
+    without what its prep came to resolve at 2.101.0, nor the release that
+    prepared it, no writer stated."""
     plan = json.loads(path.read_text())
     plan["schema"] = "molbuilder/job-set@1"
     plan.pop("written_by", None)
     for job in plan["jobs"]:
         for key in _RESOLVED_SINCE_2_101:
             job.pop(key)
+        job.pop("prepared_by", None)
     path.write_text(json.dumps(plan, indent=2))
 
 
@@ -189,11 +191,26 @@ def _plan_2_115_4(path: Path) -> None:
     """A plan as molbuilder 2.115.4 prepared a SIESTA vibration: its job
     saying a re-run of it does not continue (`resumes` false), before its
     force constants could continue over runs (2.116.0,
-    `engines/vibration-siesta-run.md` § 6) -- its other keys as today's."""
+    `engines/vibration-siesta-run.md` § 6), and stating no release that
+    prepared it (`prepared_by`, which came later) -- its other keys as
+    today's."""
     plan = json.loads(path.read_text())
     plan["written_by"] = "2.115.4"
     for job in plan["jobs"]:
         job["resumes"] = False
+        job.pop("prepared_by", None)
+    path.write_text(json.dumps(plan, indent=2))
+
+
+def _plan_2_119_1(path: Path) -> None:
+    """A plan as molbuilder 2.119.1 prepared a SIESTA vibration: each job
+    stating no release that prepared it (`prepared_by`), before its job
+    wrote its result at every point (`engines/vibration-siesta-run.md`
+    § 8) -- its other keys as today's."""
+    plan = json.loads(path.read_text())
+    plan["written_by"] = "2.119.1"
+    for job in plan["jobs"]:
+        job.pop("prepared_by", None)
     path.write_text(json.dumps(plan, indent=2))
 
 
@@ -479,7 +496,9 @@ def _launched_2_115_4(tmp_path, monkeypatch):
     """The road's H2 vibration: ``freq`` prepared and launched here, its
     run failed at its activation; its plan then as molbuilder 2.115.4
     prepared it -- the person's stopped force constants, launched again on
-    2.116.0 (`engines/vibration-siesta-run.md` § 6, step 2)."""
+    2.116.0 (`engines/vibration-siesta-run.md` § 6, step 2).  Its plan
+    holds no `prepared_by` either, and its own sentence is said: the rule
+    of `resumes` is asked first (`calculation.Calculation.older_prep`)."""
     calc, _run, _names = prepared_here(tmp_path, monkeypatch, "false",
                                        name="H2vib",
                                        calculation="vibration", stage="freq")
@@ -487,19 +506,41 @@ def _launched_2_115_4(tmp_path, monkeypatch):
                "--mode", "direct", "--foreground", "--yes")
     assert r.exit_code == 1, r.output
     _plan_2_115_4(calc / "job-set.json")
-    return calc, "freq", "was prepared by an older molbuilder"
+    return calc, "freq", ("was prepared by an older molbuilder, whose job "
+                          "does not continue a stopped run of it")
 
 
-@pytest.mark.parametrize("launched", [_launched_2_100, _launched_2_115_4],
+def _launched_2_119_1(tmp_path, monkeypatch):
+    """The road's H2 vibration: ``freq`` prepared and launched here, its
+    run failed at its activation; its plan then as molbuilder 2.119.1
+    prepared it -- a job whose copied code does not write its result as it
+    goes, launched again on this release
+    (`engines/vibration-siesta-run.md` § 8)."""
+    calc, _run, _names = prepared_here(tmp_path, monkeypatch, "false",
+                                       name="H2vib",
+                                       calculation="vibration", stage="freq")
+    r = jobset("launch", "task", "--stage", "freq", "--bundle", calc,
+               "--mode", "direct", "--foreground", "--yes")
+    assert r.exit_code == 1, r.output
+    _plan_2_119_1(calc / "job-set.json")
+    return calc, "freq", ("was prepared by an older molbuilder, whose job "
+                          "does not write its result as it goes")
+
+
+@pytest.mark.parametrize("launched", [_launched_2_100, _launched_2_115_4,
+                                      _launched_2_119_1],
                          ids=["no-files-beside-its-deck",
-                              "vibration-not-continuing"])
+                              "vibration-not-continuing",
+                              "vibration-not-writing-its-result"])
 def test_a_launched_stage_an_older_molbuilder_prepared_waits_for_its_prep(
         tmp_path, monkeypatch, launched):
     """§ 6.1b, *Refused at acting*: a launched stage whose job an older
     molbuilder prepared -- its plan stating no files beside its deck
-    (2.100.0, kept as it was by a prep of another group), or a SIESTA
+    (2.100.0, kept as it was by a prep of another group), a SIESTA
     vibration's stating a re-run of it does not continue (2.115.4,
-    `engines/vibration-siesta-run.md` § 6) -- launched again, warm or
+    `engines/vibration-siesta-run.md` § 6), or a SIESTA vibration's
+    stating no release that prepared it (2.119.1,
+    `engines/vibration-siesta-run.md` § 8) -- launched again, warm or
     ``--cold``, is refused once, before any run is opened, with its group's
     prep line; where its group's next step is that launch, ``jobset
     status`` gives the prep instead; and Task setup's *Continues from* says
@@ -508,7 +549,10 @@ def test_a_launched_stage_an_older_molbuilder_prepared_waits_for_its_prep(
     vibration 2.115.4 prepared, launched again on 2.116.0, its force
     constants continued into a deck its run's job code cannot read -- the
     finish refusing it after the hours it ran -- or started over from its
-    first atom, Task setup saying its run left nothing."""
+    first atom, Task setup saying its run left nothing; a SIESTA vibration
+    2.119.1 prepared, launched again on this release, its older job code
+    writing no result until its last call -- its spectrum unread through
+    every day it waits in a queue."""
     from molbuilder.calculation import open as open_calculation
     from molbuilder.jobset.continuation import continues_said
     calc, stage, older = launched(tmp_path, monkeypatch)

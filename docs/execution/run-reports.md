@@ -22,7 +22,7 @@ the run script beside every run — watches it, and this chapter is the rule for
   finish (§ 2.4, § 2.9).
 - Every message is one report (§ 4.1a), in the envelope its channel reads (§ 4.1b), laid out per receiver
   (§ 4.1c). molbuilder's own listener is one signed, append-only route (§ 4).
-- **The monitor observes and notifies; it never decides** (§ 5).
+- **The monitor observes, notifies and starts the plugins its configuration names; it never decides** (§ 5).
 
 | you want | read |
 |---|---|
@@ -98,15 +98,14 @@ a run with no block still records its `start` and `finish` beside it.
 | `milestone` | a round ended, and the run goes on | the report step `point ended`, through the `notify` verb | the point that ends its round, while points are left to run | always, on a run of points |
 | `part_failed` | a point short of done, and the run goes on | `point ended`, through `notify` | a point short of done while its round goes on, once per reason | always, on a run of points |
 | `finish` | it ended | the run's monitor | as it stops: SIGTERM from the run script's exit trap (also what a scheduler's time limit or cancel sends), or the watched PID gone | always |
-| | — a run of points | the run's report steps (below) | once its index is closed and its kind's finish step has run | always |
+| | — a run of points | the run's report steps (below) | once its index is closed | always |
 
 **Who sends a run of points' `finish`** — once, whichever of the four ends the run:
 
 - **`point ended`**, of the point that leaves none to run;
-- **`point finish`**, the run's finish script: where every point was taken over
-  ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 17), where a picking container's loop
-  ended with the run's end not yet run, or at a launch again with nothing left to pick (§ 1.2a there, rules 6
-  and 10);
+- **`point finish`**, a picking kind's finish script: where its container's loop ended with the run's end not yet
+  run, or at a launch again with nothing left to pick
+  ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2a, rules 6 and 10; § 3, op. 17);
 - **`point planned`**, where the walk plans a planner's points again and that planning failed or left none to run
   (§ 1.2 there, *A planner carried plans again*);
 - **`point fits`**, the time check before a point, where the time the job has left cannot hold it: the walk ends
@@ -482,6 +481,9 @@ the index never seeing it end. A walk its time check ends before the time limit 
 
 ### 2.5 What it writes
 
+The run's lock and summary, which it keeps through `run_plugins`, are
+[`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 5 and § 6's.
+
 | file | written by | when | read by | absent means |
 |---|---|---|---|---|
 | `<stem>.monitor.log` | the monitor; at a run of points' root, the `notify` verb too | from its start to its closing lines | a person; `parse/instruments/monitor.py` ([`model/parse.md`](?doc=model/parse.md) § 5c.1); `run_status`, its closing record ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2) | the monitor never started, or died loading (below) |
@@ -600,8 +602,10 @@ it. Nothing else reaches stderr in a healthy run.
 |---|---|---|
 | `mb_monitor.pyz ending OUTPUT [--stderr FILE] [QUESTION]` | the run script, asking how a failed run ended — `_run_ending`'s door: the ending in words, `out-of-time` (exit 0 yes, 1 no) or `advice` (words, exit 1 for none) | answers 2, *cannot read*, for a bundle that does not load; the run script asks it once, before its first question, so that error prints once ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.5) |
 | `mb_monitor.pyz deck READER DECK` | the run script's record of what the engine will read — the deck's lines as the engine parses them, by `READER`, the keyword reader the engine's record names (`keyword_reader`) | 1, saying why, for a deck that does not read ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 1 step 16) |
-| `point started\|ended\|finish\|planned\|pick\|fits --label --stage --deck [--exit --output] [--bundle --before --after --finish --pick]` | a point's report steps; `finish`, the run's finish script — the run's end alone, once; `planned`, the plan script — a planner's step after the engine alone, where the walk plans its points again; `pick`, the pick script — the kind's pick before each point of a picking container; `fits`, the fits script — the time check before every point a walk starts, the point's folder its argument | [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, ops 9 and 10; `finish`, op. 17 and § 1.2, rules 6 and 10; `planned` and `pick`, § 1.2; `fits`, op. 18 and § 4.8 |
+| `point started\|ended\|finish\|planned\|pick\|fits --label --stage --deck [--exit --output] [--bundle --before --after --pick]` | a point's report steps; `finish`, the run's finish script — the run's end alone, once; `planned`, the plan script — a planner's step after the engine alone, where the walk plans its points again; `pick`, the pick script — the kind's pick before each point of a picking container; `fits`, the fits script — the time check before every point a walk starts, the point's folder its argument | [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, ops 9 and 10; `finish`, op. 17 and § 1.2, rules 6 and 10; `planned` and `pick`, § 1.2; `fits`, op. 18 and § 4.8 |
 | `notify <event> --label --stage --dir <run> [--state --detail --reason]` | one event for a run of points | § 2.4 |
+| `concluded` | the run script, as it exits: raises the run's plugins — `point_ended`, and `ended` where the run is over | [`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 2 |
+| `plugin REF RUN EVENT [--point --handed]` | one plugin run alone, in a process of its own, its answer printed | [`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 4 |
 
 `molbuilder monitor` runs the same monitor from the package, for a job you point it at.
 
@@ -1274,7 +1278,7 @@ $ molbuilder notify-token alice --replace --host https://molbuilder.example.edu:
 
 ## 5. The boundary
 
-> **The monitor observes and notifies. It never decides, and never mutates the calculation.**
+> **The monitor observes, notifies, and starts the plugins the configuration names. It never decides, and never mutates the calculation.**
 
 This is the rule, and its one home; every reader, sender and writer in this chapter keeps it.
 
@@ -1282,17 +1286,23 @@ This is the rule, and its one home; every reader, sender and writer in this chap
   uses (§ 2.1a).
 - **It notifies**: it says events (§ 2), records them with the run, and sends them to the channels the policy
   names (§ 3).
+- **It starts plugins**: when a step has finished, it raises that event, and the table says what runs, how often and
+  for how long ([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md)). It knows no kind of
+  calculation, no result, and nothing of what a summary's line says.
 - **It never decides**: it judges no stall (§ 2), stops nothing, retries nothing, and asks `run_status` how a run
   ended rather than ruling on it (§ 2.3).
 - **It never mutates the calculation**: it writes only its own files — its log, its utilisation record and the
-  run's notification record (§ 2.5).
+  run's notification record (§ 2.5) — and, through `run_plugins`, the run's lock as its job starts and its plugins'
+  lines in the run's summary ([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 5, § 6). A plugin writes the run's own results and nothing of the calculation's
+  ([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 4).
 
 A notification is a message about a run, never an input to one. Nothing in this path can start, stop, retry or
 alter a job — which also bounds the damage if a destination is ever compromised: the worst it buys is noise. The
 bundle the monitor travels in carries other verbs, which are not the monitor (`monitor.BUNDLE_VERBS`): `ending`, a
 reader the run script asks how a run ended, what the run script then does being its own
 ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.5); `deck`, the deck as its engine reads it, for the run
-script's record of what the engine will read; and a run of points' own steps — a point's report steps (`point`) and
+script's record of what the engine will read; the run's plugins — `concluded`, which raises them as the script exits, and
+`plugin`, one of them in a process of its own (§ 2.6); and a run of points' own steps — a point's report steps (`point`) and
 the run's events they send (`notify`) ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, ops 9 and 10,
 § 4.6). The time check, `point fits`, which ends a walk before a point the time left cannot hold, is one of
 these, asking the monitor's count of § 2.1b ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)

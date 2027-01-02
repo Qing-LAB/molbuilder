@@ -186,10 +186,16 @@ def stage_status(bundle, stage: str):
     ``took``, ``copied_from``.  A test reads a run's records here, or, for a
     run older than the newest, through the Results tab's folder door
     (`runs.folder_answer`) -- never from its marker files."""
+    import dataclasses
     from molbuilder.calculation import open as open_calculation
+    from molbuilder.jobset.continuation import with_starts
     from molbuilder.jobset.runstatus import jobset_status
-    return next(s for s in jobset_status(open_calculation(bundle)).stages
-                if s.ref.name == stage)
+    calc = open_calculation(bundle)
+    said = next(s for s in jobset_status(calc).stages if s.ref.name == stage)
+    # EACH POINT'S START, as `status <stage>` says it of the one stage.
+    return (dataclasses.replace(said, points=with_starts(
+                calc, said.got.run, said.points))
+            if said.points and said.launch else said)
 
 
 def point_row(status, bias_v: float, frame=None) -> dict:

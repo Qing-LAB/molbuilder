@@ -181,7 +181,7 @@ def _springs_on(structure):
 def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
     """CONTRACT: `engines/vibration.md` § 4.5, *The steps after it, from one
     assembly both routes call* -- the assembly as the PySCF script calls it
-    (the user order, no record) and the SIESTA finish's analysis
+    (the user order, no record) and the SIESTA result writer's analysis
     (`vibrational_analysis`, § 5.5) on the held-first copy prep renders
     (`transport.sort.sort_by`, § 5.2) with that copy's record, state one
     record: the same free list, modes -- each mode's sign by the one rule,
@@ -189,7 +189,7 @@ def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
     removed motions and
     force constants, every row in the user order (I7; the order independence
     closing § 4.5);
-    the finish's thermochemistry counts the motions the assembly removed
+    the result writer's thermochemistry counts the motions the assembly removed
     (`n_rigid_removed`, § 4.7).  And what the record states (§ 6.2-6.4):
     each wavenumber sign(λ)·√|λ|·5140.487; imaginary exactly where negative;
     the display form the canonical rescaled to a largest component of 1;
@@ -200,9 +200,9 @@ def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
     THE SILENT FAILURES: a mode's imaginary flag other than its wavenumber's
     sign (a real mode flagged imaginary is left out of the thermochemistry,
     its amplitudes unstated); a display form not rescaled (the animation's
-    amplitude off by a per-mode factor); the finish's thermochemistry told
+    amplitude off by a per-mode factor); the result writer's thermochemistry told
     of no removed motion (``n_rigid_removed`` 0 beside a count of 3).  Loud
-    on the road, and so here: the finish naming its free atoms by the deck's
+    on the road, and so here: the result writer naming its free atoms by the deck's
     order -- the record refuses a free list that overlaps its held one
     (§ 6.2).  The test suite's CO2 on SIESTA keeps its free atoms in the
     user order among themselves, as every held-first copy does, so the rows'

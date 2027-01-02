@@ -12,7 +12,7 @@ ROLE    the grammar of every molbuilder block in a generated file -- the block
         and who wrote the file (:func:`written_by`), BENCH-MARKS, the
         effective-parameters rows
 USED-BY script_emit (writes every block through these),
-        the SIESTA vibration's finish (`spectra.siesta_vibration`, beside
+        the SIESTA vibration's steps (`spectra.siesta_vibration`, beside
         the job), runs.declared, parse (a folder's engine, a run's record),
         runwrap and pyscf/input (the effective-parameters fence),
         pyscf/script_input (the run-settings block set aside)
@@ -45,7 +45,7 @@ BLOCK_BENCH_MARKS   = "bench-marks"
 BLOCK_ATOM_METADATA = "atom-metadata"
 #: Where a deck's atoms were placed (`model/structure-periodicity.md` § 6.0).
 BLOCK_ENGINE_OFFSET = "engine-offset"
-#: What a SIESTA force-constant deck's finish reads that no SIESTA keyword
+#: What a SIESTA vibration's steps read off its deck that no SIESTA keyword
 #: states (`engines/vibration.md` § 5.3): the stationarity criterion, the
 #: person's statement, the ladder's relaxation record.
 BLOCK_VIBRATION     = "vibration"
@@ -207,7 +207,7 @@ def extract_atom_metadata(text: str) -> Optional[Dict[str, Any]]:
     """The ATOM-METADATA block's payload -- the structure's metadata but its
     box, the order record among it (`job-contracts.md` § 3.4) -- or ``None``
     for a deck that carries none.  Read by the run door (``runs.declared``)
-    and by the finish beside a job (`structure.order_record_in`)."""
+    and by a vibration's steps beside a job (`structure.order_record_in`)."""
     return read_json_block(text, BLOCK_ATOM_METADATA)
 
 
@@ -251,7 +251,7 @@ def engine_box_in(engine_offset: Optional[Dict[str, Any]],
     for a structure -- the engine's origin, recorded as the engine's -- is
     ``Structure.in_engine_box``'s (`model/structure.md` § 0.1,
     `model/structure-periodicity.md` § 6.0).  Asked by the run door
-    (``runs.Declared.engine_box``) and by the SIESTA vibration's finish."""
+    (``runs.Declared.engine_box``) and by the SIESTA run's result writer."""
     rec = engine_offset or {}
     cell = (lattice if isinstance(lattice, list) and len(lattice) == 3
             else rec.get("cell"))

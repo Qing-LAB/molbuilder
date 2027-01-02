@@ -7,7 +7,7 @@ ROLE    :class:`SiestaEigFileParser`, ``siesta-eig`` →
         answers for an ``.EIG`` -- a person's script through
         `molbuilder.postprocess.parse`, the Results tab's file card -- read by
         the file's one reader (`siesta_eig_reader.read_eig`), the same
-        function an optical call's record step reads it with beside the job
+        function the run's plugin `spectrum` reads each optical call's with
 USED-BY the registry (`parse.engines.__init__`)
 
 **Claimed by its name and its first two lines**: the Fermi level alone,

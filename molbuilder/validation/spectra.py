@@ -428,7 +428,7 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
     structure's own relaxation record read against this calculation.  What
     is this route's own: the two states of the person's box -- unticked the run's relaxation phase runs
     first, ticked the force constants are taken at the geometry as given
-    and the job's finish measures it (`engines/vibration.md` § 2.2, § 5.8,
+    and the run's analysis measures it (`engines/vibration.md` § 2.2, § 5.8,
     `engines/vibration-siesta-run.md`).
     """
     from ..template import setting_label
@@ -465,7 +465,8 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
     # its relaxation call before the force constants, to this template's own
     # tolerance (`engines/vibration-siesta-run.md`) -- and the finding says so.
     # Ticked, nothing relaxes, and the finding is a WARNING in plain words: off
-    # a stationary point the frequencies will be off; the job's finish measures
+    # a stationary point the frequencies will be off; the run's analysis
+    # measures
     # the reference-step forces against the same tolerance and says whether the
     # statement held.  Never a refusal: the statement is the person's to make.
     _tol = getattr(cfg, "relax_force_tol", None)
@@ -676,7 +677,7 @@ def _every_atom_held(held, n_atoms: int) -> List[Issue]:
     ``[]`` while one atom is free; indices outside the structure are
     :func:`_held_outside`'s, asked first.  Said in the vibration's one
     sentence of it (`spectra.results.every_atom_held_words`), which the
-    SIESTA finish's guard says too."""
+    SIESTA run's analysis's guard says too."""
     from ..spectra.results import every_atom_held_words
     n = int(n_atoms)
     if len({int(i) for i in held if 0 <= int(i) < n}) < n:

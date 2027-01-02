@@ -7,6 +7,7 @@ the directory readers under `parse/` ask them without reaching the layout.
 """
 from __future__ import annotations
 
+import contextlib
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -122,15 +123,16 @@ def write_continued_from(where, source: RunRef, *, plan=None) -> Path:
 
 
 def _record_text(path: Path, what: str, empty: str) -> Optional[str]:
-    """A run record's text -- ``None`` when it is not there; a
+    """A run record's text -- ``None`` when it is not there, told without
+    opening it (`execution/monitor-plugins.md` § 7); a
     :class:`LaunchRecordError` naming it when it does not read, or holds
     nothing: ``what`` is what cannot be told without it ("what this run
     continues from"), ``empty`` how a record holding nothing is said
     ("names no run")."""
+    if not path.is_file():
+        return None
     try:
         text = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return None
     except (OSError, UnicodeDecodeError) as exc:
         raise LaunchRecordError(
             f"{path} does not read ({exc}) -- {what} cannot be told.") from None
@@ -176,9 +178,9 @@ def read_concluded(text: Optional[str]) -> Optional[dict]:
     "note": note}`` -- ``at`` and ``note`` only when stated -- or ``None``
     when the text is not one.  The note is what the wrapper adds when the
     job had no python of its env (`parse.dirs.job.NO_ENV_PYTHON`), its
-    program or `mpirun` was not its env's own (`NOT_IN_ITS_ENV`), when its
-    finish -- or a point's own step, before or after its engine -- failed
-    or cannot run (`FINISH_FAILED`, `FINISH_CANNOT_LOAD`), or when its exit
+    program or `mpirun` was not its env's own (`NOT_IN_ITS_ENV`), when a
+    point's own step, before or after its engine, failed or the bundle of
+    such steps cannot run (`FINISH_FAILED`, `FINISH_CANNOT_LOAD`), or when its exit
     trap concluded a failure of the script's own (`STOPPED`).  THE one
     reader of that line.
     """
@@ -234,7 +236,7 @@ def ending(where, basename: str) -> Ending:
     **Nothing else**: a run molbuilder's wrapper did not run is not a run of
     ours, so it never ended on its own here -- the engine's own end mark
     (SIESTA's ``0_NORMAL_EXIT``) says the ENGINE ended, while the job -- a
-    finish after it, the wrapper's own end -- may not have.
+    step after it, the wrapper's own end -- may not have.
     """
     label, stage = _rf.split_stem(basename)
     marks = _rf.find(Path(where), label, role=_rf.ROLE_CONCLUDED, stage=stage)
@@ -382,6 +384,26 @@ def read_notified_file(path) -> List[dict]:
     return [dict(e) for e in body.get("sent") or []]
 
 
+@contextlib.contextmanager
+def turn(folder):
+    """ONE WRITER AT A TIME among the programs of one job that add to a file
+    in ``folder`` -- a run's notification record and its summary
+    (`execution/monitor-plugins.md` § 6) -- by a lock on the folder itself,
+    which leaves no file.  They run on one node, which is all it must cover;
+    a filesystem that refuses locks gives the turn unlocked."""
+    import fcntl
+    import os
+    fd = os.open(str(folder), os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        except OSError:
+            pass
+        yield
+    finally:
+        os.close(fd)
+
+
 def note_notified(where, event: str, at: float,
                   reason: Optional[str] = None) -> Path:
     """``event`` sent for the run at ``at`` (the epoch second), appended to
@@ -390,20 +412,11 @@ def note_notified(where, event: str, at: float,
     through `persist`, so it is whole or absent
     (`execution/architecture.md` § 2.1).  THE RECORD HAS TWO WRITERS -- a
     point's member monitor and its report step's `notify` verb, which can
-    speak at the same moment -- so the read and the write are one step,
-    under a lock on the folder: an event appended by the one is never lost
-    to the other.  Both run in the call's job, on one node, which is all
-    the lock must cover; a filesystem that refuses locks gets the event
-    written unlocked, as one writer would."""
-    import fcntl
-    import os
+    speak at the same moment -- so the read and the write are one turn
+    (:func:`turn`): an event appended by the one is never lost to the
+    other."""
     p = notified_path(where)
-    fd = os.open(str(p.parent), os.O_RDONLY)
-    try:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
-        except OSError:
-            pass
+    with turn(p.parent):
         sent = read_notified(where)
         entry = {"event": str(event), "at": float(at)}
         if reason is not None:
@@ -411,8 +424,6 @@ def note_notified(where, event: str, at: float,
         sent.append(entry)
         _persist().write_json(p, {"schema": NOTIFIED_SCHEMA,
                                   **_persist().written_by(), "sent": sent})
-    finally:
-        os.close(fd)
     return p
 
 
@@ -875,7 +886,7 @@ RUN_RECORDS = (
 __all__ = ["RUN_LAUNCH_SCHEMA", "LaunchRecordError", "RunRef", "run_output",
            "conclude_line", "NOTIFIED_SCHEMA", "stamp", "stamp_time",
            "record_ended",
-           "continued_from_marker", "write_continued_from", "read_continued_from", "read_concluded", "Ending", "ending", "launch_record_path", "write_launch", "write_launch_relaid", "launch_record", "sent_wall_s", "write_gathered_from", "read_gathered_from", "carried_gather", "TAKEN_OVER", "TAKEN_OVER_FROM", "CONTINUED_FROM", "CONTINUES_FROM", "STARTED_FROM", "COPIED_IN_FROM", "copied_in_said", "no_run_said", "own_start_said", "point_source", "took_over_said", "gathered_said", "write_copied_from", "read_copied_from", "copied_of", "copied_in", "gathered_from_path", "copied_from_path", "notified_path", "read_notified", "read_notified_file", "note_notified", "notify_off_path", "notify_off", "set_notify_off", "RunRecordFile", "RUN_RECORDS", "COPY_LAST", "COPY_ANEW", "COPY_RUNS", "COPY_CARRIED"]
+           "continued_from_marker", "write_continued_from", "read_continued_from", "read_concluded", "Ending", "ending", "launch_record_path", "write_launch", "write_launch_relaid", "launch_record", "sent_wall_s", "write_gathered_from", "read_gathered_from", "carried_gather", "TAKEN_OVER", "TAKEN_OVER_FROM", "CONTINUED_FROM", "CONTINUES_FROM", "STARTED_FROM", "COPIED_IN_FROM", "copied_in_said", "no_run_said", "own_start_said", "point_source", "took_over_said", "gathered_said", "write_copied_from", "read_copied_from", "copied_of", "copied_in", "gathered_from_path", "copied_from_path", "notified_path", "read_notified", "read_notified_file", "note_notified", "turn", "notify_off_path", "notify_off", "set_notify_off", "RunRecordFile", "RUN_RECORDS", "COPY_LAST", "COPY_ANEW", "COPY_RUNS", "COPY_CARRIED"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

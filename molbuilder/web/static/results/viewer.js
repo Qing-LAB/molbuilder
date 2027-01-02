@@ -162,7 +162,7 @@
                         place: body.place,
                         dir: rootDir, diverged: false,
                         ladder: rootSel ? rootSel.ladder : null,
-                        record: body.record,
+                        record: a.record,
                         notify_off: body.notify_off ?? null,
                         run_dir: body.run_dir,
                         point: a.opens === a.leadPath ? a.point : null,
@@ -177,6 +177,46 @@
                 refused("Could not open " + shown + ": "
                     + (e && e.message ? e.message : e) + ".", "error");
             });
+    }
+
+    /* REBUILD A STAGE'S RESULT (results.md § 2.4): what `jobset consolidate`
+     * does for its newest run, then the ladder read again and drawn; what
+     * came of it is said under the table.  A run picked off the ladder stays
+     * as it is shown: its row's *open* reads it again. */
+    async function _rebuild(stage, dir) {
+        const mb = window.molbuilder;
+        const root = rootDir;
+        // UNDER THE PAGE'S ONE FENCE (ui-contract.md § 10), which gives the
+        // focus back to the row's button drawn again.
+        await mb.pageBusy.run("Rebuilding " + stage + "'s result from its "
+            + "run's files\u2026", [], async () => {
+            const a = await mb.server.ask("/api/results/rebuild",
+                                          { method: "POST", body: { path: dir } });
+            const again = a.ok && !a.body.kept
+                ? await mb.resultsFilePicker.askFolder(root) : null;
+            // ANOTHER CALCULATION OPENED MEANWHILE: nothing of this one is shown.
+            if (root !== rootDir || !rootSel) return;
+            if (again && again.ok && again.body.ladder) {
+                rootSel = Object.assign({}, rootSel,
+                                        { ladder: again.body.ladder });
+                _readAt.set(again.body.ladder, new Date());
+                _renderLadder(again.body.ladder);
+            }
+            if (!a.ok) {
+                _sayOnLadder(stage + ": not rebuilt \u2014 " + a.error, "error");
+            } else if (a.body.kept) {
+                _sayOnLadder(stage + ": not rebuilt \u2014 " + a.body.kept,
+                             "warn");
+            } else {
+                // ITS LINE, and each file of its run that did not read.
+                const unread = a.body.unread || [];
+                _sayOnLadder(stage + ": rebuilt from its run's files"
+                    + (a.body.line ? " \u2014 " + a.body.line : "")
+                    + (unread.length ? " \u2014 not read: " + unread.join("; ")
+                                     : ""),
+                    unread.length ? "warn" : null);
+            }
+        });
     }
 
     function _backToRoot() {
@@ -216,8 +256,9 @@
         const sc = _scope || { dir: "", diverged: false };
         /* WHERE THE FILE LIES IS THE ANSWER'S, never a path's prefix
          * (results.md § 0.3): one of the folder's files, the report it
-         * opens, the point at work's file, a run picked off the ladder --
-         * or, its folder's answer not landed yet, elsewhere. */
+         * opens, the point at work's file, a stage's newest run's result, a
+         * run picked off the ladder -- or, its folder's answer not landed
+         * yet, elsewhere. */
         const lies = file ? (sc.lies || "elsewhere") : "";
         if (els.fileReadout) {
             const dir = sc.dir || "";
@@ -238,6 +279,11 @@
                 /* A RUN OF POINTS' ROOT opens its point at work's file until
                  * its own result is written (results.md § 3a). */
                 text = _shown(dir) + "  \u2014 the point at work's file, "
+                     + _shown(file);
+            } else if (lies === "stage") {
+                /* A STAGE'S FOLDER opens its newest run's result
+                 * (results.md § 0.1). */
+                text = _shown(dir) + "  \u2014 its newest run's result, "
                      + _shown(file);
             } else if (lies === "picked") {
                 /* A RUN PICKED OFF THE ROOT'S LADDER (results.md § 2.4):
@@ -285,22 +331,26 @@
     const PLACE_NOTE_UNKNOWN =
         "This directory is not marked as part of a calculation, so only "
         + "what is in it can be shown \u2014 nothing about what it belongs to.";
-    //: A RUN OF POINTS' ROOT -- the announcement carries its view
-    //: (`points`, results.md § 3a): one run, its points below it
+    //: A RUN OF POINTS' ROOT, as the server says it is (`place.of_points`):
+    //: one run, its points below it
     //: (`execution/runs-of-points.md` § 1.1), nothing at work yet.
     const PLACE_NOTE_POINTS =
         "This is a run of points: one run, each point a folder below it "
         + "\u2014 open a point, or its calculation for every point's state.";
 
-    function _renderPlaceNote(place, points) {
+    function _renderPlaceNote(place, noResult) {
         const el = els.fallback
             && els.fallback.querySelector(".results-place-note");
         if (!el) return;
         const role = place && place.role;
-        el.textContent = !role ? ((place && place.says) || PLACE_NOTE_UNKNOWN)
-            : points ? PLACE_NOTE_POINTS
+        // A STAGE'S FOLDER WHOSE NEWEST RUN HOLDS NO RESULT, in its pair's
+        // sentence (results.md § 0.1), the server's words.
+        const words = noResult ? noResult
+            : !role ? ((place && place.says) || PLACE_NOTE_UNKNOWN)
+            : place.of_points ? PLACE_NOTE_POINTS
             : (place.says || "");
-        el.hidden = !el.textContent;
+        el.replaceChildren(window.molbuilder.dom.codeWords(words));
+        el.hidden = !words;
     }
 
     /* THE LADDER of a calculation root (results.md § 2.4; plan.md § 5c.3
@@ -344,6 +394,54 @@
         });
         box.appendChild(list);
         host.appendChild(box);
+    }
+
+    /* A LADDER ROW'S *open*, a stage's and a run's alike (results.md § 2.4)
+     * -- `row` what it opens as the server says it: `opens`, its file;
+     * `dir`, the folder picked; `opens_report`, whether that file is its
+     * calculation's report -- a transmission run's, shown by re-announcing
+     * the calculation -- and `opens_at`, the point it opens it at; any other
+     * is picked in place.  Every path the row names is whole. */
+    function _openButton(row, name) {
+        const atRoot = !!row.opens_report;
+        const atWords = atRoot && row.opens_at
+            ? _runPointWords(row.opens_at) : "";
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "results-ladder-open";
+        open.textContent = "open";
+        open.title = atRoot
+            ? (atWords ? "the report at " + atWords : "the report")
+            : _shown(row.opens) + " \u2014 shown here; the sidebar stays on "
+              + "the calculation.";
+        // N identical "open" buttons name their row, and a picked one says
+        // it is showing (ui-contract.md § 4.1); the report's carry no pressed
+        // state -- its selected point is the report's own, in its table.
+        open.setAttribute("aria-label", "open " + name);
+        if (!atRoot) {
+            open.setAttribute("aria-pressed",
+                pickedRun && pickedDir === row.dir ? "true" : "false");
+        }
+        open.addEventListener("click", () => {
+            if (!atRoot) { _pickRun(row); return; }
+            const picked = pickedRun;
+            _backToRoot();
+            const at = row.opens_at && row.opens_at.bias_v != null
+                ? row.opens_at : null;
+            if (currentHandle
+                    && typeof currentHandle.selectPoint === "function") {
+                if (at) currentHandle.selectPoint({ frame: at.frame,
+                                            bias: Number(at.bias_v) });
+            } else if (at || !picked) {
+                // THE REPORT IS NOT ON SCREEN -- another file of the
+                // calculation is -- so say how to get there.
+                _sayOnLadder("To see it, open the report first: "
+                    + "choose " + _shown(row.opens) + " in the Result file "
+                    + "menu above, then click \u201copen\u201d on this row "
+                    + "again.", "warn");
+            }
+        });
+        return open;
     }
 
     function _renderLadder(ladder) {
@@ -408,8 +506,40 @@
                 // reuses (engines/transport.md \u00a7 2a.16), the server's
                 // words -- or its record of it not read, the reader's.
                 s.copied_said, s.start_unread,
+                // WHAT ITS RUN'S PLUGINS COULD NOT DO, each in the words
+                // `jobset status` says it (execution/monitor-plugins.md § 4).
+                ...(Array.isArray(s.plugins) ? s.plugins : []),
             ].filter(Boolean).join(" \u00b7 ")));
-            tr.appendChild(td(""));
+            /* THE STAGE'S RESULT IN ONE LINE, or why its newest run holds
+             * none -- the server's words (results.md § 2.4) -- and its
+             * *open*, which opens what the stage's folder opens (§ 0.1):
+             * that folder picked in place, as a run's row is. */
+            const line = td("");
+            const said = s.result_line || s.no_result;
+            if (said) line.appendChild(window.molbuilder.dom.codeWords(said));
+            if (s.opens) {
+                line.append(said ? " " : "", _openButton(
+                    { opens: s.opens.path, dir: s.folder,
+                      opens_report: s.opens_report, opens_at: s.opens_at },
+                    s.name));
+            }
+            /* REBUILD, beside the line, for a stage whose run is launched
+             * (results.md § 2.4). */
+            if (s.launch && s.folder) {
+                if (said && !s.opens) line.append(" ");
+                const again = document.createElement("button");
+                again.type = "button";
+                again.className = "results-ladder-open";
+                again.textContent = "rebuild";
+                again.title = "Make this stage's result again from its newest "
+                    + "run's files \u2014 what `jobset consolidate` does; "
+                    + "nothing is run.";
+                again.setAttribute("aria-label", "rebuild " + s.name);
+                again.addEventListener("click", () => _rebuild(
+                    s.name, s.folder));
+                line.appendChild(again);
+            }
+            tr.appendChild(line);
             tr.appendChild(td(""));
             table.appendChild(tr);
             if (s.runs_unread) {
@@ -445,55 +575,7 @@
                     .filter(Boolean).join(" \u00b7 ")));
                 const result = td("");
                 if (r.opens) {
-                    /* A ROW THAT OPENS ITS CALCULATION'S REPORT -- a
-                     * transmission run, whose result is the report at its
-                     * point (results.md § 0.1), the row says so
-                     * (`opens_report`) -- is shown by re-announcing the
-                     * calculation with that bias selected; any other run is
-                     * picked in place.  Every path the row names is whole. */
-                    const atRoot = !!r.opens_report;
-                    const open = document.createElement("button");
-                    open.type = "button";
-                    open.className = "results-ladder-open";
-                    open.textContent = "open";
-                    const atWords = atRoot && r.opens_at
-                        ? _runPointWords(r.opens_at) : "";
-                    open.title = atRoot
-                        ? (atWords ? "the report at " + atWords : "the report")
-                        : _shown(r.opens) + " — shown here; the sidebar "
-                          + "stays on the calculation.";
-                    // N identical "open" buttons name their run, and a picked
-                    // run's says it is showing (ui-contract.md § 4.1); the
-                    // report's rows carry no pressed state -- its selected
-                    // point is the report's own, shown in its table.
-                    open.setAttribute("aria-label", "open " + s.name + " " + name);
-                    if (!atRoot) {
-                        open.setAttribute("aria-pressed",
-                                          pickedRun && pickedDir === r.dir ? "true" : "false");
-                    }
-                    open.addEventListener("click", () => {
-                        if (!atRoot) { _pickRun(r); return; }
-                        _backToRoot();
-                        /* AT THE POINT THE ROW OPENS THE REPORT AT -- its
-                         * own, or a run of points' point at work's
-                         * (`opens_at`, results.md § 2.4). */
-                        const at = r.opens_at;
-                        if (!at || at.bias_v == null) return;
-                        if (currentHandle
-                                && typeof currentHandle.selectPoint === "function") {
-                            currentHandle.selectPoint({ frame: at.frame,
-                                                        bias: Number(at.bias_v) });
-                        } else {
-                            // THE REPORT IS NOT ON SCREEN -- another file
-                            // of the calculation is -- so say how to get there.
-                            _sayOnLadder("To see this point, open the report "
-                                + "first: choose " + _shown(r.opens)
-                                + " in the Result file menu above, then "
-                                + "click \u201copen\u201d on this row "
-                                + "again.", "warn");
-                        }
-                    });
-                    result.appendChild(open);
+                    result.appendChild(_openButton(r, s.name + " " + name));
                 }
                 row.appendChild(result);
                 /* WHAT THE RUN READ AND WHAT WAS CHECKED BEFORE IT WAS
@@ -584,7 +666,7 @@
             });
     }
 
-    function _showFallback(file, place, points) {
+    function _showFallback(file, sel) {
         _putAway();
         // Restore the fallback section.  The host owns its contents
         // exclusively while an inspector is mounted, so we re-insert
@@ -592,7 +674,8 @@
         els.host.innerHTML = "";
         if (els.fallback) {
             els.host.appendChild(els.fallback);
-            _renderPlaceNote(place, points);
+            _renderPlaceNote((sel && sel.place) || null,
+                             sel && sel.no_result);
         }
         _renderStatus(file, null);
     }
@@ -678,7 +761,7 @@
         if (!reg) {
             _hideLoading();
             _clearMounted();
-            _showFallback(file, place, sel && sel.points);
+            _showFallback(file, sel);
             _renderStatus("", "", scope);
             _drawExport(file || scope.dir);
             return;
@@ -710,7 +793,7 @@
         if (!inspector) {
             _hideLoading();
             _clearMounted();
-            _showFallback(file, place, sel && sel.points);
+            _showFallback(file, sel);
             _renderStatus("", "", scope);
             return;
         }

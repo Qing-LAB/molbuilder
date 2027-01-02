@@ -359,7 +359,7 @@ def emit_engine_offset(frame: Any, axis_kind: Any) -> str:
 
 def emit_vibration_record(payload: Mapping[str, Any]) -> str:
     """The VIBRATION block, format v7: the facts a SIESTA force-constant
-    run's finish reads that no SIESTA keyword states (`engines/vibration.md`
+    run's steps and result writer read that no SIESTA keyword states (`engines/vibration.md`
     § 5.3, § 5.5, `engines/vibration-siesta-run.md` § 4)
     -- ``force_criterion_ev_ang`` (the tolerance
     the reference geometry is relaxed to, `prep`'s), ``temperature_K`` (the
@@ -1021,11 +1021,10 @@ class DeckSpec:
     #: for a block the framework assembles, like the bench marks'.  ``None``
     #: for every deck but a SIESTA force-constant one.
     vibration: Optional[Mapping[str, Any]] = None
-    #: The bundle the job runs after its engine to FINISH the calculation --
-    #: `runfiles.VIBRATION_BUNDLE` for a SIESTA force-constant deck, whose run
-    #: leaves force constants and whose result the finish derives
-    #: (`engines/vibration.md` § 5.5).  ``None`` when the engine's own run
-    #: leaves the result.  A fact about this deck's run, read by `prep` onto
+    #: The bundle of this deck's kind's steps and its plugin, where it has one
+    #: -- `runfiles.VIBRATION_BUNDLE` for a SIESTA vibration's, whose plugin
+    #: derives the result from the force constants (`engines/vibration.md`
+    #: § 5.5).  ``None`` when the engine's own run leaves the result.  A fact about this deck's run, read by `prep` onto
     #: the stage's job (`Job.finish`) and by nothing else.
     finish: Optional[str] = None
     #: THE PROGRAM THIS DECK IS READ BY, where it is not its engine's own --

@@ -2369,6 +2369,57 @@ def export_cmd(bundle: str, fmt: str, to: str, **given) -> None:
         click.echo(f"note: {line}")
 
 
+@jobset_group.command("consolidate",
+                      short_help="a stage's newest run's result written from "
+                                 "the run's own files")
+@click.option("--stage", "stage", default=None,
+              help="the stage whose newest run to take (its name, or '#N' "
+                   "quoted); none, every stage's in turn.")
+@click.option("--force", is_flag=True,
+              help="rebuild even where a job still going keeps the run: a "
+                   "call that ends meanwhile is added by the job's next one.")
+@_bundle_option()
+def consolidate_cmd(stage, force: bool, bundle: str) -> None:
+    """Bring a run's result and its summary in line with its own files: the
+    stage's newest run -- with no --stage, every stage's in turn -- made
+    again from the files on disk by this molbuilder, never the job's copy.
+    It launches nothing and computes nothing, and never changes a call's or
+    the engine's own files.  A run whose job is still going is left alone and
+    the job named; --force rebuilds it all the same.  One line for each
+    stage: its state and its result's line, or why it holds none, and under it
+    each file of its run that did not read; FAILED first where a write
+    failed or the run does not read.  Exits 1 for either, or where a job
+    still going stopped it (job-system.md § 5.3)."""
+    from .materialize import consolidate
+    from .ready import readiness
+    from .runstatus import stage_line
+    calc = _calc_of(bundle, as_prepared=True)
+    name = _described_stage(stage, calc)
+    try:
+        done = consolidate(calc, name, force=force)
+    except (OSError, ValueError, KeyError) as exc:
+        # A refusal, in the verb's voice -- never a traceback.
+        raise click.ClickException(str(exc))
+    width = max((len(c.stage) for c in done), default=0)
+    for c in done:
+        if c.got.run is None:
+            # NO RUN YET, in the ready door's words, as `status` says it.
+            at = readiness(calc, c.stage)
+            click.echo(f"{c.stage:<{width}}  {at.state}  {at.detail or ''}")
+            continue
+        state = c.got.state
+        if c.failed is not None:
+            click.echo(f"FAILED  {c.stage:<{width}}  {state}  {c.failed}")
+            continue
+        line, why = stage_line(calc, c.got)
+        click.echo(f"{c.stage:<{width}}  {state}  "
+                   + (c.kept or line or why or c.got.detail or ""))
+        for words in c.unread:
+            click.echo(f"{'':<{width}}  {words}")
+    if any(c.failed or c.kept for c in done):
+        click.get_current_context().exit(1)
+
+
 @jobset_group.command("scratch",
                       short_help="the engine's scratch a calculation's runs "
                                  "hold -- listed; --empty removes it")

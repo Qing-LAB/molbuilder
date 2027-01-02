@@ -25,7 +25,7 @@ tabs' endpoints -- ``/api/watch/*`` and ``/api/spectra/*`` for trajectory
 and spectra, ``/api/files/*`` for the source / structure previews -- so
 those are not re-exposed here.  ``/api/results/*`` is reserved for
 results-only operations (``dir``, a run's ``load``, its messages'
-``notify`` switch), which stay
+``notify`` switch, a stage's ``rebuild``), which stay
 in this blueprint without touching the other tabs' blueprints.
 
 Spec: ``docs/web/results.md``.
@@ -322,6 +322,43 @@ def api_results_notify():
     set_notify_off(run, body["off"])
     return jsonify({"ok": True, "notify_off": notify_off(run),
                     "run_folder": str(run)})
+
+
+@bp.route("/api/results/rebuild", methods=["POST"])
+def api_results_rebuild():
+    """A STAGE'S RESULT AND SUMMARY MADE AGAIN FROM ITS RUN'S FILES, from the
+    ladder's *Rebuild* (`web/results.md` § 2.4) -- the JSON body ``{path}``,
+    the stage's folder: what `jobset consolidate --stage` does, through its
+    one entry (`jobset.materialize.consolidate`).  Answers ``{ok, stage,
+    state, line, unread, kept}`` -- the stage's state, and its line after, or
+    why it has none (`jobset.runstatus.stage_line`), each file of its run that
+    did not read, said (``unread``), and ``kept``, the words naming
+    the job where one still going keeps the run and nothing was done.  400
+    for a folder of no stage, and for a write that failed, in its words."""
+    from molbuilder.calcdirs import where
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.identity import stage_name
+    from molbuilder.jobset.materialize import consolidate
+    from molbuilder.jobset.runstatus import stage_line
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not body.get("path"):
+        return err("the body is a JSON record {path}: path the stage's "
+                   "folder", 400)
+    at = where(_folder_of(str(body["path"])))
+    if at.root is None or at.stage is None:
+        return err("this folder is no stage's: a result is rebuilt for a "
+                   "stage", 400)
+    try:
+        calc = open_calculation(at.root)
+        done, = consolidate(calc, stage_name(at.stage))
+        said, why = stage_line(calc, done.got)
+    except (OSError, ValueError, KeyError) as exc:
+        return err(str(exc), 400)
+    if done.failed is not None:
+        return err(done.failed, 400)
+    return jsonify({"ok": True, "stage": done.stage, "state": done.got.state,
+                    "line": said or why, "unread": list(done.unread),
+                    "kept": done.kept})
 
 
 @bp.route("/api/results/load", methods=["GET"])

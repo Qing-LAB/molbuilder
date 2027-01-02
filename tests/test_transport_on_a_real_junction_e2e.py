@@ -66,7 +66,7 @@ from support.real_runs import (RealRun, Said, copy_of, makes_a_real_run,
                                notified, on_the_road, point_row, prepped,
                                road_at, stage_status, stopped_by_its_line,
                                taken, told, typed)
-from support.tooling import needs
+from support.tooling import expect, needs
 from support.road import (TYPED, all_written, molbuilder, one_rank,
                           set_by_the_person)
 from molbuilder.structure import FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL
@@ -1102,7 +1102,6 @@ def _picked_in_the_tree(page, opener: str, tree, cite) -> str:
     from the projects ``tree``'s root, by its rows: the picked one's line,
     once the describe door answered it, returned, the dialog left open on
     *Cite this*."""
-    from playwright.sync_api import expect
     parts = Path(cite).parts
     page.locator(opener).click()
     dialog = page.locator("dialog.molbuilder-tree-picker-dialog")
@@ -1123,7 +1122,6 @@ def _cited_on_the_tab(page, base, junction, cite=None) -> dict:
     the tree's root -- as a person cites it: *Choose junction…*, the tree
     walked to it, *Cite this* (:func:`_picked_in_the_tree`) -- and what the
     describe door answered the page for the citation."""
-    from playwright.sync_api import expect
     cite = cite or junction.cite
     page.goto(f"{base}/transport-calculation",
               wait_until="domcontentloaded")
@@ -1151,7 +1149,6 @@ def test_the_form_draws_its_rungs_and_choosing_a_junction_cites_the_run(
     THE SILENT FAILURE: a control renamed in the page, so the button does
     nothing when clicked and the form has nowhere to draw, with no error
     anywhere."""
-    from playwright.sync_api import expect
     from conftest import point_the_one_door_at
     from support.live_server import serve
     point_the_one_door_at(junction.tree.parent, monkeypatch.setenv)
@@ -1251,7 +1248,6 @@ def test_the_shared_panel_says_which_kind_of_citation_its_values_came_from(
     by the page, so the panel says the citation answered nothing while it
     holds every value it answered; a transport page saying what made the
     frames."""
-    from playwright.sync_api import expect
     from conftest import point_the_one_door_at
     from support.live_server import serve
     point_the_one_door_at(junction.tree.parent, monkeypatch.setenv)
@@ -1275,7 +1271,6 @@ def _the_card_says_the_set(card, junction):
     the set: no row in other words, no note drawn, no word of what the set
     is or where it came from.  THE SILENT FAILURE: a transport page telling
     a person how the frames were made."""
-    from playwright.sync_api import expect
     from molbuilder.vibration_frames import ROWS
     expect(card).to_contain_text(f"{_N_FRAMES} frames", timeout=15000)
     text = card.inner_text()
@@ -2783,8 +2778,8 @@ def test_a_failed_point_is_said_once_per_reason_and_its_round_by_the_milestone(
     milestone, each frame's point by its own word and why; the finish says
     the run failed, the first point short of done and how many, and the last
     round.
-    `status` counts the points that failed beside those done.  And each
-    point says why it stopped in TBtrans's own words, with what they may
+    `status` counts the points that failed beside those done.  And the
+    first point says why it stopped in TBtrans's own words, with what they may
     mean (`engines/transport.md` § 6.3: *"When a run stops, the result says
     why in the engine's words -- a SIESTA or TBtrans `die` prints its
     reason, then *Stopping Program from Node*, and the reading pass keeps
@@ -2838,16 +2833,18 @@ def test_a_failed_point_is_said_once_per_reason_and_its_round_by_the_milestone(
         f"the run: {_count(0, total, _N_FRAMES, failed=failed)} |"), finish
     status = c.said["status transmission"].output
     assert _count(0, total, _N_FRAMES, failed=failed) in status, status
-    # WHY EACH POINT STOPPED, as the status door reads it: TBtrans's line
-    # and the table's meaning beside it.
-    points = stage_status(c.bundle, "transmission").points
-    assert len(points) == total, points
-    for p in points:
-        said = (p["detail"] or "").lower()
-        assert ("gamma calculation while you request transmission k-points"
-                in said), p
-        assert "what it may mean: " in said and (
-            "leave tbt_k_grid blank or 1 1 1" in said), p
+    # WHY THE FIRST POINT STOPPED, as the status door reads its folder:
+    # TBtrans's line and the table's meaning beside it -- and every other
+    # one as the run's index keeps it (`execution/monitor-plugins.md` § 7).
+    first, *others = stage_status(c.bundle, "transmission").points
+    assert len(others) == total - 1, others
+    said = (first["detail"] or "").lower()
+    assert ("gamma calculation while you request transmission k-points"
+            in said), first
+    assert "what it may mean: " in said and (
+        "leave tbt_k_grid blank or 1 1 1" in said), first
+    assert [(p["state"], p["detail"]) for p in others] == [
+        ("failed", r["why"]) for r in rows[1:]], others
 
 
 def test_a_device_point_that_finishes_unconverged_is_walked_on_and_said_once(
@@ -3688,6 +3685,15 @@ def test_a_scripts_read_of_a_sorted_run_stands_on_the_persons_atoms(junction):
     assert atoms.user != atoms.engine, "this junction's sort moved nothing"
     engine_of = atoms.map_to_engine_index(list(range(atoms.n_atoms)))
     out = run_of(seed).stdout
+    # ITS LADDER ROW COUNTS ITS SCF AS ITS OUTPUT DOES (`web/results.md`
+    # § 2.4), one step a cycle.
+    from molbuilder import calculation
+    from molbuilder.jobset.runstatus import ladder_view
+    from molbuilder.parse.engines.siesta_reader import read_output
+    cycles = len(read_output(out).finish()["steps"][-1]["scf_history"])
+    row, = [r for r in ladder_view(calculation.open(run.bundle))["stages"]
+            if r["name"] == "seed"]
+    assert cycles and row["result_line"] == f"{cycles} SCF steps", row
     forces = [row.split() for row in
               next(seed.glob("*.FA")).read_text().splitlines()[1:]]
     forces = np.array([[float(v) for v in row[1:4]] for row in forces])
@@ -6541,7 +6547,6 @@ def test_the_tab_cites_a_frame_set_of_the_junction_it_extends(
     showing the set; the reload dropping the set; the picker asking without
     `reuses`, so the moved set cites; a plan not asked again when the
     junction changes."""
-    from playwright.sync_api import expect
     from conftest import point_the_one_door_at
     from molbuilder.task import of as task_of
     from support.live_server import serve

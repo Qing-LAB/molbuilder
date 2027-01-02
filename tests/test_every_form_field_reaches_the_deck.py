@@ -232,7 +232,7 @@ def test_every_field_the_form_offers_changes_what_the_engine_reads(
                  for k, text in deck.items()}
         if engine == "siesta" and calculation == "vibration":
             # ...AND THE RUN'S OWN RECORD OF IT, which SIESTA skips and the
-            # run reads: the finish sums its thermochemistry at its
+            # run reads: the result writer sums its thermochemistry at its
             # temperature, the force constants plan the optical calls from
             # its Raman for (`engines/vibration-siesta-run.md` § 3).
             from molbuilder.deck_record import extract_vibration_record

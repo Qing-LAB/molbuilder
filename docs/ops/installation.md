@@ -523,7 +523,7 @@ Four things are worth knowing before you move it.
   (80 → 89). Why every env needs one is the next paragraph.
 
 **It does not appear in a generated job script, and that is why every env
-needs one.** Every python a job runs — its deck, its monitor, its finish — is
+needs one.** Every python a job runs — its deck, its monitor, its plugins — is
 the activated env's own, `$CONDA_PREFIX/bin/python3`, and a job whose env
 holds none stops before it starts ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2). The
 variable reaches a job by deciding what the env *contains*, never by being

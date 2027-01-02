@@ -11,6 +11,28 @@
 - ask first: sbatch, conda install, conda create, conda remove
 - tool traces:
 
+## What it is for
+
+Stated in `docs/design.md`, *Mission* and *Stance*; every design is judged
+against it first, and only the person changes it.
+
+- **Purpose**: a scientist builds a molecular structure and runs an
+  optimization, a vibration or a transport calculation on it with SIESTA or
+  PySCF, and reads its results in the Results tab or a notebook.
+- **Who does what**: molbuilder writes the setups, runs them, reads them back
+  and says what may be worth checking. The experiment, the recipe and every
+  scientific choice are the person's; what molbuilder chose for them is said.
+- **Shape**: one road for every calculation — describe, prep, launch, status —
+  bending only on the axes of `docs/execution/architecture.md` § 0; what
+  differs is a record, never a branch; the command line and the pages call the
+  same functions; a job's folder runs without molbuilder installed.
+- **What goes first**: the calculation goes on, over any check, report or
+  upkeep of molbuilder's own; what was computed is never lost or changed; a
+  true statement over a complete-looking one; fewer pieces over covering a
+  case nobody meets.
+- **How it is used**: `docs/workflow.md` § 5 and § 9, the whole road once in
+  `docs/execution/worked-example.md`.
+
 ## Where the rules live
 
 - The contracts under `docs/` are the rules, grouped by domain
@@ -29,7 +51,12 @@
   saves; `job-system.md` and `job-request.md` the jobs; `runs-of-points.md`
   the run of points — the walk, the index, the declaration
   (`jobset.points.PointsOf`), the kind's pick and what a planned point's
-  folder holds (§ 1.2b); `run-reports.md` a run's events and who sends each.
+  folder holds (§ 1.2b); `run-reports.md` a run's messages and who sends each; `monitor-plugins.md`
+  what runs when something happens to a run, the run's summary and its lock,
+  and what a view reads.
+- Durable decisions, with their reasons: `docs/design.md`, *Decisions*; the
+  person's words on an open item: that item in the plan. Words: the index in
+  `docs/README.md`.
 
 ## Prior art
 
@@ -50,12 +77,47 @@ Two layerings, both kept by review (`docs/execution/architecture.md` § 1):
 An import pointing up either layering is a finding wherever it sits — at a
 module's top or inside a function — apart from A7's named exceptions.
 
+## Rules for building here
+
+- **How you work**: `docs/process/conventions.md` § 1; a design is written
+  into its contract and agreed before any code (the plan, *How a release
+  closes*, step 1). A new requirement is first fitted to what exists.
+- **One way for each job**: `docs/architecture.md` § 2, the task → tool table,
+  and `docs/execution/architecture.md` § 3.2, one door per fact. What these
+  settle most often:
+  - what differs by kind or engine: a row of the kind or engine table
+    (`docs/execution/architecture.md` § 3.3), never an `if` on a name;
+  - an engine's file: read through the parser module, never opened by its
+    user (`docs/model/parse.md` § 4a, § 5.5);
+  - **work done because a run moved on, a point ended or a run ended: a
+    monitor plugin**, one function and one table entry
+    (`docs/execution/monitor-plugins.md`). The monitor, the run script, a
+    kind's step and a page are never given such work by hand;
+  - a file written: `persist`, whole and then put in place; the summary of a
+    run alone is added to, under its lock;
+  - a file name: `runfiles`; a refusal: the edge that says it
+    (`docs/execution/job-contracts.md` § 6.1).
+- **The shape of calls and commands**: `docs/process/conventions.md` § 3; the
+  verbs, `docs/execution/job-system.md` § 5.3.
+- **Names**: the word index of `docs/README.md`; a word it holds is used for
+  nothing else, and a new one is entered in the same edit.
+- **Documents**: `docs/README.md`, R1 to R5. A contract states the rule and
+  points at the plan for what is not built.
+- **User documents**: `docs/ops/getting-started.md`,
+  `docs/execution/worked-example.md` and the guides, whenever something a
+  person types or sees changes.
+- **Decided by the person**: every design change, and every change they will
+  see beyond what they agreed; what is removed, listed before the commit; the
+  words of a page or message that carry a scientific statement; a push.
+- **Left for later**: the plan, under *What runs next* or the release it
+  belongs to.
+
 ## Code that runs elsewhere
 
 Modules copied beside a job and imported there without molbuilder: the
 members of each bundle in `runwrap.BUNDLES` (`runwrap.members`) — the
-monitor's, a SIESTA vibration's own steps (`plan`, `record`, `pick`,
-`finish-run`) and the PySCF script's imports — all gathered by one closure
+monitor's, a SIESTA vibration's own steps (`plan`, `record`, `pick`)
+and its plugin `spectrum`, and the PySCF script's imports — all gathered by one closure
 (`runwrap.bundle_members`) from each module's `TRAVELS_WITH`. Each imports
 the other members both ways (`try: from .x import ...` / `except
 ImportError: from x import ...`) and declares `TRAVELS_WITH` for what it
@@ -162,6 +224,8 @@ its readers.
   draws: its phase dots, status line and *yet* words, composing none of it)
   and by the infrared and Raman sentences (`infrared.no_charges_reason`,
   `raman._way_on_without_a_spectrum`, `raman_view`'s empty grid).
+- A run's index, its summary and its lock, and the events that write the last two
+  (`docs/execution/monitor-plugins.md`): every view reads the first two, a job alone holds the lock.
 - The status rows every surface reads (`jobset.runstatus.StageStatus`, its
   `points` the run's own rows as `continuation.point_rows` makes them):
   `jobset status`, the Results tab's ladder (`every_run`), Task setup's and
@@ -261,12 +325,13 @@ tool itself).
   (`run tests/x.py -- --tb=short`); default workers.
 - The whole fast suite is `run none2e` (8073 tests, about ten and a half
   minutes at 2.116.1); it is never a default release step — only when a
-  targeted set cannot bound the change, said why first. The slow browser and
-  engine tests run once, last, and only the named files
-  (`run tests/<file>_e2e.py`), one file at a time, never the whole `run e2e`
-  batch unless the person asks: the slowest, `test_siesta_vibration_e2e` and
-  `test_transport_on_a_real_junction_e2e`, take about 30 and 25 minutes, the
-  others under ten each. A batch holds `.test-progress/<batch>.lock`.
+  targeted set cannot bound the change, said why first. Slow browser and
+  engine tests: `docs/process/testing.md` § 7 (by node id, for what the change
+  altered; one that starts an engine on the person's word). A batch holds `.test-progress/<batch>.lock`.
+- A failing test is read to its cause before the release, old or new; a change
+  that adds or edits a test file also runs `tests/test_missing_test_tooling.py`
+  (`docs/process/testing.md` § 7). The browser library is imported from
+  `support.tooling` alone (§ 4).
 - `tests/support/` (the road helpers) is imported only under pytest, never by
   a bare script. A test writes only to its temp folders.
 - One test on the old release: `compare_head.py --ref <tag> --unpack-to
@@ -274,6 +339,38 @@ tool itself).
   reads that the change added — a case table's row (`tests/data/*.toml`), a
   fixture (`tests/conftest.py`), a helper (`tests/support/`); then from
   `<scratch>/past` run `<python> tools/testrun.py run tests/<file>::<test>`.
+
+## Traps when writing here
+
+Each has already cost time here.
+
+- **Work bolted on where it was first needed.** Before a caller is added for
+  something a run needs done, ask which framework has that moment already.
+  Check: list every site that writes or composes the same result; more than
+  one is the defect.
+- **Every item read again to add one.** For each step that runs per point, ask
+  what it costs at the last point, and time it on a real run's size.
+- **A view that works through outputs.** Check what `status` and the Results
+  tab open for a run of a hundred points.
+- **A failure explained by something never seen here.** The one way runs have
+  ended short is the time limit; a design names the failures observed.
+- **A word already taken.** Look it up in the word index before naming
+  anything (*task*, *record*, *door*, *floor* are taken).
+- **After a rename or a removal**, search the old name in every spelling
+  across code, scripts, documents, tests and notebook outputs.
+- **Before changing what a shared table, pattern or function returns**, list
+  every reader and compare old and new on a real run's files.
+- **A module that travels beside a job** imports both ways and stays loadable
+  alone; ask `runwrap.members` before adding an import.
+- **A broad `except`** lets a refusal or a time-out through as if it were an
+  ordinary failure; an array is never tested for truth.
+- **A page's poll** leaves what the person set alone when nothing changed, and
+  every listener is taken away when its viewer goes.
+- **A failing test is judged against the contract**, by reading the code and
+  the log, never edited to what the code prints.
+- **Tables between `<!-- manifest:… -->` markers** are written by
+  `tools/manifest.py`, never by hand.
+- `docs/process/code-audit.md` § 3 lists the pages' own.
 
 ## Pages
 
@@ -290,6 +387,24 @@ tool itself).
 
 ## Review
 
+- **Every review is holistic, at the system and framework level** *(the
+  user, 2026-12-31: "all review are required to be done holistically at the
+  system and framework level")*: no reader reads a diff alone. Each reads
+  every part the change touches whole, with everything those parts touch,
+  and asks of it the whole-system round's questions — each thing at its
+  owner and on its layer; one home for each fact; the framework's one way,
+  never a second beside it; tables as data, not branches on a name; one
+  shape for every call of a kind; code handcrafted or duplicated where the
+  framework belongs; obsolete design; documents true to each other and to
+  the code — and walks each road a result takes (a first run, a stopped
+  run, a continued run, a refinement) from the person's side: what they
+  open and see at every moment. Every site that writes or composes the same
+  result or answer is listed; more than one writer is a finding. The small
+  change's review below is holistic too.
+- **A design is read before it is built**: a step that sets up or reshapes an
+  owner, a set of states, a file format, an interface or a shared way is read
+  once by `design-reviewer`, before its tests are designed. Its findings go to
+  the person with what would change.
 - **The rounds** (the plan's *How a release closes*, step 3): round 1 and
   round 2 by new readers each — a correctness and a one-home reader for each
   part of the change, a sweep of the whole repository where the rule is
@@ -328,9 +443,9 @@ tool itself).
      or saved state for it are reported as code to remove, never as a gap to
      fill; where the case can still happen, the fix is a plain refusal and a
      sentence in the documents, never new machinery.
-  3. Did this change touch it? A problem in code or behaviour the change did
-     not touch, and was not asked to change, is left out of the report — a
-     finding only where this change's own edit made it wrong.
+  3. Is it in the parts the change touches, or in what they touch? A
+     system- or framework-level defect there is a finding whether or not
+     this change's own edit made it (the first rule above).
 
 ## Parts
 

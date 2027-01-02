@@ -10,7 +10,8 @@ imports some of these in turn).
 The PySCF deck is rendered by ``molbuilder.pyscf.vibration_deck`` through
 the ordinary ``spec_for`` seam; the PySCF script imports what it runs of
 these -- the assembly and the thermochemistry among them -- from
-``mb_pyscf.pyz`` (`engines/vibration.md` § 4.1), a SIESTA finish runs from
+``mb_pyscf.pyz`` (`engines/vibration.md` § 4.1), a SIESTA vibration's
+steps run from
 ``mb_vibration.pyz``.
 
 A spectra calculation is described by `PySCFConfig`; the shape the deck and

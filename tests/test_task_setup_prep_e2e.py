@@ -47,6 +47,7 @@ from support.task_setup_page import (edited_by_hand, file_text, machine,
                                      page_free, picked_by_the_page,
                                      task_setup_on, unfold, wait_for_file)
 from support.machines import SLURM, WORKSTATION
+from support.tooling import expect
 
 
 @pytest.fixture(autouse=True)
@@ -1488,7 +1489,6 @@ def test_choosing_a_machine_puts_it_in_the_command_you_copy(
     `pre.ts-cmd` blocks a person actually copies were built before the
     machine existed and kept a command with no `--target` in it.
     """
-    from playwright.sync_api import expect
     task_setup_on(page, app_at, two_stage_dir)
     opt = machine(page, a_named_machine)
     opt.click()

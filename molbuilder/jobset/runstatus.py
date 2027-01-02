@@ -48,7 +48,9 @@ from ..runrecord import (CONTINUED_FROM, COPIED_IN_FROM, LaunchRecordError,
 from .commands import (block, command, launch_lines, launch_pending,
                        prep_group_lines, prep_of)
 from .continuation import (PointsReading, gathered_lines, pending_words,
-                           read_points, read_run, relaunch_said, unreadable)
+                           points_shown, read_run, relaunch_said,
+                           stage_result, stage_shown, unreadable,
+                           with_starts)
 from .plan import resources_text, table_lines
 from .ready import ITS_PREP_CLEARS, ready_words
 
@@ -125,8 +127,8 @@ class StageStatus:
     #: ``converged`` (its run's verdict), ``done``, ``why``,
     #: ``started_from``, ``continued_from``, ``taken_from`` and ``came_from``
     #: (the one composer's sentence; ``start_unread``, the reader's words,
-    #: when its record does not read) and ``took``, read from the point's own files
-    #: (`continuation.point_rows`, `execution/runs-of-points.md` § 4.7) --
+    #: when its record does not read) and ``took``, as the run is shown
+    #: (`continuation.points_shown`, `execution/runs-of-points.md` § 4.7) --
     #: or ``[]``.
     points: List[Dict[str, Any]] = field(default_factory=list)
     #: WHAT A STAGE NOT LAUNCHED YET, OR LAUNCHED AND NOT PLANNED YET, WILL
@@ -172,6 +174,12 @@ class StageStatus:
     #: The job request's other grouping of the job prep formed it in, a
     #: note (`ready.Readiness.regrouped`): it launches as prepared.
     regrouped: Optional[str] = None
+    #: ITS NEWEST RUN'S ANSWER, read once (`continuation.stage_shown`):
+    #: what its state comes from, what :func:`every_run` takes for that run,
+    #: and what the view that shows the stage's line and what it opens
+    #: composes them from (:func:`ladder_view`) -- never on the wire, and
+    #: no line composed here: a status shows none (`web/results.md` § 2.4).
+    got: Any = field(default=None, repr=False, compare=False)
 
     @property
     def name(self) -> str:
@@ -194,8 +202,9 @@ class StageStatus:
         library keeps them together, not a shape to export. Flattening here
         rather than nesting keeps this dict exactly what it has always been.
         """
-        d = dataclasses.asdict(self)
+        d = dataclasses.asdict(dataclasses.replace(self, got=None))
         d.pop("ref")
+        d.pop("got")
         # A STAGE WHOSE RUN WAS COPIED IN, said by the one composer
         # (`runrecord.copied_in_said`), beside what it is a copy of.
         d["copied_said"] = (copied_in_said(self.copied_from)
@@ -347,6 +356,38 @@ def _run_opens(run: Path, at_opens: Optional[str]) -> Optional[str]:
     return own if own is not None else at_opens
 
 
+def _report_at(calc, opens: Optional[str], point) -> Dict[str, Any]:
+    """WHETHER WHAT A ROW OR A VIEW OPENS IS ITS CALCULATION'S REPORT
+    (``opens_report``), and the point it opens it at (``opens_at``, in its
+    one wire form; `web/results.md` § 0.3, § 2.4) -- the one rule for a run's
+    row, a stage's row and a stage's folder."""
+    from ..calcdirs import description_path
+    report = (opens is not None
+              and Path(opens) == description_path(Path(calc.base)))
+    return {"opens_report": report, "opens_at": point if report else None}
+
+
+def _stage_opens(calc, got) -> Dict[str, Any]:
+    """WHAT A STAGE'S FOLDER OPENS (`model/parse.md` § 5.2, `web/results.md`
+    § 0.1) -- its newest run's (``got``, `continuation.stage_shown`), as that
+    file's row (`runs.file_row`, ``None`` where none), and, where it is the
+    calculation's report, the point it opens at (:func:`_report_at`): the
+    run's own, or a run of points' point at work's."""
+    from ..runs import file_row
+    from .points import point_of
+    point = None
+    if got is not None and got.path is not None:
+        if got.reading is not None:
+            row, _folder = _at_work(got.reading, Path(got.run))
+            point = row["wire"] if row is not None else None
+        else:
+            pt = point_of(calc, got.run)
+            point = pt.to_wire() if pt is not None else None
+    path = str(got.path) if got is not None and got.path is not None else None
+    return {"opens": file_row(path) if path is not None else None,
+            **_report_at(calc, path, point)}
+
+
 def points_view(calc, run) -> Dict[str, Any]:
     """A RUN OF POINTS, AS A READER SEES IT (`architecture.md` § 3.2,
     `web/results.md` § 3a) -- ``{state, detail, at_work, opens}``: its
@@ -354,11 +395,17 @@ def points_view(calc, run) -> Dict[str, Any]:
     (:func:`_at_work`) -- its point in its one wire form, its folder, its
     record (the run door's `record_of`) and the row of the file its folder
     opens; and **what the run opens** (:func:`_run_opens`).  Every path
-    whole; the run read once (`continuation.read_points`)."""
+    whole; the run read once (`continuation.points_shown`)."""
     from ..identity import stage_name
-    from ..runs import file_row, openable, record_of, run_of
     run = Path(run)
-    reading = read_points(calc, stage_name(where(run).stage), run)
+    return _points_as_read(
+        run, points_shown(calc, stage_name(where(run).stage), run))
+
+
+def _points_as_read(run: Path, reading: PointsReading) -> Dict[str, Any]:
+    """:func:`points_view` of a run whose reading the caller holds -- its
+    own folder's, and its stage's (:func:`stage_view`)."""
+    from ..runs import file_row, openable, record_of, run_of
     row, folder = _at_work(reading, run)
     at_work, at_opens = None, None
     if row is not None:
@@ -383,7 +430,7 @@ def _run_row(calc, n: int, folder: Path, point, *, state, detail,
     (``opens_report``) and the point it opens it at (``opens_at``, its own
     unless the caller names the point at work's), the deck its run read and
     the check written before it -- through the run door (``ran``, its
-    `Run`), every path whole -- what it is a copy of (``copied``, the
+    `Run`, or a point's `runs.PointFiles`), every path whole -- what it is a copy of (``copied``, the
     caller's reading, :func:`_copied`) or, where a run's record of it does
     not read, the reader's words (``start_unread``), and where it came from
     in the one composer's words (``came``: a run, the run it continued
@@ -391,20 +438,14 @@ def _run_row(calc, n: int, folder: Path, point, *, state, detail,
     § 5.4)."""
     deck, report = (ran.deck, ran.report) if ran is not None else (None,
                                                                    None)
-    from ..calcdirs import description_path
-    report_opened = (opens is not None
-                     and Path(opens) == description_path(Path(calc.base)))
     return {"run": attempt_name(n),
             **(point if point is not None
                else dict.fromkeys(("frame", "of", "bias_v"))),
             "dir": str(folder), "state": state, "detail": detail,
             "converged": converged,
             "opens": opens,
-            # A ROW THAT OPENS ITS CALCULATION'S REPORT SAYS SO, and the
-            # point it opens it at (`web/results.md` § 0.3, § 2.4).
-            "opens_report": report_opened,
-            "opens_at": ((opens_at if opens_at is not None else point)
-                         if report_opened else None),
+            **_report_at(calc, opens,
+                         opens_at if opens_at is not None else point),
             "deck": str(deck) if deck is not None else None,
             "validation": str(report) if report is not None else None,
             # A RUN COPIED IN from the finished calculation this one reuses,
@@ -438,38 +479,41 @@ def every_run(calc, st: StageStatus) -> List[Dict[str, Any]]:
     (`web/results.md` § 2.4): each attempt in order, read as `status` reads
     a run -- a run of points (`calcdirs.Where.of_points`) as the run it is,
     its own row first (its state and count, what it opens and the point it
-    opens a report at, :func:`_run_opens`), then each of its points' folders
-    opened, from the same reading's rows; any other run by the run door
+    opens a report at, :func:`_run_opens`), then each of its points, from
+    the same reading's rows and the files its folder holds by their names
+    (`runs.points_files`); any other run by the run door
     (`runs.state_of`), its point where it has one (`points.point_of`: a
-    transmission run once).  **A run's points are read once per answer**
+    transmission run once).  **A run is read once per answer**
     (`architecture.md` § 3.2): the stage's newest run is the stage row's
-    own reading (``st``), in the run's own words where it is not launched.
-    ``[]`` for a stage nothing has prepared."""
+    own answer (``st.got``, `continuation.stage_shown`), in the run's own
+    words where it is not launched.  ``[]`` for a stage nothing has
+    prepared."""
     from ..calcdirs import RunPlace
-    from ..runs import openable, run_of, state_of
+    from ..runs import openable, points_files, run_of, state_of
     from .points import point_of
     if not st.dir:
         return []
     stage_dir = Path(calc.base) / st.dir
+    newest = st.got
     rows: List[Dict[str, Any]] = []
     for n in attempts_in(stage_dir):
         run_dir = attempt_dir(stage_dir, n)
+        mine = (newest is not None and newest.run is not None
+                and Path(newest.run).name == run_dir.name)
         if where(run_dir).of_points:
             # THE STAGE ROW'S OWN READING for its newest run -- its state
             # whole; its detail the run's own words where the ready door
             # worded a run not launched for its launch.
-            reading = (PointsReading(
-                st.state,
-                pending_words(run_dir) if st.state == "pending"
-                else st.detail,
-                tuple(st.points), st.launch)
-                if run_dir.name == st.attempt
-                else read_points(calc, st.ref.name, run_dir))
+            reading = (dataclasses.replace(
+                newest.reading, detail=pending_words(run_dir))
+                if mine and newest.reading.state == "pending"
+                else newest.reading if mine
+                else points_shown(calc, st.ref.name, run_dir))
             place = RunPlace.of(run_dir)
-            # WHAT EACH POINT'S FOLDER OPENS, asked once a point -- the
-            # point at work's the run's own until its root holds a result.
-            opened = {r["rel"]: openable(place.point(r["rel"]))[0]
-                      for r in reading.rows if r["opened"]}
+            # WHAT EACH POINT'S FOLDER OPENS, once a run -- the point at
+            # work's the run's own until its root holds a result.
+            files = points_files(run_dir, [r["rel"] for r in reading.rows
+                                           if r["opened"]])
             row, _folder = _at_work(reading, run_dir)
             copied, unread = _copied(calc.base, run_dir)
             # WHAT IT CONVERGED, by the one rule its stage row says it with
@@ -478,8 +522,9 @@ def every_run(calc, st: StageStatus) -> List[Dict[str, Any]]:
                 calc, n, run_dir, None, state=reading.state,
                 detail=reading.detail,
                 converged=reading.converged(calc.task, st.ref.name),
-                opens=_run_opens(run_dir, opened.get(row["rel"])
-                                 if row is not None else None),
+                opens=_run_opens(run_dir, files[row["rel"]].opens
+                                 if row is not None and row["rel"] in files
+                                 else None),
                 copied=copied, start_unread=unread,
                 opens_at=row["wire"] if row is not None else None,
                 came=_continued_said(run_dir)))
@@ -490,15 +535,19 @@ def every_run(calc, st: StageStatus) -> List[Dict[str, Any]]:
                 rows.append(_run_row(
                     calc, n, folder, r["wire"], state=r["state"],
                     detail=r["detail"] if r["done"] else r["why"],
-                    converged=r["verdict_words"], opens=opened[r["rel"]],
-                    copied=r["copied_from"], ran=run_of(folder),
+                    converged=r["verdict_words"],
+                    opens=files[r["rel"]].opens,
+                    copied=r["copied_from"], ran=files[r["rel"]],
                     # A POINT TAKEN OVER, marked so (§ 5.4).
                     came=r["came_from"] if r.get("taken_from") else None))
             continue
         ran = run_of(run_dir)
         if ran is None:
             continue
-        got = state_of(ran)
+        # THE STAGE ROW'S OWN ANSWER for its newest run -- the run door's
+        # state it was read with (``status``); any other, read here.
+        got = (newest.status if mine and newest.status is not None
+               else state_of(ran))
         pt = point_of(calc, run_dir)
         copied, unread = _copied(calc.base, run_dir)
         rows.append(_run_row(calc, n, run_dir,
@@ -511,16 +560,31 @@ def every_run(calc, st: StageStatus) -> List[Dict[str, Any]]:
     return rows
 
 
-def ladder_view(calc, *, state=None) -> Dict[str, Any]:
+def ladder_view(calc, *, state=None, lines: bool = True) -> Dict[str, Any]:
     """A CALCULATION'S LADDER, as a reader sees it (`web/results.md` § 2.4)
     -- the status door's one wire form (`JobSetStatus.to_dict`), the next
     step included, and under each stage EVERY RUN of it (:func:`every_run`),
     each run's points read once; a stage whose runs do not list says why on
     its row (``runs_unread``), the other stages kept.  ``state``, the ready
-    door's answer where the caller read it already."""
+    door's answer where the caller read it already.  ``lines``, the view
+    that shows each stage's line -- the Results tab's -- composes it here,
+    and only here, from the row's answer (``StageStatus.got``, never read
+    again): ``result_line`` and ``no_result`` by the one composer
+    (:func:`stage_line`), what the stage's folder opens
+    (:func:`_stage_opens`), ``folder``, that folder whole, and ``plugins``, what the run's
+    plugins could not do (:func:`plugins_said`); a view that shows none of
+    them -- Task setup's -- asks without."""
     status = jobset_status(calc, state=state)
     ladder = status.to_dict()
     for row, st in zip(ladder["stages"], status.stages):
+        if lines:
+            got = st.got
+            row["result_line"], row["no_result"] = (
+                stage_line(calc, got) if got is not None else (None, None))
+            row.update(_stage_opens(calc, got),
+                       folder=(str(Path(calc.base) / st.dir) if st.dir
+                               else None))
+            row["plugins"] = plugins_said(got)
         try:
             row["runs"] = every_run(calc, st)
         except (OSError, ValueError) as exc:
@@ -528,12 +592,41 @@ def ladder_view(calc, *, state=None) -> Dict[str, Any]:
     return ladder
 
 
+def stage_view(calc, stage: str) -> Dict[str, Any]:
+    """A STAGE'S FOLDER, AS A READER SEES IT (`web/results.md` § 0.1;
+    `architecture.md` § 3.2) -- ``{run, state, detail, opens, opens_report,
+    opens_at, record, points, no_result}``: its newest run
+    (`continuation.stage_shown`, read once), that run's state and detail,
+    what it opens (:func:`_stage_opens`), the newest run's own view -- a run
+    of one's ``record``, through `runs.record_of(run, status=got.status)`; a
+    run of points' ``points``, as its own folder shows it
+    (:func:`points_view`), from the same reading -- and, where its result
+    is missing, its pair's sentence why (:func:`stage_line`, its line not
+    composed: the view shows none).  Every path whole; ``run`` ``None`` for
+    a stage with no run yet."""
+    from ..runs import record_of, run_of
+    got = stage_shown(calc, stage)
+    record = points = None
+    if got.reading is not None:
+        points = _points_as_read(Path(got.run), got.reading)
+    elif got.run is not None:
+        ran = run_of(got.run)
+        record = (record_of(ran, status=got.status) if ran is not None
+                  else None)
+    why = stage_line(calc, got, line=False)[1]
+    return {"run": str(got.run) if got.run is not None else None,
+            "state": got.state, "detail": got.detail,
+            **_stage_opens(calc, got),
+            "record": record, "points": points, "no_result": why}
+
+
 def views_of(folder) -> Dict[str, Any]:
     """THE VIEWS A FOLDER IS READ WITH (`architecture.md` § 3.2,
-    `model/parse.md` § 5.2) -- ``{ladder, points, point}``, what is asked
-    of a folder beyond its own answer (`runs.folder_answer`), by what it is
-    (`calcdirs.where`): at a calculation's root its **ladder**
-    (:func:`ladder_view`); at a run of points' root and each of its points'
+    `model/parse.md` § 5.2) -- ``{ladder, points, point, stage}``, what is
+    asked of a folder beyond its own answer (`runs.folder_answer`), by what
+    it is (`calcdirs.where`): at a calculation's root its **ladder**
+    (:func:`ladder_view`); at a stage's folder, **the stage's result**
+    (:func:`stage_view`); at a run of points' root and each of its points'
     folders, the **run of points' view** (:func:`points_view`); at a folder
     of a rung with points, **the point it is** (`points.point_of`), in its
     one wire form; each ``None`` elsewhere.  The calculation is opened once
@@ -541,12 +634,14 @@ def views_of(folder) -> Dict[str, Any]:
     read once per answer; the run door places each folder it is handed by
     itself.  What does not read is said where the view would be, in its reader's words: a
     calculation that does not open, or a ladder whose records do not --
-    ``{"unread": ...}`` for the ladder, the view ``unreadable``."""
+    ``{"unread": ...}`` for the ladder, the view ``unreadable``, a stage's
+    words its ``no_result``, which its folder's card says."""
     from .. import calcdirs
     from ..calculation import open as open_calculation
     from ..persist import FileRefused
     from .points import point_of
-    out: Dict[str, Any] = {"ladder": None, "points": None, "point": None}
+    out: Dict[str, Any] = {"ladder": None, "points": None, "point": None,
+                           "stage": None}
     folder = Path(folder)
     at = calcdirs.where(folder)
     if at.root is None:
@@ -572,6 +667,16 @@ def views_of(folder) -> Dict[str, Any]:
             out["ladder"] = ladder_view(calc)
         except (OSError, ValueError, FileRefused) as exc:
             out["ladder"] = {"unread": str(exc)}
+    if at.what == calcdirs.STAGE:
+        from ..identity import stage_name
+        try:
+            out["stage"] = stage_view(calc, stage_name(at.stage))
+        except (OSError, ValueError, FileRefused) as exc:
+            out["stage"] = {"run": None, "state": "unreadable",
+                            "detail": str(exc), "opens": None,
+                            "opens_report": False, "opens_at": None,
+                            "record": None, "points": None,
+                            "no_result": str(exc)}
     if of_points:
         out["points"] = points_view(calc, at.run_folder)
     pt = point_of(calc, folder)
@@ -582,8 +687,8 @@ def views_of(folder) -> Dict[str, Any]:
 @dataclasses.dataclass(frozen=True)
 class RunReading:
     """THE RUN OF POINTS A FILE BELONGS TO, read once
-    (:func:`run_reading`): its stage's name, its folder, its reading
-    (`continuation.read_points`) and the calculation it was read in, opened
+    (:func:`run_reading`): its stage's name, its folder, its reading as it
+    is shown (`continuation.points_shown`) and the calculation it was read in, opened
     once (``None`` where its records do not read)."""
     stage: str
     run: Path
@@ -594,8 +699,7 @@ class RunReading:
 def run_reading(path) -> Optional[RunReading]:
     """THE ONE READING OF THE RUN OF POINTS THE FILE OR FOLDER AT ``path``
     BELONGS TO -- the run at whose root it lies, or in a folder below it,
-    one of its calls' (a force-constant call finished by hand,
-    `engines/vibration.md` § 5.5) -- what :func:`run_answer` composes its
+    one of its calls' -- what :func:`run_answer` composes its
     answer from, what the Spectra page's load hands the weights it serves
     (`spectra.raman_stages.weights_of`) and the views of a result named by
     its file (`vibration_frames.result_file_of`), so the run is read once
@@ -616,7 +720,7 @@ def run_reading(path) -> Optional[RunReading]:
         calc = open_calculation(at.root)
     except (OSError, ValueError) as exc:
         return RunReading(stage, run, PointsReading("unreadable", str(exc)))
-    return RunReading(stage, run, read_points(calc, stage, run), calc)
+    return RunReading(stage, run, points_shown(calc, stage, run), calc)
 
 
 def run_answer(path, *, reading=None) -> Optional[Dict[str, Any]]:
@@ -626,7 +730,7 @@ def run_answer(path, *, reading=None) -> Optional[Dict[str, Any]]:
     (`web/results.md` § 4.1): a run's file by the run door (`runs.state_of`,
     asked with its launch record: one that does not read is ``unreadable``,
     its file named), a file of a run of points no call's own by the run's
-    one reading (:func:`run_reading`; `continuation.read_points` -- its
+    one reading (:func:`run_reading`; `continuation.points_shown` -- its
     state, its points'); ``completeness`` what its result is fit for
     (`job.completeness_of`) and ``its_run_words`` the state said beside the
     file (`job.its_run_words`), which a page reads and draws.
@@ -640,13 +744,13 @@ def run_answer(path, *, reading=None) -> Optional[Dict[str, Any]]:
     through its door (`calculation.open`, A16) -- one whose records do not
     read is ``unreadable``, in its reader's words, as :func:`views_of`
     says it (`web/results.md` § 4.1).  ``reading`` the run of points'
-    reading (`continuation.read_points`, a :class:`RunReading`'s
+    reading (`continuation.points_shown`, a :class:`RunReading`'s
     ``reading``), where the caller read it already -- the answer then that
     run's, a file in one of its calls' folders too: a result file read in
     its run (`vibration_frames.result_in_its_run`, which the Spectra page's
     load and a script's views and export ask, the answer kept on the named
-    result), whose result is its run of points' wherever it was written (a
-    force-constant call finished by hand, `engines/vibration.md` § 5.5)."""
+    result), whose result is its run of points', at the run's root
+    (`engines/vibration-frames.md` § 1)."""
     from ..parse.dirs.record import ENGINE_WALL
     from ..runs import record_of, run_of, state_of
     run = run_of(path) if reading is None else None
@@ -760,16 +864,17 @@ def _copied(base, run: Path) -> Tuple[Optional[str], Optional[str]]:
         return None, str(exc)
 
 
-def _sweep_status(calc, job, *, run: Path, columns: dict) -> "StageStatus":
+def _sweep_status(calc, job, *, got, columns: dict) -> "StageStatus":
     """A RUN OF POINTS' row (`engines/transport.md` § 2a.11): its latest
-    run's -- ``run``, a run of points' root -- one reading
-    (`continuation.read_points`): ``pending`` before it is launched; while
-    launched, ``running`` while a point runs, ``finished`` once every point
-    is done, ``queued`` when nothing has run yet, else ``failed`` -- and its
-    points, each by its own word (`runpoints.state_word`) and where it came
-    from; ``columns``, the stage's own (:func:`_job_status`)."""
-    base, task = calc.base, calc.task
-    got = read_points(calc, job.name, run)
+    run's one reading, ``got`` -- the stage's answer
+    (`continuation.stage_shown`), read once: ``pending`` before it is
+    launched; while launched, ``running`` while a point runs, ``finished``
+    once every point is done, ``queued`` when nothing has run yet, else
+    ``failed`` -- and its points, each by its own word
+    (`runpoints.state_word`) and where it came from; ``columns``, the
+    stage's own (:func:`_job_status`)."""
+    base, run = calc.base, Path(got.run)
+    reading = got.reading
     # WHAT IT WILL RUN, where its kind knows it before its run plans it --
     # a Refine Raman stage not launched, or launched taking the force
     # constants over and its job not yet planning: its optical calls, each
@@ -779,25 +884,31 @@ def _sweep_status(calc, job, *, run: Path, columns: dict) -> "StageStatus":
     # row (`job-system.md`, *The next step*).
     from .continuation import stage_rows
     to_come = (list(stage_rows(calc, job.name, run=run,
-                               reading=got).to_come)
-               if got.state != "unreadable" else [])
+                               reading=reading).to_come)
+               if reading.state != "unreadable" else [])
     copied, unread = _copied(base, run)
     return StageStatus(
-        state=got.state, detail=got.detail,
-        converged=got.converged(task, job.name),
-        attempt=run.name, launch=got.launch, points=list(got.rows),
+        state=reading.state, detail=reading.detail,
+        converged=got.converged,
+        attempt=run.name, launch=reading.launch, points=list(reading.rows),
         to_come=to_come,
         gathered=gathered_lines(run), copied_from=copied,
         start_unread=unread, **columns)
 
 
-def _job_status(calc, job, *, dirs, refs) -> StageStatus:
-    """One prepared job's status, read from where its runs are -- a run of
+def _job_status(calc, job, *, dirs, refs, ask) -> StageStatus:
+    """One prepared job's status, read from where its runs are -- its
+    newest run read once, through the one answer to *this stage's result*,
+    ``ask``: as it is shown (`continuation.stage_shown`), or from its files
+    (`continuation.stage_result`) (`web/results.md` § 2.4) -- a run of
     points' row (:func:`_sweep_status`) or one run's
-    (:func:`_one_run_status`), its scratch folder's line (:func:`_scratch_line`)
-    and a queued row's standing (`runs.standing_of`, `running-a-job.md`
-    § 4.2) asked the same way for both.  A job with no run open is
-    *pending*: its launch refuses it, naming the way on (R-L28)."""
+    (:func:`_one_run_status`), the answer kept on the row (``got``) for
+    the view that shows its line and what it opens (:func:`ladder_view`),
+    which a status composes neither of; its scratch folder's line
+    (:func:`_scratch_line`) and a queued row's standing
+    (`runs.standing_of`, `running-a-job.md` § 4.2) asked the same way for
+    both.  A job with no run open is *pending*: its launch refuses it,
+    naming the way on (R-L28)."""
     base = Path(calc.base)
     d = base / dirs[job.name]
     # WHAT THE STAGE IS -- the plan's own columns, and its runs: every
@@ -812,36 +923,37 @@ def _job_status(calc, job, *, dirs, refs) -> StageStatus:
     run = latest_attempt(d)
     if run is None:
         return StageStatus(state="pending", detail="", **columns)
+    # ITS NEWEST RUN, READ ONCE: its state from one answer, kept on the row
+    # -- no run read twice in one answer (`web/results.md` § 2.4).
+    got = ask(calc, job.name)
     # WHAT THE RUN IS, its folder's answer (`calcdirs.where`): a run of
     # points' root, or one run -- as every reader of a run asks it
     # (`continuation.read_run`).
-    row = (_sweep_status(calc, job, run=run, columns=columns)
-           if where(run).of_points else
-           _one_run_status(calc, job, run=run, columns=columns))
-    row = dataclasses.replace(row, scratch=_scratch_line(
-        calc, job, d, run if row.launch else None, row.attempts,
-        going=row.state in LIVE_STATES))
+    row = (_sweep_status(calc, job, got=got, columns=columns)
+           if got.reading is not None else
+           _one_run_status(calc, job, got=got, columns=columns))
+    row = dataclasses.replace(
+        row, scratch=_scratch_line(
+            calc, job, d, run if row.launch else None, row.attempts,
+            going=row.state in LIVE_STATES),
+        got=got)
     if row.state != "queued":
         return row
     from ..runs import standing_of
     return dataclasses.replace(row, standing=standing_of(row.launch, base))
 
 
-def _one_run_status(calc, job, *, run: Path, columns: dict) -> StageStatus:
-    """One run's row: the stage's newest run, ``run``, through the one
-    door; ``columns``, the stage's own (:func:`_job_status`).  Its files are
-    its stage's names (`naming.run_names`), each named once in its run
-    (`project-layout.md` § 1.6.1) -- the label this job's, not the jobset's: a
-    trial is relabelled with its point."""
+def _one_run_status(calc, job, *, got, columns: dict) -> StageStatus:
+    """One run's row: the stage's newest run, ``got`` -- its answer through
+    the one door (`continuation.stage_result`: `runs.concluded`, which asks
+    the scheduler once where it can, `running-a-job.md` § 4.2) -- never read
+    again; ``columns``, the stage's own (:func:`_job_status`).  Its files
+    are its stage's names (`naming.run_names`), each named once in its run
+    (`project-layout.md` § 1.6.1) -- the label this job's, not the
+    jobset's: a trial is relabelled with its point."""
     base, names = Path(calc.base), run_names(calc.jobset, job)
-    # ITS STATE, THROUGH THE ONE DOOR (`runs.concluded`, which asks the
-    # scheduler once where it can, `running-a-job.md` § 4.2): the stage's
-    # newest run, asked of its launch record -- the run's `run.json` -- and
-    # its files.  A record that does not read is the state `unreadable`,
-    # said, never read as launched or not (`runrecord.launch_record`).
-    from ..runs import concluded
-    st = concluded(run, names, base=base)
-    state, detail = st.state, st.detail
+    run = Path(got.run)
+    state, detail = got.state, got.detail
     # ITS LAUNCH RECORD, where it reads -- an older molbuilder's run is
     # unreadable by its files' names, its record whole.
     try:
@@ -853,7 +965,7 @@ def _one_run_status(calc, job, *, run: Path, columns: dict) -> StageStatus:
     copied, unread = _copied(base, run)
     return StageStatus(
         state=state, detail=detail,
-        converged=st.converged_words, attempt=run.name,
+        converged=got.converged, attempt=run.name,
         launch=launch,
         # THE SAME LABEL THE STATE WAS READ WITH -- the stage's names'.
         warm_files=_warm_present(
@@ -864,6 +976,65 @@ def _one_run_status(calc, job, *, run: Path, columns: dict) -> StageStatus:
         gathered=gathered_lines(run),
         copied_from=copied, start_unread=unread,
         **columns)
+
+
+def stage_line(calc, got, *, line: bool = True
+               ) -> Tuple[Optional[str], Optional[str]]:
+    """A STAGE'S LINE -- ``(result_line, no_result)``, each ``None`` where
+    it is not asked (`web/results.md` § 2.4, *Which of the two is asked*;
+    `execution/architecture.md` § 3.2): from the stage's newest run as it is
+    shown, ``got`` (`continuation.stage_shown`), never read again -- its
+    pair's ``result_line`` over the facts the run's summary holds
+    (`run_plugins.read_summary`); where there are none, or that line answers
+    ``None``, its pair's ``no_result`` sentence, for a pair that declares
+    one, which answers ``None`` where the run holds its result; a stage with
+    no run, or a set with no description beside it (a benchmark's), neither.
+    A run prepared before runs had a summary is asked its facts from its own
+    files (`run_plugins.facts_of`).  ``line`` ``False`` for a view that shows
+    no line -- the stage's view: its ``no_result`` alone.  The one composer,
+    so which of the two is asked is judged in one place: the ladder view's
+    row, the stage's view and the `consolidate` verb ask it.  Facts that do
+    not read say neither: its row opens the file, whose viewer says why."""
+    from ..identity import stage_name
+    from ..kind_table import kind, part_of
+    from ..persist import FileRefused
+    from ..run_plugins import facts_of, read_summary
+    task = calc.task
+    if task is None or got.run is None:
+        return None, None
+    calculation, engine = str(task.calculation), str(task.engine)
+    run = Path(got.run)
+    ref = kind(calculation).on(engine).result_facts
+    if line and ref is not None and got.state != "pending":
+        try:
+            held = read_summary(run)
+            facts = (held.facts if held is not None else facts_of(
+                run, calc.home(stage_name(where(run).stage)).names, ref))
+        except (OSError, ValueError, FileRefused):
+            return None, None
+        compose = part_of(calculation, engine, "result_line")
+        said = (compose(calc, got, facts)
+                if facts is not None and compose is not None else None)
+        if said is not None:
+            return said, None
+    why = part_of(calculation, engine, "no_result")
+    return None, (why(calc, got) if why is not None else None)
+
+
+def plugins_said(got) -> List[str]:
+    """WHAT A RUN'S PLUGINS COULD NOT DO, a sentence each, as its summary
+    holds them (`execution/monitor-plugins.md` § 4.1;
+    `run_plugins.trouble_said`) -- of ``got``, a stage's newest run: said by
+    `status` and the Results tab, in the same words; ``[]`` where nothing
+    went wrong, or the run keeps no summary."""
+    from ..run_plugins import read_summary, trouble_said
+    if got is None or got.run is None:
+        return []
+    try:
+        held = read_summary(got.run)
+    except (OSError, ValueError) as exc:
+        return [str(exc)]
+    return [trouble_said(t) for t in held.troubles] if held is not None else []
 
 
 def _scratch_line(calc, job, stage_dir, run_dir, attempts, *,
@@ -909,14 +1080,17 @@ def _not_prepared(ref: StageRef, r) -> StageStatus:
         takes=list(r.takes), why=r.why, group=r.group)
 
 
-def jobset_status(calc, *, sweep=None, state=None) -> JobSetStatus:
+def jobset_status(calc, *, sweep=None, state=None,
+                  from_files: bool = False) -> JobSetStatus:
     """Read the on-disk status of every stage of ``calc`` --
     the calculation as the verb opened it (`calculation.open`, A16): its
     description, template and plan, read once.  ``sweep`` lists a
     benchmark's set of the calculation's instead of its ladder -- its
     trials, from its bench container.  ``state``, the ready door's answer
     (`ready.task_state`) where the caller read it already: one answer reads
-    the task once (`architecture.md` § 3.2).
+    the task once (`architecture.md` § 3.2).  ``from_files``: each run of
+    points read from its points' own files (`continuation.read_points`), what
+    a record of the calculation is made from, never as a view shows it.
 
     **The rows are the description's ladder** when a description stands
     beside the set (`job-system.md` § 5.3, 2026-10-01): every stage
@@ -938,7 +1112,8 @@ def jobset_status(calc, *, sweep=None, state=None) -> JobSetStatus:
     view = dataclasses.replace(calc, jobset=jobset, task=task)
     kw = {}
     if jobset is not None:
-        kw = {"dirs": job_dir_names(jobset), "refs": stage_refs(jobset)}
+        kw = {"dirs": job_dir_names(jobset), "refs": stage_refs(jobset),
+              "ask": stage_result if from_files else stage_shown}
     stages: List[StageStatus] = []
     if task is not None:
         # ONE KEY for a stage's name, in any case (`JobSet.job`): a stage
@@ -1340,7 +1515,8 @@ def render_status(status: JobSetStatus) -> str:
                  part for part in (s.detail, s.scratch,
                                    s.copied_from
                                    and copied_in_said(s.copied_from),
-                                   s.start_unread) if part))
+                                   s.start_unread,
+                                   *plugins_said(s.got)) if part))
             for s in status.stages]
     lines += table_lines(hdr, rows)
     lines.append("")
@@ -1470,6 +1646,8 @@ def render_stage_status(status: JobSetStatus, stage_name: str, *,
     rows.append(("converged", s.converged or "-"))
     rows.append(("warm files", ", ".join(s.warm_files) or "-"))
     rows.append(("detail", s.detail or "-"))
+    for said in plugins_said(s.got):
+        rows.append(("plugin", said))
     # CHANGED SINCE PREPARED, a launched stage's too: its runs computed the
     # description as it was (`job-system.md`, *The task*); the way on is
     # its group's step.
@@ -1485,7 +1663,9 @@ def render_stage_status(status: JobSetStatus, stage_name: str, *,
     # one composer's words (`runrecord.point_source`), what it alone took --
     # and, for a stage not planned yet, what it will run, the same way.
     from ..runpoints import COMING, state_word
-    for p in [*s.points, *s.to_come]:
+    points = (with_starts(calc, s.got.run, s.points)
+              if s.points and s.launch else s.points)
+    for p in [*points, *s.to_come]:
         rows.append((f"  {p['point']}",
                      status_words(state_word(p), None if p["done"] else p["why"])
                      + (f"; {p['came_from']}" if p.get("came_from")
@@ -1591,7 +1771,8 @@ def _member_said(calc, unread: Optional[str], run: Path) -> str:
     if at.stage is None:
         return "its launch record names no run of ours"
     try:
-        _c, state, _v, detail = read_run(calc, stage_name(at.stage), run)
+        _c, state, _v, detail = read_run(calc, stage_name(at.stage), run,
+                                         shown=True)
     except unreadable() as exc:
         # A RECORD IT IS READ WITH THAT DOES NOT READ, or a stage the
         # description no longer holds: said in its reader's words.
@@ -1655,7 +1836,9 @@ __all__ = ["StageStatus", "JobSetStatus", "jobset_status", "unreadable_status",
            "JobAnswer",
            "job_members",
            "run_folders", "every_run", "points_view", "ladder_view",
-           "views_of", "RunReading", "run_reading", "run_answer",
+           "stage_view",
+           "views_of", "stage_line", "plugins_said",
+           "RunReading", "run_reading", "run_answer",
            "point_steps",
            "render_status", "render_stage_status", "next_step_said",
            "ScratchAnswer",

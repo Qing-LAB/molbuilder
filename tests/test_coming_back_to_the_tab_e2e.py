@@ -33,6 +33,8 @@ from __future__ import annotations
 
 import pytest
 
+from support.tooling import expect
+
 
 # --------------------------------------------------------------------- #
 #  Fixtures                                                              #
@@ -217,7 +219,6 @@ def test_the_panel_scans_its_folder_once_and_only_reload_moves_it(
     being read; a Reload scanning the old folder again."""
     from pathlib import Path
     from urllib.parse import parse_qs, urlparse
-    from playwright.sync_api import expect
     from support.sidebar import reload_from, walk_to
     scanned = []
     page.on("request", lambda r: scanned.append(Path(
@@ -249,7 +250,6 @@ def test_coming_back_keeps_the_spectrums_view(real_water_vibration, page,
 
     THE SILENT FAILURE: back from another tab, the table and the animation on
     the brightest mode again, the molecule turned by the person refitted."""
-    from playwright.sync_api import expect
     from support.sidebar import WAIT_MS
     from support.spectra_page import (mode_box_picture, mode_box_turned,
                                       pictures_alike, spectrum_opened)

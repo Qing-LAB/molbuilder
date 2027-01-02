@@ -855,7 +855,7 @@ source:
 | item | above | why |
 |---|---|---|
 | `fc_displacement` | 0 | SIESTA divides each force difference by it (`ofc.f90`) |
-| `temperature_K` · `pressure_atm` | 0 | PySCF's ideal-gas thermochemistry divides by kT and takes logarithms of kT/P (`pyscf/hessian/thermo.py`), so 0 writes inf and nan. The harmonic sums SIESTA's finish uses take 0 K as their limit, the zero-point energy alone — which every record carries at any temperature, so the one rule costs no answer |
+| `temperature_K` · `pressure_atm` | 0 | PySCF's ideal-gas thermochemistry divides by kT and takes logarithms of kT/P (`pyscf/hessian/thermo.py`), so 0 writes inf and nan. The harmonic sums the SIESTA run's result writer uses take 0 K as their limit, the zero-point energy alone — which every record carries at any temperature, so the one rule costs no answer |
 | `block_size` | 0 | a count of orbitals per rank; unset is SIESTA's own automatic ([`engines/tuning.md`](?doc=engines/tuning.md) § 2.11) |
 | `kgrid` · `tbt_k_grid` | 0 | a k-point count per axis: 0 samples nothing (SIESTA's `kgrid.F` counts the points as the grid's determinant) |
 | `mpi_np` · `omp_threads` · `threads` · `gpu_count` | 0 | a count of processes, threads or devices: 0 runs nothing — refused on the run card, on a benchmark row and on a prep flag alike |
@@ -1830,7 +1830,7 @@ Some values are not a choice. A transport device solves with the NEGF method
 and a bulk lead does not; a lead writes the Hamiltonian the device will read.
 And every SIESTA run writes each step's forces and coordinates into its output,
 because molbuilder reads them back: the relaxation record's force, the per-step
-trajectory, and a vibration's finish, which reads the reference step's forces
+trajectory, and a vibration's run's result writer, which reads the reference step's forces
 and would otherwise fail after the whole force-constant run
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5; *user, 2026-09-29: "siesta
 always write forces and always write cordinates - that's needed for later use
@@ -1892,7 +1892,7 @@ its `stages` names are the ones a sweep runs once per point
 `role` item whose reason is its own: the sentence a refusal of any other value
 says — *"every SIESTA run writes each step's forces and coordinates, because
 molbuilder reads them back — the relaxation record, the trajectory and a
-vibration's finish"* on `write_forces` and `write_coor_step`; on
+vibration's result"* on `write_forces` and `write_coor_step`; on
 `bias_voltage_v`, that the bias is the description's bias list. Absent, the
 reason is `role`'s own: the value is what makes the stage that stage, a choice
 with one correct answer (`template.why_role`).
@@ -1976,7 +1976,7 @@ must be a role of a kind that carries the item, and a kind with roles that
 the item's `calculations` names must find one of its own there — both refused when the catalogue is
 read. Without roles, a vibration's force-constant stage would be offered the
 relaxation's settings, and its copy of `relax_force_tol` would become the
-finish's criterion.
+result writer's criterion.
 
 It exists because a transport calculation's stages are **different programs on different
 cells** rather than one calculation tuned N ways
@@ -2315,7 +2315,7 @@ are the format authority for what they carry and how it is read back.**
 > autodetection, no silent upgrade, and no translation.
 >
 > A change that drops, reorders or lossily rewrites either block breaks its
-> readers — for ATOM-METADATA the run door, a SIESTA vibration's finish and the
+> readers — for ATOM-METADATA the run door, a SIESTA vibration's run's result writer and the
 > run script's held-atom notice, for USER-CUSTOM the merge that carries it
 > forward — and every later calculation that reads labels back.
 
@@ -2351,7 +2351,7 @@ flowchart LR
 | **ATOM-METADATA** | the structure's regions, held atoms and annotations | **the structure and its `.molstruct.json` sidecar** — data files in the folder (§ 9.1) | the deck writer |
 | **USER-CUSTOM** | text a person wrote | **the deck it replaces** — every writer merges the zone forward (`script_emit.write_script`, [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.5); a first prep writes it empty, and the text travels in no other file. A person's own engine text as an input of its own is not built (§ 12.1 row 1) | the deck writer, verbatim |
 | **ENGINE-OFFSET** | where the atoms were placed — the cell, the offset applied, the axis kinds, whether the offset was the structure's own | **the structure and its sidecar** (cell, axis kinds, a stated offset), placed by the rule (`cell.to_engine`) | the deck writer, on every deck |
-| **VIBRATION** | what a SIESTA vibration's record step and finish read that no keyword states — the force criterion, the temperature, the relaxation statement, every atom's mass, *Raman for* | **the template and `task.json`** ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.3) — the relaxation's record is the run's own `relax` call's, read by its finish ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3) | the deck writer, SIESTA force-constant decks only |
+| **VIBRATION** | what a SIESTA vibration's record step and run's result writer read that no keyword states — the force criterion, the temperature, the relaxation statement, every atom's mass, *Raman for* | **the template and `task.json`** ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.3) — the relaxation's record is the run's own `relax` call's, read by its run's result writer ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3) | the deck writer, SIESTA force-constant decks only |
 | **SHARED** | the energies a transmission point computes and the finished point it shares them with | the transport description | the deck writer, TranSIESTA transmission decks only |
 | **RUN-SETTINGS** | the run settings a PySCF script reads by name (threads, the GPU, its count, the memory cap, the time-limit slack) | the job request's run card, resolved at `prep` | the PySCF script writer, every PySCF script |
 

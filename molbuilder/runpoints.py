@@ -117,6 +117,13 @@ def index_of(run_dir, names) -> Optional[Path]:
     return path if path.is_file() else None
 
 
+def index_in(run_dir) -> Optional[Path]:
+    """THE RUN'S INDEX, for a caller that holds the run's folder and not its
+    names -- found by its role (`runfiles.ROLE_POINTS`, read off a name
+    alone); ``None`` for a folder holding none."""
+    return next(iter(_rf.find_by_role(run_dir, _rf.ROLE_POINTS)), None)
+
+
 #: EVERY KEY AN INDEX STATES after its schema and writer, in the order
 #: :func:`empty_index` writes them -- the one list of them: the writer
 #: writes these, and the reader checks a file against them, a key it does
@@ -166,10 +173,9 @@ def taken_from(run_dir, rel: str) -> Optional[str]:
     """WHERE A POINT TAKEN OVER CAME FROM -- the point the point in ``rel``
     was taken over from, as launch decided it and wrote it into the run's
     index; ``None`` for a point the run walks itself, or a run with no
-    index (`runs-of-points.md` § 5).  The index is found by its role in
-    ``run_dir`` (`runfiles.ROLE_POINTS`, read off a name alone); a reader
-    holding a point's folder alone asks :func:`point_taken_from`."""
-    found = next(iter(_rf.find_by_role(run_dir, _rf.ROLE_POINTS)), None)
+    index (`runs-of-points.md` § 5).  The index is found by :func:`index_in`; a
+    reader holding a point's folder alone asks :func:`point_taken_from`."""
+    found = index_in(run_dir)
     index = read_index(found) if found is not None else None
     if index is None:
         return None
@@ -201,9 +207,7 @@ def taken_from_folder(base, taken: str) -> Optional[Path]:
     projects tree, which the record holds as it is.  Asked by every reader
     that follows a point taken over: `transport.reuse.origin`,
     `runs.Run.record_name`, `spectra.siesta_vibration.call_parts` (a
-    force-constant call's runs), `spectra.vibration_points._modes_taken`
-    (the result whose modes a *refine Raman* stage not planned yet will
-    run)."""
+    force-constant call's runs)."""
     here = Path(base) / taken
     return here if here.exists() else None
 
@@ -228,6 +232,12 @@ def empty_index(*, stage: str, record, facts=None) -> Dict[str, Any]:
             **{key: body[key] for key in _INDEX_BODY}}
 
 
+#: WHAT A POINT TAKEN OVER KEEPS of the entry of the run that computed it
+#: (`runs-of-points.md` § 2.3): what that run knew of it -- its facts, its
+#: outcome and its verdict -- and none of its stamps.
+CARRIED = ("facts", "outcome", "verdict")
+
+
 def add_point(index: Dict[str, Any], *, rel: str, words: str, phase: str,
               round: str, needs: Sequence[str] = (),
               must_hold: Sequence[Tuple[Any, str]] = (),
@@ -235,15 +245,16 @@ def add_point(index: Dict[str, Any], *, rel: str, words: str, phase: str,
               planned_by: Optional[str] = None,
               taken_from: Optional[str] = None,
               facts: Optional[Dict[str, Any]] = None,
-              outcome: Optional[str] = None) -> Dict[str, Any]:
+              outcome: Optional[str] = None,
+              verdict: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """A point of the run, as launch or its planner knows it
     (`runs-of-points.md` § 2.3), appended in the LISTING ORDER: its folder
     below the run, its words, its phase and round, the points it needs --
     each already listed, so the listing order is the order points build on
     one another in -- what it must hold (``[(product, words)]``), whether
     its verdict counts, the point that planned it, the run it was taken
-    over from, the kind's facts and, a point taken over, its outcome.  A
-    folder listed twice is refused."""
+    over from, the kind's facts and, a point taken over, its outcome and
+    its verdict (:data:`CARRIED`).  A folder listed twice is refused."""
     have = {e["rel"] for e in index.setdefault("points", [])}
     if rel in have:
         raise ValueError(f"the run's index lists {rel!r} already")
@@ -256,7 +267,7 @@ def add_point(index: Dict[str, Any], *, rel: str, words: str, phase: str,
            "must_hold": [[p, w] for p, w in must_hold],
            "verdict_counts": bool(verdict_counts),
            "planned_by": planned_by, "taken_from": taken_from,
-           "started": None, "ended": None, "exit": None, "verdict": None,
+           "started": None, "ended": None, "exit": None, "verdict": verdict,
            "step_error": None, "not_run": None, "outcome": outcome,
            "picked": None, "left_out": None,
            "facts": dict(facts or {})}
@@ -332,12 +343,9 @@ def stamp_step_error(index: Dict[str, Any], rel: str, what: str,
     return row
 
 
-def stamp_finish(index: Dict[str, Any], started: str, ended: str,
-                 exit_code: int) -> Dict[str, Any]:
-    """The run's finish step, once it has ended (`runs-of-points.md`
-    § 2.3)."""
-    index["finish"] = {"started": started, "ended": ended,
-                       "exit": int(exit_code)}
+def stamp_finish(index: Dict[str, Any], ended: str) -> Dict[str, Any]:
+    """When the run's end ran (`runs-of-points.md` § 2.3)."""
+    index["finish"] = {"ended": ended}
     return index
 
 
@@ -708,12 +716,11 @@ def run_state(rows, index: Dict[str, Any]) -> Tuple[str, Optional[str]]:
     § 4.4) -- one rule, the job's and `status`'s: by the index's
     ``finished`` -- every point done, or every point ran
     (`_run_ending.points_state`), a point :data:`LEFT_OUT` counting as
-    either (§ 1.2, rule 7) -- ``finished``, else ``failed``; a finish
-    step that exited non-zero, failed.  Its words: where not every point is
-    done, the first short of done in the listing order, and how many when
-    more than one is -- *short of done*, or *not done* where every one of
-    them ran to its end (`runs-of-points.md` § 1.3); *the finish exited N*
-    -- ``None`` when nothing is wrong."""
+    either (§ 1.2, rule 7) -- ``finished``, else ``failed``, whatever
+    became of its result.  Its words: where not every point is done, the
+    first short of done in the listing order, and how many when more than
+    one is -- *short of done*, or *not done* where every one of them ran to
+    its end (`runs-of-points.md` § 1.3) -- ``None`` when nothing is wrong."""
     rows = list(rows)
     counted = [r for r in rows if r["state"] != LEFT_OUT]
     if index["finished"] == DONE:
@@ -727,10 +734,6 @@ def run_state(rows, index: Dict[str, Any]) -> Tuple[str, Optional[str]]:
     why = (not_done_words(left[0]) + (
         f"; {len(left)} of {len(rows)} {index['unit']}s {short}"
         if len(left) > 1 else "")) if left else None
-    fin = (index.get("finish") or {}).get("exit")
-    if fin not in (None, 0):
-        state = "failed"
-        why = "; ".join(w for w in (why, f"the finish exited {fin}") if w)
     return state, why
 
 
@@ -771,8 +774,8 @@ def said(rows, rel: str, outcome: Optional[str] = None
     """WHAT THE END OF THE POINT IN ``rel`` SAYS (`runs-of-points.md`
     § 4.6) -- ``(event, detail, reason)``, or ``None`` for nothing:
     ``finish`` when no point is left to run (its detail ``outcome``, the
-    outcome of this point's round; the caller closes the index, runs the
-    finish step and puts the run's state before it); ``milestone`` when
+    outcome of this point's round; the caller closes the index and puts the
+    run's state before it); ``milestone`` when
     its round has no point left to run (``outcome``, else *<words>:
     done*); ``part_failed`` when it is short of done (once per
     ``reason``)."""
@@ -850,7 +853,7 @@ __all__ = ["SCHEMA", "DONE", "RAN", "FAILED", "NOT_DONE", "ENDED_WORDS",
            "write_next_point",
            "NEVER_REACHED", "NOT_STARTED", "NOT_ENDED", "TAKEN_OVER", "walk_began",
            "index_path", "taken_from_folder",
-           "index_of", "read_index", "index_at", "write_index",
+           "index_of", "index_in", "read_index", "index_at", "write_index",
            "taken_from", "point_taken_from",
            "empty_index", "add_point", "entry_of", "planned_by",
            "taken_over_unplanned", "why_not_run",

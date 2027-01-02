@@ -31,6 +31,8 @@ the front-end path is stubbed.
 """
 from __future__ import annotations
 
+from support.tooling import PageTimeout
+
 
 #: The reason the sampler composes for the driver/library mismatch measured
 #: on the development host (2026-09-18: `nvidia-smi` exits 18 and says why on
@@ -199,7 +201,6 @@ def test_the_sparkline_draws_in_the_palettes_band_colours(
     page.locator(".system-load-toggle").click()
     # Two readings at least: a line needs two points.  A line never drawn is
     # the failure itself: the wait ends, and the checks below say it.
-    from playwright.sync_api import TimeoutError as NoLineYet
     try:
         page.wait_for_function(
             """() => {
@@ -215,7 +216,7 @@ def test_the_sparkline_draws_in_the_palettes_band_colours(
             }""",
             timeout=15000,
         )
-    except NoLineYet:
+    except PageTimeout:
         pass
     drawn = page.evaluate(_SPARK)
     assert errors == [], errors

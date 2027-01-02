@@ -319,7 +319,8 @@ def merges_of(calc, runs: Optional[Mapping[str, Optional[Path]]] = None
 
 def raman_stages(calc, *, laser_nm: float,
                  broaden_ev: Optional[float] = None,
-                 activity_share: Optional[float] = None) -> RamanStages:
+                 activity_share: Optional[float] = None,
+                 results=None, shown=None) -> RamanStages:
     """THE CALCULATION ``calc``'S RAMAN ACROSS ITS STAGES at ``laser_nm``,
     broadened to ``broaden_ev`` -- each run's own width when ``None`` --
     each stage's verdicts at ``activity_share`` (`raman.raman_view`): each
@@ -335,7 +336,11 @@ def raman_stages(calc, *, laser_nm: float,
     table's; then each stage's three cuts and the molecule's gap they were
     read against (`raman.cut_estimate`), a merged stage's moves given for
     the modes the merged column marks active (`engines/vibration-raman.md` § 4,
-    item 5)."""
+    item 5).  ``results`` the stages' results its caller read once
+    (`displacement_sweep.StageResults`), read here where none is handed;
+    ``shown`` the run the load shows (`displacement_sweep.Shown`), its Raman
+    view taken for its stage where it is that stage's result, never
+    composed again (`web/spectra.md` § 7)."""
     from ..runpoints import LEFT_OUT
     from ..siesta.vibration_phases import side_states
     from .displacement_sweep import stage_results
@@ -344,13 +349,14 @@ def raman_stages(calc, *, laser_nm: float,
                         optical_data_of, raman_view_of, run_cutoff_ev)
     names = [s.name for s in calc.task.stages]
     first = names[0]
-    loaded, pending, failed = stage_results(calc, names)
+    loaded, pending, failed, _each = (results if results is not None
+                                      else stage_results(calc, names))
 
     # EACH STAGE JUDGED BY ITS NEWEST RESULT'S RUN, by the one merge rule
     # (:func:`merges_of`): a stage with no result is no row here.
-    shown = {name: got.run for name, got, _r in loaded}
-    merges = merges_of(calc, runs={name: shown.get(name) for name in names})
-    runs = {name: merges[name].run for name in shown}
+    newest = {name: got.run for name, got, _r in loaded}
+    merges = merges_of(calc, runs={name: newest.get(name) for name in names})
+    runs = {name: merges[name].run for name in newest}
     first_result = next((r for n, _g, r in loaded if n == first), None)
     # EACH STAGE'S RAMAN: where its modes are, its view, its cutoff, and
     # the result, optical data and call states its cuts are read from below
@@ -367,11 +373,14 @@ def raman_stages(calc, *, laser_nm: float,
         try:
             data = optical_data_of(spectrum, result, run_state=got.state)
             raw = data.read_bytes()
-            view = raman_view_of(spectrum, result=result, laser_nm=laser_nm,
-                                 broaden_ev=broaden_ev,
-                                 activity_share=activity_share,
-                                 optical_bytes=raw, states=states,
-                                 run_state=got.state)
+            view = (shown.view if shown is not None and shown.view is not None
+                    and Path(shown.path).resolve()
+                    == Path(spectrum).resolve() else
+                    raman_view_of(spectrum, result=result, laser_nm=laser_nm,
+                                  broaden_ev=broaden_ev,
+                                  activity_share=activity_share,
+                                  optical_bytes=raw, states=states,
+                                  run_state=got.state))
             optical = read_optical_data(data, data=raw)
             cutoff = run_cutoff_ev(optical)
         except (RamanError, ValueError, OSError) as exc:
@@ -444,8 +453,8 @@ def raman_stages(calc, *, laser_nm: float,
 
 def raman_stages_of(calc, result_path, *, laser_nm: float,
                     broaden_ev: Optional[float] = None,
-                    activity_share: Optional[float] = None
-                    ) -> Optional[RamanStages]:
+                    activity_share: Optional[float] = None,
+                    results=None, shown=None) -> Optional[RamanStages]:
     """THE TABLE ACROSS THE STAGES FOR THE RESULT AT ``result_path`` -- the
     Spectra page's question (`web/spectra.md` § 3.3): :func:`raman_stages`
     of ``calc``, the calculation the result lies in that its caller opened
@@ -453,8 +462,9 @@ def raman_stages_of(calc, result_path, *, laser_nm: float,
     (:func:`why_no_refinement`) and the result's run is one the table
     merges (:meth:`RamanStages.merges`); else ``None`` -- a run listed
     apart, which keeps its own view.  Asked by the load door and the
-    table route alike.  A table that cannot be composed is refused as its
-    door refuses it."""
+    table route alike -- the load handing what it read once, ``results``
+    and ``shown`` (:func:`raman_stages`).  A table that cannot be composed
+    is refused as its door refuses it."""
     from ..calcdirs import where
     from ..jobset.ledger import rel_to
     if why_no_refinement(calc) is not None:
@@ -463,7 +473,8 @@ def raman_stages_of(calc, result_path, *, laser_nm: float,
     if run is None:
         return None
     table = raman_stages(calc, laser_nm=laser_nm, broaden_ev=broaden_ev,
-                         activity_share=activity_share)
+                         activity_share=activity_share, results=results,
+                         shown=shown)
     return (table if table.merges(rel_to(Path(calc.base).resolve(), run))
             else None)
 
@@ -548,7 +559,7 @@ def raman_stages_text(record: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def weights_of(calc, path, *, run_of_points=None
+def weights_of(calc, path, *, run_of_points=None, results=None
                ) -> Optional[Dict[str, Any]]:
     """EACH STAGE'S WEIGHTS, FOR THE RESULT AT ``path`` -- or any folder of
     its run, as the other weight doors take it -- in ``calc``, the
@@ -568,7 +579,11 @@ def weights_of(calc, path, *, run_of_points=None
     planned them; a stage with none -- a refinement not prepared yet among them
     -- ``modes: []`` and ``said`` why.  ``run_of_points`` the shown run's
     (`runstatus.run_reading`'s `RunReading`), handed on to its stage so that
-    run is read once.
+    run is read once; ``results`` the stages' results the load read once
+    (`displacement_sweep.StageResults`): each stage's newest run's reading
+    handed to its points where that run is launched -- the run its points
+    are read from -- and a stage's source's entry handed to what is to come
+    (`continuation.stage_rows`' ``source``; `web/spectra.md` § 7).
     ``None`` for a result in no stage of ``calc``, or whose stage plans no
     optical call."""
     from ..calcdirs import where
@@ -596,11 +611,23 @@ def weights_of(calc, path, *, run_of_points=None
                   if read_by_the_table else [own])
     base = Path(calc.base).resolve()
     stages = []
+    from ..jobset.continuation import source_stage
+    each = results.each if results is not None else {}
     for name in candidates:
         mine = run_of_points is not None and run_of_points.stage == name
+        # ITS NEWEST RUN'S READING, where the load read it and that run is
+        # launched -- the run its points are read from.
+        held = each.get(name)
+        held = (held.got if held is not None and held.got.reading is not None
+                and held.got.reading.state != "pending" else None)
+        src = source_stage(calc, name)
         got = stage_rows(calc, name,
-                         run=run_of_points.run if mine else None,
-                         reading=run_of_points.reading if mine else None)
+                         run=(run_of_points.run if mine
+                              else held.run if held is not None else None),
+                         reading=(run_of_points.reading if mine
+                                  else held.reading if held is not None
+                                  else None),
+                         source=each.get(src) if src is not None else None)
         job = calc.job(name)
         column = {
             "stage": name,

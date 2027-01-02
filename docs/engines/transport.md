@@ -2136,7 +2136,7 @@ record and the Results ladder:
    device that ran once, whose Hamiltonian is one voltage's. A transmission
    prepared as a sweep after its device ran once has no device point at
    another voltage, and its launch says so.
-3. What is transport's in it: *running* between two points while a job
+3. What is transport's in it: *running* between two points, or a step after an engine at work, while a job
    launched from this machine that holds the run is going (`joblist.is_going`,
    the answer `molbuilder jobs` gives) — never the job a reader runs inside, a
    sequence's, which reads its own runs of points by their points
@@ -2162,7 +2162,8 @@ record and the Results ladder:
    - *4 of 5 points done, 1 not done (1 frame × 5 voltages)* — a point that
      ran and did not converge, the converged column saying why;
    - a launch again's *5 of 5 points done, 3 taken over (1 frame × 5 voltages)*;
-   - and *(between two points)* while the walk is between them.
+   - and *(between two points)* while the walk is between them, *(its step
+     after the engine at work)* once every point has ended.
 
 #### The frame axis (§ 2a.9) — a level for each axis that varies
 
@@ -4413,8 +4414,10 @@ An engine's own checks are the engine's: prep does not repeat them. When a
 run stops, the result says why in the engine's words — a SIESTA or TBtrans
 `die` prints its reason, then *Stopping Program from Node*, and the reading
 pass keeps the reason ([`model/parse.md`](?doc=model/parse.md) § 2b) — and,
-where molbuilder knows the message, what it may mean: `status`, the Results
-tab and the transport record's failed points say it, from one table
+where molbuilder knows the message, what it may mean: `status` and the Results
+tab say it of a run's first failed point, whose folder they open
+([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 7), and the
+transport record of every failed point, from one table
 (`siesta_grammar.STOP_MEANINGS`):
 
 | the engine says | what it may mean |

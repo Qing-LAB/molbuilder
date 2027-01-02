@@ -55,7 +55,7 @@ from .model import warm_for
 from ..engine_table import read_deck, relabelled
 from .plan import path_of as _plan_path
 from . import prepared_with
-from ..runfiles import (GROUP_HEADER, ROLE_HEADER, ROLE_MOLWATCH,
+from ..runfiles import (GROUP_HEADER, PLUGINS_FILE, ROLE_HEADER, ROLE_MOLWATCH,
                         ROLE_VALIDATION, RunNames, beside_the_deck,
                         deck_role, fixed_fields, role_of)
 from .errors import (PrepError, PrepStopped, as_prep_error, step_errors,
@@ -150,6 +150,7 @@ def prep_jobset(jobset: JobSet, base_dir, *, calculation: str, plan,
     if log is not None:
         log.phase("STEP 4 · WRAPPERS — how each deck is launched")
     _dir_of = job_dir_names(jobset)
+    trial = jobset.kind == KIND_SWEEP
     for job in jobset.jobs:
         if render is not None and job.name not in render:
             continue
@@ -159,7 +160,7 @@ def prep_jobset(jobset: JobSet, base_dir, *, calculation: str, plan,
         # THE NAMES OF THIS JOB'S FILES (`naming.run_names`) -- what its
         # run script names every file of its runs by.
         _names = run_names(jobset, job)
-        if jobset.kind == KIND_SWEEP:
+        if trial:
             # A TRIAL'S RUN, where its deck was born -- opened by
             # `materialize`, step 2, the one opener of every job's folder.
             from .materialize import trial_run
@@ -215,9 +216,8 @@ def prep_jobset(jobset: JobSet, base_dir, *, calculation: str, plan,
                 # § 4.2a): written into the script here, never read by it at
                 # import (plan W36 ⑧).
                 warm=warm_list(jobset.engine, None, base),
-                # THE JOB'S LAST STEP, when its engine leaves no result
-                # (`Job.finish`, `engines/vibration.md` § 5.5): the wrapper
-                # runs it, and its bundle is written beside the deck.
+                # THE BUNDLE OF ITS KIND'S STEPS AND PLUGIN (`Job.finish`,
+                # `engines/vibration.md` § 5.5), written beside the deck.
                 finish=job.finish,
                 # WHETHER A RUN RESUMES (`Job.resumes`), and what a launch
                 # again does with it -- the facts the launch itself decides
@@ -230,12 +230,15 @@ def prep_jobset(jobset: JobSet, base_dir, *, calculation: str, plan,
                 # `execution/runs-of-points.md` § 1.2).
                 resumes=point_facts.get("resumes", job.resumes),
                 relaunch_continues=job.relaunch_continues,
-                trial=bool(job.point),
+                trial=trial,
                 point=point_facts.get("point"),
                 plan=plan,
                 # WHAT THE RENDERING SAYS (`gpu.md` G6), onto the answer.
                 notes=notes,
             )
+        from ..persist import json_text
+        from ..run_plugins import table_record
+        from ..runwrap import plugins_table
         # WHAT TRAVELS BESIDE THE DECK, as this prep lists it: its row
         # records it, and every launch brings it (`Job.beside_deck`).
         job.beside_deck = list(beside_the_deck(jobset.engine, calculation,
@@ -257,6 +260,13 @@ def prep_jobset(jobset: JobSet, base_dir, *, calculation: str, plan,
                     _left = _deck.parent / _name
                     if not plan.decides(_left) and _left.is_file():
                         plan.remove(_left)
+            # THE RUN'S PLUGINS, one table for each run of the job
+            # (`execution/monitor-plugins.md` § 3), which a launch copies
+            # into the run's folder (`materialize`).
+            plan.text(_jd / PLUGINS_FILE, json_text(table_record(
+                plugins_table(_names, jobset.engine, calculation,
+                              job.finish,
+                              trial=trial))))
         if log is not None:
             log.received(job.script, _flat_resources(job.resources)
                          + (f", env={env}" if env else ""))
@@ -1658,15 +1668,20 @@ def _job_for(element, script: str, task, stage_name: Optional[str],
     with _calling("traits_for", engine=task.engine, where=name):
         traits = seam.traits_for(element.values)
     # ``finish``, ``program`` and ``scratch_dir`` are the deck's own
-    # statements (`DeckSpec`): the bundle its run is finished by, when the
-    # engine alone leaves no result (`engines/vibration.md` § 5.5); the
+    # statements (`DeckSpec`): the bundle of its kind's steps and plugin,
+    # where it has one (`engines/vibration.md` § 5.5); the
     # program that reads it, where not its engine's own; the scratch folder
     # its run keeps (`engines/transport.md` § 2a.11).
+    # WHICH RELEASE PREPARED IT, stamped in its row (`job-system.md` § 3.1):
+    # what says whether its copied code is older than a rule its launch
+    # needs (`calculation.Calculation.older_prep`).
+    from ..persist import release
     return Job(name=name, script=script, resources=element.resources,
                warm=warm, traits=traits, point=dict(element.point),
                finish=finish, resumes=resumes, placement=placement,
                program=program, scratch_dir=scratch_dir,
-               continues_from=continues_from, group=group, members=members)
+               continues_from=continues_from, group=group, members=members,
+               prepared_by=release())
 
 
 def _job_of(calc, stage: Optional[str]

@@ -335,16 +335,15 @@ def test_a_structure_stated_relaxed_with_no_record_is_warned_at_prep(
             "theory") in lines[0], lines
 
 
-@pytest.mark.parametrize("step", ["plann", "loads", "finish"])
+@pytest.mark.parametrize("step", ["plann", "loads"])
 def test_a_kind_step_its_finish_does_not_run_is_refused_at_prep(
         tmp_path, monkeypatch, step):
     """`execution/runs-of-points.md` § 2.1: a kind's steps are the steps its
     finish's module runs (`runwrap.verbs`) -- one it does not run is refused
     at prep, naming the steps there are, never met on the node; ``loads``
     is the wrapper's question before the engine, never a step (it would
-    answer 0 and do nothing), and ``finish`` is the analysis by hand, which
-    takes a deck and its output alone (as any step it would stop on its
-    usage line).  No shipped kind names such a
+    answer 0 and do nothing), and no step writes the run's result
+    (`execution/monitor-plugins.md` § 4).  No shipped kind names such a
     step, so the vibration's record is given one here -- the need: only a
     record can reach this refusal."""
     import dataclasses
@@ -357,7 +356,7 @@ def test_a_kind_step_its_finish_does_not_run_is_refused_at_prep(
         tmp_path, monkeypatch, road_structure(H2), "siesta",
         calculation="vibration", refused=True)
     assert (f"its kind's steps name {step} -- no step mb_vibration.pyz runs; "
-            f"the steps it runs are plan, record, finish-run, pick"
+            f"the steps it runs are plan, record, pick"
             in said), said
 
 
@@ -448,9 +447,8 @@ def test_the_run_scripts_finish_check_starts_the_bundle_isolated(
 def test_prep_writes_the_runs_finish_script_beside_each_calls_run_script(
         tmp_path, monkeypatch):
     """`execution/runs-of-points.md` § 3, op. 17, and § 1.2 (*The kind's
-    pick*; *What a planned point's folder holds*): a launch again that takes
-    every call of the run over -- each one done, the run's finish failed --
-    runs the run's finish alone, from the finish script prep wrote beside
+    pick*; *What a planned point's folder holds*): a launch again that has
+    nothing left to run, some call short of done, runs the run's end alone, from the finish script prep wrote beside
     each call's run script (the catalogue's `.finish.sh` row): there in
     every folder prep wrote a run script in, runnable, read by bash without
     an error, and handing the run's `finish` the notification policy the

@@ -41,7 +41,8 @@ flowchart LR
 | the folder is | the picker opens | shown by | its data |
 |---|---|---|---|
 | **one run** — a run's own folder (`run-<n>`) | the run's result: its product if it made one (a spectrum, an optimized structure), else the engine's output (`<label>_<stage>.out`; a PySCF run's stdout no parser claims, so its progress log opens — [`model/parse.md`](?doc=model/parse.md) § 5.5), else its progress log (§ 2.3) | the viewer for that file — trajectory (steps, energy, forces, SCF, how the run ended), spectra or structure | `/api/watch/*` parses the one file through the registry ([`web/trajectory.md`](?doc=web/trajectory.md)) — a force-constant call continued over runs, each of its runs' outputs by that run's own parser, joined by floor 6's view over the run door, `runstatus.point_steps` ([`web/trajectory.md`](?doc=web/trajectory.md) § 4); `/api/spectra/*`; the structure's file door |
-| **a run of points' root** — a SIESTA vibration's `run-<n>/`, holding its calls' folders ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 2); a bias sweep's `run-<n>/`, holding its points' ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11) | the run's own result where its root holds one — a vibration's spectrum, its record step's — and until then the result of the point at work (§ 3a); the run's index — every run of points' one, offered by its registry parser `run-points-json` ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3) — and its notification record listed beside it as aspects, never opened first; each point's folder opens as one run | the spectra viewer, or the point's own; the Run panel of the point at work, under the run's count (§ 3a) | as one run's; the run of points' view (§ 0.2) |
+| **a run of points' root** — a SIESTA vibration's `run-<n>/`, holding its calls' folders ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 2); a bias sweep's `run-<n>/`, holding its points' ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11) | the run's own result where its root holds one — a vibration's spectrum, written by the run's result writer once its force constants are in hand ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8) — and until then the result of the point at work (§ 3a); the run's index — every run of points' one, offered by its registry parser `run-points-json` ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3) — and its notification record listed beside it as aspects, never opened first; each point's folder opens as one run | the spectra viewer, or the point's own; the Run panel of the point at work, under the run's count (§ 3a) | as one run's; the run of points' view (§ 0.2) |
+| **a stage's folder** — `<nn>_<stage>/`, holding its runs | **the stage's result** — its newest run's, read through `continuation.stage_shown`, its state first ([`model/parse.md`](?doc=model/parse.md) § 5.2, the one home of what it opens); where it is missing, its pair's `no_result` sentence, why and the way on (§ 2.4); each run's folder listed beside it, opened as one run when picked | the viewer for that result, as the run's folder shows it | `/api/results/dir` → the stage's view (`jobset/runstatus.py`, `views_of`) over `continuation.stage_shown` |
 | **a calculation root** | a result file at the root if it holds one, **beside** the **ladder** — each stage's state and **every run of the calculation**, any of which is opened here when picked (§ 2.4) | the ladder card, and the picked run's presenter | `/api/results/dir` → `ladder` (`jobset/runstatus.py`) |
 | **a benchmark** | its `job-set.json` (`kind: sweep` — a ladder's `job-set.json` is not openable) | the bench summary: its trials compared ([`web/bench-summary.md`](?doc=web/bench-summary.md)) | `/api/bench/summary` (`jobset/summarize.py`) |
 | **a transport calculation** | its **`task.json`** — the description is the report's handle, as a benchmark's `job-set.json` is (the registry's `transport-task` parser claims only a transport calculation's); `<label>.transport.json` is `summarize task`'s copy for the command line; no viewer here lists it, and the sidebar's file viewer shows it. A **transmission run's** result is this report at its point, as its kind's record declares ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3): its ladder row opens the report with that bias selected (§ 2.4), and so does the run's own folder — the run door answers it with the calculation's `task.json`, the run of points' view with the point (§ 2) | the transport report: each stage's state (the ladder's own answer, its chip and detail), the I–V table, each point pending or failed in its run's words, and what is not drawn | `/api/transport/record` — composed on read from the stages as they are now ([`engines/transport-results.md`](?doc=engines/transport-results.md) § 11), never the copy `summarize task` wrote |
@@ -50,6 +51,13 @@ flowchart LR
 | **a folder whose own record does not read** — its `calcdir.json`, or its calculation's description | as a folder no calculation claims: none of its files opens on its own, and you pick one — but the page says that record's words where it says what the folder is (`place.says`), never *not marked* ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1) | as above | as above |
 | **a device run's `tsgf/`** (role `scratch`, [`engines/transport.md`](?doc=engines/transport.md) § 2a.11) | nothing: the page says *the engine's scratch of the run above*, and the sidebar lists what it holds; no file in it opens | — | — |
 | **a transmission point's `shared/`** (role `shared`, [`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 8) | the point's report, as the point above it opens: the sidebar says *the energies this point shares with* the point its `.copied-from` names | — | — |
+
+**A result is opened at its stage** *(the person, 2026-12-31: "nobody
+knows which is the right level of dir to open")*: the stage's folder opens
+the stage's result, and the ladder's row for the stage says it in one line
+(§ 2.4), so a run continued over runs is looked at where it evolves, never
+by guessing which run holds what. A run's folder stays for looking into
+one run — its calls or points, its files, how it ended.
 
 **A single run and a higher-level report are different by nature.** A run is
 reported from its own files. One exception: a force-constant call continued
@@ -65,11 +73,11 @@ answers its own question — *which stage is next*, *which setting is fastest*,
 | part | module | what it does |
 |---|---|---|
 | the folder answer | `runs.py` — the run door's `folder_answer`, of the one folder ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2, floor 2); each field with its reader, [`model/parse.md`](?doc=model/parse.md) § 5.0 | where the folder is (`place`, from `runs.place_of` over `calcdirs.where`: run · container · scratch · not marked; its calculation, what it is, and the stage, run, trial and point it sits in, the point as its folder — [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a, *Where am I*), its engine (the description's), the file to open (`openable`, the run the folder speaks for at its result) — a transmission run's, its calculation's report, with that report's own row (`report`, § 2); for a run, its `status` (§ 0.4) and its `record` (§ 3a); per file, its whole path, its role, label, stage, whether a parser reads it (`parser`) and what it is (`about`, § 3b) |
-| the views | `jobset/runstatus.py`, floor 6 — `views_of`, the one door that says which views a folder is read with ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2), over the run door and a run of points' rows (`continuation.point_rows`); `point_steps`, a force-constant call continued over runs read whole ([`web/trajectory.md`](?doc=web/trajectory.md) § 4) | at a calculation root, the **ladder** (`jobset_status`, each stage's every run inside it, § 2.4); at a run of points' root and each of its points' folders, the **run of points' view** (`points_view`): its state and count, the point at work with its record and the file it opens, what the run opens (§ 3a); at a folder of a stage with points, **the point it is** (`point_of`, § 2) |
-| the route | `web/blueprints/results.py::api_results_dir`, floor 7 | the folder answer **whole**, and beside it what `views_of` answers — `ladder`, `points`, `point`; it lists no field of either and decides no view, so a field a door adds reaches the page with nothing changed here |
-| the picker | `lib/results/file-picker.js` | scans the folder the sidebar scopes, drops files nothing can read and files no presenter calls a result, opens `openable` — at a run of points' root, the view's `points.opens` — and announces the choice with `place`, `ladder`, `points`, `point`, `record`, the folder's `files` and where the file lies by the answer (`lies`: one of the folder's files, the report it opens, the point at work's file, a run picked off the ladder) |
+| the views | `jobset/runstatus.py`, floor 6 — `views_of`, the one door that says which views a folder is read with ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2), over the run door and a run of points' rows (`continuation.point_rows`); `point_steps`, a force-constant call continued over runs read whole ([`web/trajectory.md`](?doc=web/trajectory.md) § 4) | at a calculation root, the **ladder** (`jobset_status`, each stage's every run inside it, § 2.4); at a stage's folder, **the stage's result** (`stage`: `continuation.stage_shown`, and where it holds none the kind's `no_result`, § 0.1); at a run of points' root and each of its points' folders, the **run of points' view** (`points_view`): its state and count, the point at work with its record and the file it opens, what the run opens (§ 3a); at a folder of a stage with points, **the point it is** (`point_of`, § 2) |
+| the route | `web/blueprints/results.py::api_results_dir`, floor 7 | the folder answer **whole**, and beside it what `views_of` answers — `ladder`, `points`, `point`, `stage`; it lists no field of either and decides no view, so a field a door adds reaches the page with nothing changed here |
+| the picker | `lib/results/file-picker.js` | scans the folder the sidebar scopes, drops files nothing can read and files no presenter calls a result, opens `openable` — at a run of points' root, the view's `points.opens`; at a stage's folder, the view's `stage.opens` — the file's row, listed first in the menu as the file the folder opens from outside itself, as the point at work's is — and where it is `null`, the view's `stage.no_result` said (§ 0.1) — and announces the choice with `place`, `ladder`, `points`, `point`, `record`, `no_result` (at a stage's folder, its newest run's), the folder's `files` and where the file lies by the answer (`lies`: one of the folder's files, the report it opens, the point at work's file, a run picked off the ladder, the stage's newest run's result) |
 | the file card | `lib/results/file-card.js` (§ 3b) | what the file in hand is — the dropdown's, or one clicked in the sidebar inside the folder whose files the card holds (after a run is picked off the ladder, that run's folder): what it holds and who wrote it, or *not written by molbuilder* |
-| the Run panel | `lib/results/run-panel.js` (§ 3a) | the run the folder's files came from — its `record` — above whichever presenter is mounted; hidden for a container and a folder with no run |
+| the Run panel | `lib/results/run-panel.js` (§ 3a) | the run the folder's files came from — its `record` — above whichever presenter is mounted; what it shows at a stage's folder, and where it is hidden, § 3a's |
 | the controller | `results/viewer.js` | picks the presenter for the announced file, disposes the old one, mounts the new one; with nothing to show, the card that says what the folder is, and its ladder |
 | the presenters | `lib/inspectors/*.js`, through `registry.js` ([`web/presenters.md`](?doc=web/presenters.md)) | one per kind of result; each loads its own data |
 | their data | trajectory: `/api/watch/load`, `/api/watch/data` (`watch.py`) · spectra: `/api/spectra/*` · bench: `/api/bench/summary` · transport: `/api/transport/record`, composed on read · the displacement sweep: `/api/spectra/sweep` | each reads its file through the registry — the readers the rest of molbuilder uses ([`model/parse.md`](?doc=model/parse.md)); the displacement sweep's page asks its record's reader, the registry's `fc-sweep-json`, so a record of another version is read by key, its notes shown in the page's notifications, and one that does not read is the page's refusal in its words, never drawn as current |
@@ -518,10 +526,59 @@ stage's row says:**
 | a bias sweep's stage — one run of points | its state and count are the rule `status` asks (`continuation.points_state`, [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.4, § 4.7) — a sequence's group launch reading its own job's run by its points instead ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0); its converged column *SCF NO* when a point did not converge; its detail naming the first point not done |
 | a run a transport calculation copied in from a finished one it reuses | as any run, *copied in from* the run its `.copied-from` names beside its state, on the stage's row and the run's; where that record does not read, *copied in from* left blank and the reader's words beside the state — never on its points, which say what each was taken over from ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 1, [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) |
 
+**Each stage's row says its result, in one line, and opens it** *(the
+person, 2026-12-31: "no fucking summary is correctly presented"; 2027-01-01,
+on each kind's line: "Every kind declares its line")*: beside its count, one
+line its pair declares
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3) — never a branch on a kind's
+name. **The ladder
+reads each stage's newest run as it is shown**, its index and its summary,
+and no run's outputs
+([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 7): the count comes from the index, the
+line from the facts the summary holds, the state from the run door. A run
+prepared before the summary existed is asked for its facts from its own
+files. *Rebuild*, beside the stage's line, asks for what `jobset
+consolidate` does, and says under the table what came of it: the line, each
+file of the run that did not read, or the job's name where one still going
+keeps the run. **Which of the two is asked**: where the run's result has facts, the
+pair's `result_line`, one line of what the count does not say; where it has
+none yet, the pair's `no_result` sentence, for a pair that declares one,
+which says none where the run holds its result; a stage with no run,
+neither — its state says it. **One function answers it** as the line is
+shown (`runstatus.stage_line`,
+[`execution/architecture.md`](?doc=execution/architecture.md) § 3.2, *a stage's line*), answering
+`(result_line, no_result)`, each `None` where it is not asked: the ladder's
+row, the stage's view and the `jobset consolidate` verb all ask it
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.3). The row's *open* opens what the stage's
+folder opens (§ 0.1). Each pair's, the door its line asks named, in the
+words the person agreed *(2027-01-01: "Ok")*:
+
+| the pair | its line (`result_line`) | its newest run holding no result (`no_result`) |
+|---|---|---|
+| a SIESTA vibration | *N modes*, from its result — its count says its calls, *optical k of M done* | its pair's part, in `spectra.ladder_line`, its words `vibration_frames.no_result_words` ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1, *Where they live*) |
+| a PySCF vibration | *N modes · infrared · Raman* — the phases it holds, through `spectra.results.phases_of` ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9), never its `phase_*` flags read apart | its pair's sentence ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1): its script writes it as it starts ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.1) |
+| an optimization, SIESTA or PySCF | *N steps, forces below F eV/Å* — its steps and its target, its facts the same numbers as its relaxation record's `n_steps` and `force_tolerance_ev_ang` ([`model/parse.md`](?doc=model/parse.md) § 5b.1) — what the converged column does not say | none declared |
+| a transport calculation's seed, or a lead | *N SCF steps*, N the SCF iterations its output holds as the SIESTA reading pass counts them (`siesta_reader.read_output`, the reader the SCF plots ask; the run's record holds none, [`model/parse.md`](?doc=model/parse.md) § 5d.1) — what the converged column does not say | none declared |
+| a transport calculation's device | none declared: its count says it | none declared |
+| a transport calculation's transmission | none yet: its report states no one line a row could ask | none declared |
+
 **For developers — the ladder on the wire.** `ladder: {complete,
 first_incomplete, stages: [{name, seq, state, detail, dir, attempt, …}],
 offer, steps}` is `JobSetStatus.to_dict`, the one wire form of
-`jobset_status`; each stage carries `group`, and its `state` reads
+`jobset_status`; each stage carries `group`; and on the Results tab's
+ladder view (`runstatus.ladder_view`, which adds them) `result_line` and
+`no_result` — the line above and the sentence above, each `null` where it
+is not asked, as the stage view's `no_result` is
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2) —
+`plugins`, the sentences its run's summary holds of what its plugins could not
+do ([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 4.1), shown in
+the row's detail, and what the stage's folder opens — `opens`, the file its newest
+run opens as that file's row (`runs.file_row`, every path whole, § 0.3),
+`opens_report` and `opens_at` as a run's row states them (below) — and
+`folder`, that folder whole; Task setup's ladder, which shows none of
+them, asks the view without them; *Rebuild* is `POST /api/results/rebuild`, the
+stage's folder its body ([`web/web-api.md`](?doc=web/web-api.md)); its `dir` stays the stage folder's name; and
+its `state` reads
 `described` until it is prepared. A queued stage's standing is the kind's `standing` query through
 the run door (`runs.standing_of`;
 [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2):
@@ -565,8 +622,8 @@ folder reloaded, never on a timer, so a run that ends while you watch is not
 shown ended until then *(the user, 2026-10-15)*.
 A person who opens a five-stage transport calculation therefore sees which of
 the five is outstanding — [`engines/transport-results.md`](?doc=engines/transport-results.md) § 3, *The ladder's state*
-— and what to type to go on, instead of *pick a file*. A stage's files are read by opening the
-stage's directory; the product, when present — a transport root's `task.json`
+— and what to type to go on, instead of *pick a file*. A stage's result is opened by opening the
+stage's directory (§ 0.1); the calculation's product, when present — a transport root's `task.json`
 from `molbuilder describe` on — is what `openable` picks at the root.
 
 **Every run of the calculation, in one place, picked in place** *(user,
@@ -590,7 +647,7 @@ Result file menu* *(the user, 2026-10-10)*.
 
 **For developers — a run's row on the wire.** The ladder's view (`views_of`)
 holds each stage's runs in it (`runstatus.every_run`; a run of points' rows
-read once, `continuation.point_rows`) under each `stages[]` row as `runs: [{run,
+read once, `continuation.points_shown`) under each `stages[]` row as `runs: [{run,
 frame, of, bias_v, dir, state, converged, detail, opens, opens_report, opens_at,
 deck, validation, copied_from, copied_said, start_unread, came_from}]`, every
 path whole; a stage whose runs do not list carries `runs: []` and why
@@ -638,7 +695,9 @@ prep wrote beside the deck it copied, in the folder prep wrote it in
 (`Run.report`, in `Run.prepared`, § 3a) — while that deck is
 the same calculation as the one the run read (`deck_record.same_calculation`,
 the record's `current`, [`execution/job-request.md`](?doc=execution/job-request.md) § 6): a re-prep for a job request
-keeps it so, and the check there is the run's too; one that changed the
+keeps it so, and the check there is the run's too — asked once for each
+folder prep wrote, a planned point's being its container's
+([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 7); one that changed the
 calculation draws an earlier run no *check report*. Each opens in the
 sidebar's file viewer, as the Run panel's **View** does (§ 3a); the panel
 keeps its result. The server names both files, whole, on each run of
@@ -1025,8 +1084,14 @@ the panel sits between the picker and the viewer: the same panel for an
 optimization, a vibration, each transport stage and a PySCF run, whichever of
 the run's files is open — or, in a transmission run's folder, its
 calculation's report (§ 2). It is not a presenter — no file picks it — and it is
-hidden where there is no record: a container (a stage directory, or a
-calculation root, whose ladder is § 2.4's), and a folder with no run in it.
+hidden where there is no record: a calculation root, whose ladder is
+§ 2.4's, and a folder with no run in it. **At a stage's folder it shows the
+stage's newest run's record** — the stage view's `record`
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2), from that run's one reading
+(`continuation.stage_shown`'s `RunResult`); of a run of points, the stage
+view's `points`, the same view its root's panel shows (below), its count and
+the point named first — so the
+folder that opens the stage's result says which run it came from.
 
 **A run of points' folder shows the point at work** *(the user, 2026-10-28:
 "go with your recommendation")* — a SIESTA vibration's `run-<n>/`, whose
@@ -1223,7 +1288,7 @@ was.
 
 | the file is | the card says |
 |---|---|
-| **one molbuilder writes** — a row of the catalogue, read back with its run's label | what it holds, who writes it and when: *"the marker the run script writes when the job ends. Written by the run script, its last act; or its exit trap, when the script fails on its own before it."* |
+| **one molbuilder writes** — a row of the catalogue, read back with its run's label | what it holds, who writes it and when: *"the marker the run script writes when the job ends. Written by the run script, as the run ends; or its exit trap, when the script fails on its own before it."* |
 | **one half of a saved structure pair**, in a folder no calculation claims — a structure with its sidecar beside it, or that sidecar | what it holds and who saves it — Save on the Molbuilder tab, or Export on the Results tab (`runs._saved_pair_row`) |
 | **a file of a calculation whose description does not read** — its `task.json` refused by its reader — **or of a folder whose own record does not read** (its `calcdir.json`, `calcdirs.unread`) | *whose file this is cannot be said here*, then the reader's own words — the way out among them — never *not written by molbuilder*: the folder is a calculation's, and what its files are waits on its description *(the user, 2026-10-13: every file of three spectrum calculations described before the stage groups read as not molbuilder's)* |
 | **anything else** — the engine's, SLURM's, a person's | *not written by molbuilder* |
@@ -1306,9 +1371,8 @@ exit its record states — the Run panel's — or `null`
 **How it is read.** By one door, `runstatus.run_answer`: the run door's
 state for a run's file, the run of points' one reading for a file of a
 run of points no call's own — its folder, and the run its name reads back
-to — and, on the Spectra page's load, for its result wherever it was
-written, a force-constant call's folder by hand among them
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5). A run whose
+to — and, on the Spectra page's load, for its result at the run's root
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1). A run whose
 launch record does not read — or a run of points whose records do not, at
 its root — is `unreadable`, never live, the file named in its `detail` —
 the viewer stops and says it.
@@ -1630,6 +1694,25 @@ registry. Which front-end modules are ES modules is
   folders, the point a folder is, the ladder's every run, and every path
   whole (§ 0.2, § 0.3, § 2.4, § 3a); the switch of a run's messages read and
   set through `/api/results/notify`, a point's folder switching its run's.
+- § 0.1, a stage's folder:
+  `test_results_views.py::test_a_stages_folder_opens_its_newest_runs_result`
+  — on the carried CO₂, the page's reading of its stage folder opening its
+  newest run's result, path whole, and the stage's view
+  (`body.get("stage")`: the route sends the views at the top level, so it
+  fails at the assertion, never with a `KeyError`) opening it as that
+  file's row; a run-1 opened beside it by a refused send, holding none:
+  nothing opened, the pair's `no_result` sentence naming run-1. On a real
+  run, `tests/test_siesta_vibration_e2e.py::test_consolidate_writes_a_stopped_runs_result_from_its_calls`:
+  a stopped run as an earlier molbuilder's job leaves it, no result at its
+  root — nothing opened, the sentence naming `jobset consolidate` for its
+  calculation and stage, and that line, typed, writing it.
+- § 2.4, a stage's line: the same real run — before the write, run-1
+  holding no result while run-0 holds one: its row's `no_result` the
+  stage view's sentence and its `result_line` `None`
+  (`row.get("result_line")`), never the older run's line; after it, its
+  `result_line`, the line the verb prints, and no `no_result`. The
+  carried CO₂ holds no plan, so its row reads *described* and asks
+  neither (§ 2.4).
 - `test_run_panel_messages_js.py` — the Run panel's switch on the served
   page: a run's folder selected, a run picked off its ladder, and a file of
   the same scan picked after a switch (§ 3a).

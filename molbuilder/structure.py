@@ -130,7 +130,7 @@ FROZEN_LABEL = "frozen_atoms"
 #: :data:`FROZEN_LABEL` (`model/structure-annotations.md` § 2,
 #: `engines/vibration.md` § 2.3a) -- held by a vibration through
 #: :meth:`Structure.held_atoms` ``(for_spectrum=True)``.  Here, in the
-#: structure model, not in the kind table: the vibration's finish reads it
+#: structure model, not in the kind table: the vibration's steps read it
 #: beside the job.
 FROZEN_FOR_SPECTRUM_LABEL = "frozen_for_spectrum"
 
@@ -317,7 +317,7 @@ def order_record_in(metadata: Optional[Mapping[str, Any]]):
     `model/structure.md` § 0.1): its ``atom_order`` read by the record's one
     reader (``atom_permutation.Permutation``) over the record's own atom count
     (:func:`atom_count_in`) -- ``None`` in the user order, or for no record.
-    Asked by the run door and by the finish beside a job."""
+    Asked by the run door and by a vibration's steps beside a job."""
     record = (metadata or {}).get("atom_order")
     if record is None:
         return None
@@ -1542,7 +1542,7 @@ class Structure:
         among them, applied in place.  Returns ``False`` when the block
         carries nothing.  A caller holding a whole deck extracts first
         (``deck_record.extract_atom_metadata``) and hands the payload here;
-        the run door and the SIESTA vibration finish both do.
+        the run door and the SIESTA vibration's steps both do.
 
         ONE guard, and it is not about versions: a block whose
         ``n_atoms_total`` disagrees with this structure raises
@@ -1915,7 +1915,7 @@ class Structure:
         cell's own default, and the engine's origin, an ``engine_offset`` of
         ``(0, 0, 0)`` recorded as the engine's (`model/structure.md` § 0.1).
         The one place that rule is spelled, asked by every door that makes
-        such coordinates: the run door, the SIESTA vibration's finish, the
+        such coordinates: the run door, the SIESTA run's result writer, the
         ``.XV`` reader, the validators' subject and PySCF's own pairs."""
         return self.replace(cell=cell,
                             axis_kind=(tuple(str(k) for k in axis_kind)

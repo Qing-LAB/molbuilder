@@ -115,7 +115,10 @@ class Calculation:
         list now says it does (`Job.resumes`, `job-contracts.md` § 4.2a) --
         a SIESTA vibration prepared before 2.116.0, whose job code, copied
         from its prep into every run, cannot read a force-constant deck
-        continued over runs (`engines/vibration-siesta-run.md` § 6).  Asked by
+        continued over runs (`engines/vibration-siesta-run.md` § 6); or one
+        of a pair that declares plugins of its own whose row holds no
+        ``prepared_by`` (`Job.prepared_by`, read by its presence alone) -- a
+        SIESTA vibration prepared before its job wrote its result as it goes (`engines/vibration-siesta-run.md` § 8).  Asked by
         launch (`submit`), by `status`'s step and wait (`runstatus._steps`,
         `ready.readiness`) and by Task setup's *Continues from*
         (`continuation.continues_said`).  ``None`` for any other job, and for
@@ -130,6 +133,12 @@ class Calculation:
             if warm_list(str(self.task.engine), str(self.task.calculation),
                          self.base).resumes:
                 return job.not_continuing_words
+        if job.prepared_by is None:
+            # THE PAIR'S DECLARATION, read -- its part never imported here.
+            from .kind_table import pair
+            declared = pair(str(self.task.calculation), str(self.task.engine))
+            if declared is not None and declared.plugins:
+                return job.not_writing_words
         return None
 
     def group_of(self, stage: str) -> Optional[int]:

@@ -20,6 +20,7 @@ from molbuilder.runpoints import (add_point, empty_index, rows_and_queue,
                                   rows_of)
 from molbuilder.siesta.vibration_phases import (OPTICAL, Call, count_words,
                                                 point_entry, stage_weights)
+from support.road import done_files
 
 #: *Raman for* as a run records it: the modes between 150 and 400 cm⁻¹ --
 #: of the three below, modes 2 and 3 on with no line, mode 1 off.
@@ -375,26 +376,19 @@ def test_status_says_each_calls_weight_and_place_and_why_one_was_left_out(
     alone, as the Results tab reads it, is the real run's,
     `test_siesta_vibration_e2e.py`.)  THE SILENT FAILURE: a call left out
     shown with no reason, or as not run, and nothing said of what a raised
-    weight will run.
-
-    A STAND-IN, FOR A NAMED NEED (`process/testing.md` § 3b): the done door
-    is answered for the calls the run computed, as their files would."""
+    weight will run."""
     from support.road import jobset
-    from molbuilder.jobset import continuation
     from molbuilder.runpoints import read_index, write_index
-    bundle, home, _run0, names, path = _launched_h2(tmp_path, monkeypatch)
+    bundle, home, run0, names, path = _launched_h2(tmp_path, monkeypatch)
     index = read_index(path)
+    done_files(run0, index, "relax", "fc", "optical/f000", "optical/f001")
     for e in index["points"]:
         if e["rel"] in ("optical/f000", "optical/f001"):
-            e.update(picked="t", started="t", ended="t", exit=0)
+            e.update(picked="t")
         elif e["rel"] == "optical/f002":
             e.update(left_out="its mode is off")
     index["pick_ended"] = {"how": "empty", "why": "its mode is off"}
     write_index(path, index)
-    done = {"relax", "fc", "optical/f000", "optical/f001"}
-    monkeypatch.setattr(continuation, "point_done",
-                        lambda calc, stage, prev, folder, pt, names,
-                        st=None: (pt.rel in done, None))
     (home.dir / "raman-order").write_text("1 2\n", encoding="utf-8")
     said = jobset("status", "freq", "--bundle", bundle)
     assert said.exit_code == 0, said.output
@@ -460,32 +454,18 @@ def test_the_runs_end_at_the_loops_end_runs_once(tmp_path, monkeypatch):
     ran the run's end; the loop's next pick then finds nothing and the walk
     runs the finish script in the container -- `point finish`, which does
     nothing where the index already holds a `finish`.  The road's H2 run.
-    THE SILENT FAILURE: the finish step run twice, a second `finish`
-    sent."""
+    THE SILENT FAILURE: the run ended twice, a second `finish` sent."""
     from molbuilder.monitor import _point_main
     from molbuilder.runpoints import read_index, write_index
     bundle, home, run0, names, path = _launched_h2(tmp_path, monkeypatch)
     index = read_index(path)
-    index["finish"] = {"started": "t", "ended": "t", "exit": 0}
+    index["finish"] = {"ended": "t"}
     write_index(path, index)
     before = path.read_bytes()
     monkeypatch.chdir(run0 / "optical")
     rc = _point_main(["finish", "--label", names.label, "--stage",
-                      names.stage, "--deck", names.name(".fdf"),
-                      "--bundle", "mb_vibration.pyz", "--finish",
-                      "finish-run"])
+                      names.stage, "--deck", names.name(".fdf")])
     assert (rc, path.read_bytes() == before) == (0, True), read_index(path)
-
-
-def _done_files(run: Path, index, *rels) -> None:
-    """Each call at ``rels`` stamped ended with exit 0 and its own files
-    left in its folder, as its run leaves a call done."""
-    for e in index["points"]:
-        if e["rel"] in rels:
-            e.update(started="t", ended="t", exit=0)
-            for _held, name in e["must_hold"]:
-                (run / e["rel"]).mkdir(parents=True, exist_ok=True)
-                (run / e["rel"] / name).write_text("x\n")
 
 
 @pytest.mark.parametrize("case", ["planned, nothing run",
@@ -518,8 +498,8 @@ def test_a_modes_state_and_place_come_from_its_two_calls(tmp_path, case):
         expect = {1: ("queued", "off"), 2: ("queued", "2"),
                   3: ("queued", "next")}
     else:
-        _done_files(run, index, "optical/f000", "optical/f005",
-                    "optical/f006", "optical/f003")
+        done_files(run, index, "optical/f000", "optical/f005",
+                   "optical/f006", "optical/f003")
         for e in index["points"]:
             if e["rel"] == "optical/f004":
                 e.update(started="t", ended="t", exit=1)

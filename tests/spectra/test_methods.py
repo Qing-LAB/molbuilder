@@ -640,6 +640,29 @@ def test_the_runs_raman_sentence_names_the_modes_left_out_or_none_on():
         "was 0 -- so no optical calculation ran.")
 
 
+def test_a_queued_runs_phases_it_does_not_hold_are_to_come(tmp_path):
+    """A queued run's result must stand every phase it does not hold *to
+    come*, none underway, or the page tells a run waiting in a queue that
+    it recorded none (`engines/vibration.md` § 4.9).  The carried CO₂'s
+    result, its Raman phase *empty* as a launch writes it for a run whose
+    optical calls are not computed yet, read through the one door
+    (`spectra.results.phases_of`) with its run *queued*."""
+    from dataclasses import replace
+    from molbuilder.sidecars.spectra import parse_spectra_json
+    from molbuilder.spectra.results import (HELD, PHASE_COMPLETE,
+                                            PHASE_EMPTY, PHASE_NOT_REQUESTED,
+                                            TO_COME, UNDERWAY, phases_of)
+    from support.real_runs import carried
+    result = replace(parse_spectra_json(
+        carried(tmp_path, "CO2") / "01_freq" / "run-0" / "CO2.spectra.json"),
+        phase_raman=PHASE_EMPTY)
+    phases = phases_of(result, "queued")
+    assert phases.of("raman").standing == TO_COME, phases
+    assert not any(p.standing == UNDERWAY for p in phases.each), phases
+    assert all(p.standing == HELD for p in phases.each
+               if p.flag in (PHASE_COMPLETE, PHASE_NOT_REQUESTED)), phases
+
+
 # ── the HOMO rule -- ours, and it has a branch ──────────────────────────────
 
 @pytest.mark.parametrize("mo_occ,expected,why", [

@@ -26,6 +26,7 @@ from support.road import CO2, described, road_tree
 from support.sidebar import WAIT_MS, walk_to
 from support.task_setup_page import (page_free, picked_by_the_page,
                                      task_setup_on, wait_for_file)
+from support.tooling import expect
 
 #: The name rule's words (`task.Stage`), as the description refuses a name.
 _RULE = "must match [A-Za-z0-9_]+"
@@ -211,7 +212,6 @@ def test_before_prep_is_the_folder_shown(page, app_at,
     says so; the folder above it, which holds no calculation, says nothing
     of it.  On the tree before, the first folder's lines stayed under the
     second's *No description here yet*."""
-    from playwright.sync_api import expect
     calc = _vibration(isolated_projects_root, card=())
     task_setup_on(page, app_at, calc)
     picked_by_the_page(page)
@@ -233,7 +233,6 @@ def test_a_hand_over_is_judged_as_edited(page, app_at,
     is saved yet -- Save, then Prep*.  The hand-over is the Structure
     optimization tab's, written by the hand-over door
     (`support.road.handed_over`)."""
-    from playwright.sync_api import expect
     from support.road import served
     from support.envelope import envelope
     from support.road import handed_over
@@ -262,7 +261,6 @@ def test_a_check_that_could_not_be_made_is_never_said_as_a_refusal(
     it says so, *Could not check the records*, never *Save refuses the
     records*.  The answer lost as a dropped connection loses it: the edited
     answer's request answered by an error page."""
-    from playwright.sync_api import expect
     calc = _vibration(isolated_projects_root)
     task_setup_on(page, app_at, calc)
     picked_by_the_page(page)
@@ -282,7 +280,6 @@ def test_a_hand_edit_that_does_not_parse_is_said_before_the_click(
     click.  THE SILENT FAILURE: nothing judged while the text does not
     parse, *Before Prep* and *What gets written* saying the last text that
     did."""
-    from playwright.sync_api import expect
     from support.task_setup_page import edited_by_hand, file_text
     calc = _vibration(isolated_projects_root)
     task_setup_on(page, app_at, calc)
@@ -329,7 +326,6 @@ def test_a_group_that_has_run_is_said_beside_the_row_below_through_a_failed_chec
     going (`support.road`; no engine runs).  THE SILENT FAILURE: the row
     below with no word of the group that ran, so a person puts it there and
     learns at prep that it is not prepared."""
-    from playwright.sync_api import expect
     from support.road import left_in_the_background, prepared_here
     from support.task_setup_page import edited_by_hand, file_text
     with pytest.MonkeyPatch.context() as local:

@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import pytest
 
+from support.tooling import expect
+
 
 #: THE PAGE'S REAL WORKSPACE (`workspace.md` § 5), as a JavaScript snippet:
 #: what a page that mounts a viewer loads -- what the tab keeps first
@@ -1127,7 +1129,6 @@ def test_a_named_value_applied_is_made_by_the_servers_rule(demo):
     FAILURE: the click waits for the server now -- a row the server refused
     set anyway, one it answered lost or set as typed, or a second click
     answered with a refusal of a row already applied."""
-    from playwright.sync_api import expect
     demo.locator(".molviewer-panel-tab-option",
                  has_text="Metadata").first.click()
     _settle(demo)

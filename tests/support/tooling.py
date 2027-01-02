@@ -51,6 +51,21 @@ NODE = "Node (the host env's opt-in nodejs)"
 #: ...and the JS test packages a page's DOM is made of.
 JSDOM = "the JS test packages (jsdom, the host env's opt-in)"
 
+#: THE ONE DOOR TO THE BROWSER LIBRARY: `expect` and a wait's own timeout,
+#: imported from here by every test and helper, at the top of its file as any
+#: name is.  Where the library is absent the names still import, so the file
+#: is collected, and its browser tests are skipped by the one rule.
+try:
+    from playwright.sync_api import TimeoutError as PageTimeout
+    from playwright.sync_api import expect
+except ModuleNotFoundError:
+    class PageTimeout(Exception):
+        """Never raised: no page waits without the browser library."""
+
+    def expect(*_asked, **_options):
+        """Said only to a caller that no browser fixture skipped."""
+        raise RuntimeError(missing(BROWSER))
+
 #: EVERY FIXTURE THE BROWSER PLUGIN PROVIDES -- its public ones.  Declared
 #: here because a machine without the plugin cannot ask it; checked against
 #: the plugin itself where it is installed

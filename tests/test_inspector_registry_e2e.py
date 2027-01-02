@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from support.sidebar import WAIT_MS, result_picked
+from support.tooling import expect
 
 ROOT = Path(__file__).resolve().parents[1]
 PRESENTERS = tomllib.loads(
@@ -257,8 +258,6 @@ def test_the_header_names_the_file_on_screen_as_the_menu_heads_it(
     the entry dropped before the heading (*Trajectory* in the menu, measured
     2026-09-19); the viewer's own name kept for the header drawn again on a
     tab return, or on a sidebar walk."""
-    from playwright.sync_api import expect
-
     from conftest import point_the_one_door_at
     from molbuilder.runs import run_of
     from support.sidebar import walk_to
@@ -561,8 +560,6 @@ def test_a_viewer_whose_file_cannot_load_says_why_and_lets_go(
     signal; the one status writer replacing the line's whole class list (it
     stripped `trajectory-status` on the first write); the cover or the
     busy line not lifting on a signal that carries an error."""
-    from playwright.sync_api import expect
-
     from conftest import point_the_one_door_at
     from molbuilder.runfiles import ROLE_MOLWATCH, ROLE_SPECTRA
     from molbuilder.runs import on_label_at, run_of

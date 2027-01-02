@@ -9,7 +9,7 @@ ROLE    each composer writes only what it knows when it runs:
     (:func:`render_methods_md`), shipped in the script's header and copied
     into the result, its engine's own sentences handed in as
     ``fragment_md`` (`pyscf.vibration_emitters.pyscf_methods_fragment`);
-    SIESTA's by the job's finish, once the run has said its version, how
+    SIESTA's by the run's result writer, once the run has said its version, how
     many motions it removed and which charges it printed
     (:func:`siesta_methods_text`), with its Raman route's sentence
     (:func:`with_siesta_raman_route`);
@@ -340,7 +340,8 @@ def raman_view_sentence(view: Mapping[str, Any],
 def siesta_raman_sentence(raman_route: str, raman=None, *,
                           imaginary_modes: Sequence[int],
                           left_out: Sequence[int] = (),
-                          none_on: bool = False) -> str:
+                          none_on: bool = False,
+                          unplanned: bool = False) -> str:
     """The Methods paragraph's Raman sentence on SIESTA's route, by the
     route the run took and what it asked (`engines/vibration-raman.md` § 2;
     `engines/vibration-raman.md` § 3): its optical calls computed -- the
@@ -349,8 +350,11 @@ def siesta_raman_sentence(raman_route: str, raman=None, *,
     rule could not take (`vibration.modes_the_step_could_not_take`), and the
     modes ``left_out``, their weight 0, as a message names modes
     (`vibration.modes_words`); ``none_on``, Raman asked and no mode on -- every
-    mode's weight 0 -- so no optical calculation ran; Raman asked (``raman``,
-    the deck's `vibration` block's) over a range that kept no mode, a run
+    mode's weight 0 -- so no optical calculation ran; ``unplanned``, Raman
+    asked and the run's optical calls not planned yet -- a result written
+    before its planning has run, never that none ran
+    (`engines/vibration-siesta-run.md` § 8); Raman asked (``raman``, the
+    deck's `vibration` block's) over a range that kept no mode, a run
     planned before every mode was; or none asked."""
     if raman_route == ROUTE_OPTICAL:
         step = raman_step_words(
@@ -366,6 +370,9 @@ def siesta_raman_sentence(raman_route: str, raman=None, *,
                 "reader names, from SIESTA's optical calculation "
                 "(independent states, no local field) at ±δQ along each "
                 f"mode computed, pushed by {step}.{left}")
+    if unplanned:
+        return ("Raman strengths were asked; the run's optical calls are "
+                "not planned yet.")
     if none_on:
         return ("Raman strengths were asked; no mode was on -- every mode's "
                 "weight was 0 -- so no optical calculation ran.")
@@ -384,14 +391,16 @@ def with_siesta_raman_route(methods_md: str, raman_route: str,
                             raman=None, *,
                             imaginary_modes: Sequence[int],
                             left_out: Sequence[int] = (),
-                            none_on: bool = False) -> str:
+                            none_on: bool = False,
+                            unplanned: bool = False) -> str:
     """``methods_md`` with :func:`siesta_raman_sentence` placed in the
     paragraph."""
     return _with_sentence(methods_md,
                           siesta_raman_sentence(
                               raman_route, raman,
                               imaginary_modes=imaginary_modes,
-                              left_out=left_out, none_on=none_on))
+                              left_out=left_out, none_on=none_on,
+                              unplanned=unplanned))
 
 
 def with_raman_view(methods_md: str, view: Mapping[str, Any],
@@ -414,7 +423,7 @@ def siesta_methods_text(*, displacement_bohr: float, n_free: int,
                         charge_partitions: Sequence[str] = ()) -> str:
     """The Methods paragraph for SIESTA's force-constant route
     (`engines/vibration.md` § 5.5), with the citation keys the science
-    contract carries -- composed by the job's finish once the run has said
+    contract carries -- composed by the run's result writer once the run has said
     its version, the analysis how many motions it removed, and its output
     which partitions' charges it printed (``charge_partitions``)."""
     held = (f" {n_held} atom(s) were held fixed and no force constant was "
@@ -440,7 +449,7 @@ def siesta_methods_text(*, displacement_bohr: float, n_free: int,
         f" {' and '.join(named)} atomic charges were recorded at every "
         f"displacement, from which the free atoms' infrared is derived."
         if named else
-        # A FINISH THAT KEEPS NO CHARGES IS A RUN THAT ASKED FOR NONE: one
+        # A RESULT THAT KEEPS NO CHARGES IS A RUN THAT ASKED FOR NONE: one
         # that asked and printed none is refused (`siesta_vibration.
         # partial_charges_of`).
         " Infrared intensities were not requested in this run.")

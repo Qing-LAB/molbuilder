@@ -152,14 +152,14 @@ pass.
 user, 2026-11-29: "any e2e test should be designed to use existing framework
 to run any task, make sure of that")*: described, prepared (`jobset prep`)
 and launched (`jobset launch`) as a person does. A run's own steps — a
-vibration's plan, record and finish steps, a report step — are its job's,
+vibration's plan and record steps, a report step, a plugin — are its job's,
 run by its launch, never by hand; a run altered while it goes is altered
 while its launch goes (`tests/test_siesta_vibration_e2e.py`'s `stopped` and
 `prepared_again_while_it_goes`); no hand script stands in for a step. A step
 the contract tells a person to run is the road: the Makov–Payne script prep
 writes beside a charged run's deck (`runfiles.MAKOV_PAYNE_SCRIPT`), and a
-vibration's analysis by hand when its finish fails (`mb_vibration.pyz
-finish`, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5). **The
+run's result consolidated (`jobset consolidate`,
+[`execution/job-system.md`](?doc=execution/job-system.md) § 5.3). **The
 named exceptions** *(the user, 2026-11-29: "Keep them as named
 exceptions")*: an engine's own answer used as an independent reference —
 PySCF alone, its Hessian and thermochemistry, in `tests/test_vibration_e2e.py`;
@@ -781,8 +781,10 @@ Ask in order, and stop at the first *yes*:
 > marked there, at collection, and so skipped before any of its fixtures --
 > real runs among them -- is set up, the rule's reason the one reported; a name a test parametrizes itself is its own value, not
 > the plugin's. **No test file carries a skip of its own** for either, and
-> none imports Playwright at module level (a test imports `expect` where it
-> uses it), so a machine without the tooling collects every file. What the
+> none imports Playwright itself: `expect` and a wait's timeout (`PageTimeout`)
+> come from `support.tooling`, the one door to the library, which imports
+> where the library is absent too -- so a machine without the tooling
+> collects every file. What the
 > rule does not check: the plugin present and its browser not downloaded --
 > Playwright then fails, naming its own install step.
 >
@@ -1093,7 +1095,7 @@ what it shows:
 | test | the carried run | what it shows |
 |---|---|---|
 | `tests/test_the_bond_check.py` | methanol | the bond check reads the model against a real molecule, which no model molecule can stand in for — its torsion the 2.88.0 lesson's — and the command and the load route print it |
-| `tests/spectra/test_blueprint.py` | methanol and CO₂ | the load route's verdicts and classes at a share in both channels of a real run, a script's infrared view marked at a share, each mode's class from the marks shown, the line under the mode box as served, a light's direction and a partition named one way, a dipole result's infrared by its partition rule, a script's direction by the number rule; an ask refused as its own kind, naming its box by its label; the frame-set write route refusing a mode or a count that is no whole number, and the dialog's refused state naming its box at both routes; a result finished by hand read as its run's at the load and by a script, and a frame set written from it through its file, naming no run, said so with the way to one a transport calculation can cite |
+| `tests/spectra/test_blueprint.py` | methanol and CO₂ | the load route's verdicts and classes at a share in both channels of a real run, a script's infrared view marked at a share, each mode's class from the marks shown, the line under the mode box as served, a light's direction and a partition named one way, a dipole result's infrared by its partition rule, a script's direction by the number rule; an ask refused as its own kind, naming its box by its label; the frame-set write route refusing a mode or a count that is no whole number, and the dialog's refused state naming its box at both routes |
 | `tests/test_spectra_transition_js.py` | methanol | what the load route answers a refused ask, handed to the page's own module |
 | `tests/test_chart_table.py` | methanol | a chart's export taking finite numbers and gaps alone, at the chart export route |
 | `tests/test_a_scripts_export.py` | — | a script's export is the command's, file for file; any folder or file inside a run names its calculation, and a path inside a run exports that run; a run read with no result refused, never another exported, and a refusal after a folder was read as a run naming that run; a sweep's run exported by naming it; what an export holds without said by each door, the Results tab's in the page's words; a carried run saying why it has no steps to read; an export refused by name at either door |
@@ -1264,7 +1266,7 @@ pyflakes and a `node -c` syntax check only where a person installs it.
 The tests the change touched run through `tools/testrun.py` (§ 6.1) before
 committing: the unit's own tests and every test file that touches a name the
 change moved or added. The set is found by what the change touched, never by
-layer, so it holds the touched areas' e2e tests too — the 2026-06-14
+layer, so it holds the touched areas' e2e tests too, run as said below — the 2026-06-14
 workspace-dispatcher clobber shipped through three commits because the e2e
 test that caught it sat behind `-m "not e2e"`.
 
@@ -1276,6 +1278,20 @@ A ready-to-use GitHub Actions workflow sits beside this doc at
 `process/github-workflows-test.yml`. It is a **template, not a live workflow** —
 copy it to `.github/workflows/test.yml` yourself if you want CI; it is
 deliberately not installed there.
+
+**A slow test runs for what the change altered** *(user, 2027-01-01)*: a
+browser or engine test by its node id, the change's main job first; a whole
+slow file is never run to look for bugs, which are found by reading the code.
+A test that starts an engine (SIESTA, TranSIESTA, PySCF) runs on the person's
+word, asked with what it is for.
+
+**No release ships with a failing test unexplained** *(user, 2027-01-01)*. A
+test that fails is read to its cause and fixed — the code where the code is
+wrong, the test where its contract changed — before the release, whether this
+change broke it or an earlier one did: "it failed before" is no answer. A
+change that adds or edits a test file also runs `tests/test_missing_test_tooling.py`
+(under a minute), which collects every test file as a machine without the
+opt-in tooling does.
 
 ## 8. Test map (the meta-tests)
 
@@ -1317,7 +1333,7 @@ deliberately not installed there.
 | `model_vibration.py` | `model_vibration`, `model_hydroxyl`, `model_hydroxyl_across`, `model_springs`, `springs_water`, `M_D` | the model vibrations the mechanics' and the frame sets' fast tests compute with; a molecule of springs carrying its force constants, and its one water; the deuterium atom's mass — § 6a's named exception |
 | `junction.py` | `au111_junction` | the junctions the real relaxations start from, and an Au(111) junction built through the slab API |
 | `machines.py` | `SLURM`, `WORKSTATION`, `a_gpu_tool`, `no_gpu_tool`, `path_without`, `snapshot`, `ENVS` | a machine record's scheduler of each kind; the GPU tool the load monitor asks, and a machine with none; a PATH without a program's folders; the machine's capability snapshot as `diagnostics.detect` builds one, and its envs. The machine record itself is written by `conftest.write_machine_record` |
-| `tooling.py` | `unmet`, `needs`, `scratch_env` | what a test needs beyond the host env — the opt-in tooling, an env, the env manager, a GPU — and the one reason it skips with when that is missing (§ 3, § 4); the one maker of a scratch env |
+| `tooling.py` | `expect`, `PageTimeout`, `unmet`, `needs`, `scratch_env` | what a test needs beyond the host env — the opt-in tooling, an env, the env manager, a GPU — and the one reason it skips with when that is missing (§ 3, § 4); the one maker of a scratch env |
 | `suite.py` | `linked` | a small suite run by the suite's own rules, for a test of the harness itself |
 | `live_server.py` | `serve`, `free_serve_port` | the app on a live server, on the test's tree; a port for `serve start` whose notebook port is free too |
 | `pages.py` | `signed_in`, `spectra_answered`, `spectra_served`, `where_and_name_answered` | the pages the app serves, signed out and in; a person signed in as the login stores them; what the load door answers of a result — whole, its run and where each phase stands beside it — and its results alone; the one save-where question answered |

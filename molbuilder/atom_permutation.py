@@ -15,12 +15,13 @@ USED-BY structure.py (the type of ``Structure.atom_order``), transport/sort.py
         :func:`free_atoms`), a record's order (its ATOM-METADATA block's
         ``atom_order``, read by the structure module's
         ``structure.order_record_in`` through :meth:`Permutation.from_dict`:
-        the run door and the vibration finish), transport/rung.py (its
+        the run door and the vibration's steps), transport/rung.py (its
         refusal), spectra/vibrational_analysis.py, spectra/results.py
         (`result_modes`, the modes' rows) and spectra/siesta_vibration.py
         (read it back, beside the job); the free atoms, :func:`free_atoms`,
         by the one harmonic path (spectra/normal_modes.py), the modes' one
-        assembly and the SIESTA finish (results.py, vibrational_analysis.py),
+        assembly and the SIESTA run's result writer (results.py,
+        vibrational_analysis.py),
         the SIESTA deck's force-constant range (siesta/vibration_deck.py)
         and the PySCF script's frozen mask; the
         atom index map and its bounds check, wherever a file's atoms are
@@ -48,8 +49,8 @@ recorded once and inverted once, through one pair): a reader asks
 :meth:`Permutation.map_rows_to_user_order` and
 :meth:`Permutation.map_to_user_index`, and never inverts by hand.
 
-ITS OWN MODULE, because the record travels: the SIESTA vibration's finish
-runs beside a job, where the sort's imports do not exist, and reads the
+ITS OWN MODULE, because the record travels: the SIESTA vibration's steps
+run beside a job, where the sort's imports do not exist, and read the
 record from its deck.  The sort MAKES the record (`sort.apply_order`) and the
 sorted copy carries it; the copy's writers state it -- the deck's block, the
 geometry's sidecar.
@@ -88,7 +89,7 @@ def free_atoms(n_atoms, held) -> List[int]:
     (:data:`SORT_HELD_FIRST`, `transport.sort`), and the list the one
     harmonic path takes its block, its masses and its whole-body motions
     over (`spectra.normal_modes`), a result's modes are listed by
-    (`spectra.results.result_modes`), the SIESTA finish's analysis judges
+    (`spectra.results.result_modes`), the SIESTA run's analysis judges
     its forces over (`spectra.vibrational_analysis`), the SIESTA deck's
     force-constant range names (`siesta.vibration_deck.fc_facts`) and the
     PySCF script's frozen mask states, imported from ``mb_pyscf.pyz`` --

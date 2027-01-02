@@ -633,26 +633,28 @@ def _co2_override_in_ry(case: Case) -> None:
 
 def _plan_2_100(path: Path) -> None:
     """A plan as molbuilder 2.100.0 prepared it (`job-set@1`): each job
-    without what its prep came to resolve at 2.101.0, no writer stated."""
+    without what its prep came to resolve at 2.101.0, nor the release that
+    prepared it, no writer stated."""
     def edit(plan):
         plan["schema"] = "molbuilder/job-set@1"
         plan.pop("written_by", None)
         for job in plan["jobs"]:
             for key in ("group", "continues_from", "beside_deck",
-                        "point_folders", "carried"):
+                        "point_folders", "carried", "prepared_by"):
                 job.pop(key)
     _json_edit(path, edit)
 
 
 def _plan_2_109(path: Path) -> None:
     """A plan as molbuilder 2.109.2 prepared it: each job without the phases
-    it takes over, which a job records since Refine Raman (2.110.0), and a
-    SIESTA vibration's saying a re-run of it does not continue, as every
-    release before 2.116.0 wrote it."""
+    it takes over, which a job records since Refine Raman (2.110.0), nor the
+    release that prepared it, and a SIESTA vibration's saying a re-run of it
+    does not continue, as every release before 2.116.0 wrote it."""
     def edit(plan):
         plan["written_by"] = "2.109.2"
         for job in plan["jobs"]:
             job.pop("carried")
+            job.pop("prepared_by")
             if job.get("phases"):
                 job["resumes"] = False
     _json_edit(path, edit)

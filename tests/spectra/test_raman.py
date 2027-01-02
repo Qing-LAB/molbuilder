@@ -384,20 +384,63 @@ def test_a_stage_in_the_table_across_the_stages_is_cut_lower_by_its_columns_verd
 def test_a_deck_whose_vibration_block_lacks_its_raman_is_refused_by_name(
         isolated_projects_root):
     """`engines/vibration-siesta-run.md` § 4: the force constants' reader,
-    which the record step and the finish both read through, refuses a
+    which the record step and the run's plugin both read through, refuses a
     `vibration` block with no `raman` -- what the optical calls are planned
     by -- naming the deck and the key, and *prepare the stage again*; never
     a bare ``KeyError`` from deep inside the planning.  The carried CO2's
     force-constant deck, its block's ``raman`` key renamed; the refusal
     comes before any output is read."""
-    from molbuilder.spectra.siesta_vibration import (FinishError,
+    from molbuilder.spectra.siesta_vibration import (VibrationUnreadable,
                                                      read_force_constant_run)
     from support.real_runs import carried
     fc = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0" / "fc"
     deck = fc / "CO2_01_freq.fdf"
     deck.write_text(deck.read_text().replace('#   "raman":',
                                               '#   "raman_was":', 1))
-    with pytest.raises(FinishError) as refused:
-        read_force_constant_run(deck, fc / "CO2_01_freq.out")
+    with pytest.raises(VibrationUnreadable) as refused:
+        read_force_constant_run(deck)
     assert str(refused.value) == ("CO2_01_freq.fdf's vibration block states "
                                   "no raman: prepare the stage again")
+
+
+def test_the_result_kept_names_an_imaginary_mode_pushed_only_once_it_was(
+        isolated_projects_root):
+    """`engines/vibration-raman.md` § 3.2, *the modes computed*: the Methods
+    sentence a result's file keeps names a mode only once both its sides have
+    run, so a job killed at its time limit, which writes nothing more, never
+    leaves the file saying an imaginary mode was pushed when its calls never
+    ran.  Asked of the writer, on the carried CO2's own result, run and
+    index.  Two named needs: no carried run has an imaginary mode, so mode 1
+    is made one; and none is stopped, so its two calls lose what their run
+    wrote of them -- the index as the job reads it before they start."""
+    import json
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from molbuilder import runpoints
+    from molbuilder.deck_record import extract_vibration_record
+    from molbuilder.sidecars.spectra import parse_spectra_json
+    from molbuilder.spectra.siesta_vibration import _with_raman_phase
+    from support.real_runs import carried
+    run_dir = (carried(isolated_projects_root, "CO2") / "01_freq" / "run-0")
+    res = parse_spectra_json(run_dir / "CO2.spectra.json")
+    res = replace(res, modes=[
+        replace(m, has_imag=True, frequency_cm1=-50.0)
+        if m.index_1based == 1 else m for m in res.modes])
+    # ...what the writer reads of the run: its deck's record (the carried
+    # run leaves SIESTA's own output out).
+    run = SimpleNamespace(record=extract_vibration_record(
+        (run_dir / "fc" / "CO2_01_freq.fdf").read_text()))
+    assert res.optical["step"]["rule"] == "zero_point_fraction"
+    index = json.loads((run_dir / "CO2_01_freq.points.json").read_text())
+
+    def kept():
+        return _with_raman_phase(res, run, res.optical,
+                                 runpoints.rows_of(index, run_dir),
+                                 True).methods_text
+
+    assert "mode 1" in kept()
+    for point in index["points"]:
+        if point["facts"].get("mode") == 1:
+            point.update(started=None, ended=None, exit=None, verdict=None)
+    index.update(finish=None, finished=None, outcome=None, pick_ended=None)
+    assert "mode 1" not in kept()

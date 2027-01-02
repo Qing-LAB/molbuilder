@@ -55,7 +55,7 @@ class ChargePartition(NamedTuple):
 #: THE INFRARED'S CHARGES (`engines/vibration.md` § 5.3, § 5.10 ②): each
 #: partition the force-constant phase asks SIESTA for at every step when
 #: Compute IR is on -- written by the deck (`vibration_deck.fc_block`), read
-#: back by the finish and the output reader, checked in the result, named in
+#: back by the result's writer and the output reader, checked in the result, named in
 #: the Methods paragraph; which a view is taken by when the person names
 #: none is the view's (`spectra.infrared.DEFAULT_PARTITION`).
 CHARGE_PARTITIONS = (

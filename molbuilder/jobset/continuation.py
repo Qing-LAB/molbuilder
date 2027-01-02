@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import dataclasses
 from pathlib import Path
-from typing import List, NamedTuple, Optional, Tuple
+from typing import Any, List, NamedTuple, Optional, Tuple
 
 from ..calcdirs import RunPlace, where
 from ..identity import TASK
@@ -205,7 +205,8 @@ class RunRead(NamedTuple):
     detail: Optional[str]
 
 
-def read_run(calc, stage: str, attempt: Path) -> RunRead:
+def read_run(calc, stage: str, attempt: Path, *,
+             shown: bool = False) -> RunRead:
     """``(concluded, state, converged, detail)`` of one run of ``stage``
     of ``calc``, the calculation whole as the verb opened it (A16) --
     ``detail`` the status door's own words for the state -- the
@@ -219,26 +220,32 @@ def read_run(calc, stage: str, attempt: Path) -> RunRead:
     its own: its state is its points' (:func:`read_points`), what it
     concluded the words its points ended in, and what it converged the
     status column's one rule over its points
-    (:meth:`PointsReading.converged`)."""
-    return _read(calc, stage, attempt)[0]
+    (:meth:`PointsReading.converged`).  ``shown``: a run of points as a view
+    shows it (:func:`points_shown`)."""
+    return _read(calc, stage, attempt, points_shown(calc, stage, attempt)
+                 if shown and where(attempt).of_points else None)[0]
 
 
-def _read(calc, stage: str, attempt: Path
-          ) -> "Tuple[RunRead, Optional[PointsReading]]":
-    """:func:`read_run`'s answer, and the run of points' reading it was
-    read from (``None`` for a run of one) -- what :func:`run_result` hands
-    on, so a run of points is read once per answer.  A run of one is read
-    by its own handle (`runs.run_of`: its own names -- a benchmark trial's
-    its trial's label, `paths.trial_label` -- and `runs.state_of`)."""
+def _read(calc, stage: str, attempt: Path, reading=None
+          ) -> "Tuple[RunRead, Optional[PointsReading], Any]":
+    """:func:`read_run`'s answer, the run of points' reading it was read
+    from (``None`` for a run of one) and a run of one's state as the run
+    door answered it (`runs.RunStatus`; ``None`` for a run of points) --
+    what :func:`run_result` hands on, so a run is read once per answer.  A
+    run of points' ``reading`` its caller holds already is taken, never read
+    again.  A run of one is read by its own handle (`runs.run_of`: its own
+    names -- a benchmark trial's its trial's label, `paths.trial_label` --
+    and `runs.state_of`)."""
     from ..runs import place_of, run_of, state_of
     from ..runrecord import ending
     if where(attempt).of_points:
         from ..parse.dirs.job import FINAL_STATES
-        names = calc.home(stage).names
-        got = read_points(calc, stage, attempt, names)
+        got = (reading if reading is not None
+               else read_points(calc, stage, attempt,
+                                calc.home(stage).names))
         state, detail = got.state, got.detail
         return RunRead((detail if state in FINAL_STATES else None), state,
-                       got.converged(calc.task, stage), detail), got
+                       got.converged(calc.task, stage), detail), got, None
     # ITS STATE, through the one door, asked with its launch record -- a
     # record that does not read is the state `unreadable`, said, never taken
     # for a run that stopped (`runs.concluded`, which asks the scheduler
@@ -246,10 +253,11 @@ def _read(calc, stage: str, attempt: Path
     run = run_of(attempt)
     if run is None:
         return RunRead(None, "unreadable", None, place_of(attempt).problem or (
-            f"{attempt} does not say it is a run of this calculation")), None
+            f"{attempt} does not say it is a run of this calculation")), \
+            None, None
     st = state_of(run)
     return RunRead(ending(attempt, run.names.stem).line, st.state,
-                   st.converged_words, st.detail), None
+                   st.converged_words, st.detail), None, st
 
 
 @dataclasses.dataclass(frozen=True)
@@ -257,17 +265,24 @@ class RunResult:
     """A RUN'S RESULT, WITH ITS STATE (`execution/running-a-job.md` § 4.2,
     *What a run's result is fit for*): ``run``, the run's folder (``None``
     for a stage with no run yet); its ``state`` and ``detail``, read first
-    (:func:`read_run`); what its result is fit for, ``completeness``
+    (:func:`read_run`), and what it says it converged, ``converged``, in the
+    status column's words (`RunStatus.converged_words`, a run of points'
+    by its points' one rule); what its result is fit for, ``completeness``
     (`parse.dirs.job.COMPLETENESS`); ``path``, the result read after it --
     ``None`` where it holds none, and where its completeness is *none*, no
-    result to read; and ``reading``, a run of points' one reading
-    (:func:`read_points`), ``None`` for a run of one."""
+    result to read; ``reading``, a run of points' one reading
+    (:func:`read_points`), ``None`` for a run of one; and ``status``, a run
+    of one's state as the run door answered it (`runs.RunStatus`) -- what
+    its record is composed from (`runs.record_of(run, status=)`) -- as
+    ``reading`` keeps a run of points', ``None`` for a run of points."""
     run: Optional[Path]
     state: Optional[str]
     detail: Optional[str]
     completeness: str
     path: Optional[Path]
     reading: Optional["PointsReading"] = None
+    converged: Optional[str] = None
+    status: Any = None
 
     @property
     def state_not_complete(self) -> dict:
@@ -283,21 +298,23 @@ class RunResult:
         return {"state": self.state, "detail": self.detail}
 
 
-def run_result(calc, stage: str, run, role: Optional[str] = None
-               ) -> RunResult:
+def run_result(calc, stage: str, run, role: Optional[str] = None,
+               reading: Optional["PointsReading"] = None) -> RunResult:
     """``run``'s RESULT, ITS STATE FIRST -- the one function every reader of
     a run's result asks (`execution/architecture.md` § 3.2): its state
     through the one door whichever kind (:func:`read_run`: a run of points
-    by its points, a run of one by the run door), then, where its
-    completeness is not *none*, the file in ``role`` on the label
-    (`runs.on_label_at`: a run's own folder, or a run of points' root) or,
-    no role, the file the run opens (`runs.openable`).  ``calc`` is the
-    calculation as the verb opened it (A16).  Raises what the description's
-    and the records' readers raise (:func:`unreadable`)."""
+    by its points, a run of one by the run door) -- a run of points'
+    ``reading`` its caller holds taken, never read again, as
+    :func:`stage_rows` takes one -- then, where its completeness is not
+    *none*, the file in ``role`` on the label (`runs.on_label_at`: a run's
+    own folder, or a run of points' root) or, no role, the file the run
+    opens (`runs.openable`).  ``calc`` is the calculation as the verb opened
+    it (A16).  Raises what the description's and the records' readers raise
+    (:func:`unreadable`)."""
     from ..parse.dirs.job import NO_RESULT, completeness_of
     from ..runs import on_label_at, openable
     run = Path(run)
-    got, reading = _read(calc, stage, run)
+    got, reading, status = _read(calc, stage, run, reading)
     state, detail = got.state, got.detail
     fit = completeness_of(state)
     path = None
@@ -306,21 +323,36 @@ def run_result(calc, stage: str, run, role: Optional[str] = None
                  else openable(run)[0])
         path = Path(found) if found is not None else None
     return RunResult(run=run, state=state, detail=detail, completeness=fit,
-                     path=path, reading=reading)
+                     path=path, reading=reading, converged=got.converged,
+                     status=status)
 
 
-def stage_result(calc, stage: str, role: Optional[str] = None
-                 ) -> RunResult:
+def stage_result(calc, stage: str, role: Optional[str] = None,
+                 reading: Optional["PointsReading"] = None) -> RunResult:
     """THE STAGE'S RESULT -- :func:`run_result` of its newest run
     (`materialize.latest_attempt`), the one answer to *this stage's
-    result*; before its first run, no run, no state and no result."""
+    result*; before its first run, no run, no state and no result.
+    ``reading`` that newest run's reading, where its caller holds it --
+    handed only for that run (the Spectra load's, `web/spectra.md` § 7)."""
     from ..parse.dirs.job import NO_RESULT
     from .materialize import latest_attempt
     run = latest_attempt(calc.home(stage).dir)
     if run is None:
         return RunResult(run=None, state=None, detail=None,
                          completeness=NO_RESULT, path=None)
-    return run_result(calc, stage, run, role)
+    return run_result(calc, stage, run, role, reading=reading)
+
+
+def stage_shown(calc, stage: str, role: Optional[str] = None,
+                reading: Optional["PointsReading"] = None) -> RunResult:
+    """THE STAGE'S RESULT AS A VIEW SHOWS IT -- :func:`stage_result`, a run of
+    points read by :func:`points_shown` (``reading``, where its caller holds
+    that already)."""
+    from .materialize import latest_attempt
+    run = latest_attempt(calc.home(stage).dir)
+    if reading is None and run is not None and where(run).of_points:
+        reading = points_shown(calc, stage, run)
+    return stage_result(calc, stage, role, reading=reading)
 
 
 def source_stage(calc, stage: str) -> Optional[str]:
@@ -1027,7 +1059,8 @@ def point_done(calc, stage: str, run, pdir, pt, names, *, st=None
     return ok, why
 
 
-def point_rows(calc, stage: str, run, names, *, index=None):
+def point_rows(calc, stage: str, run, names, *, index=None,
+               shown: bool = False):
     """A SWEPT RUN'S POINTS AS `status` READS THEM -- `StageStatus.points`'
     rows for ``run``, a run of ``calc``, the calculation whole: the folder
     each ran in, whether it is done, where it came from -- taken over (the
@@ -1050,15 +1083,18 @@ def point_rows(calc, stage: str, run, names, *, index=None):
     left out reads *left out*, the kind's reason its why; where the pick
     failed, the job's ``not_run`` reason is a point's why (*the pick failed:
     …*, rule 8); its ``picked`` stamp rides its row -- its turn is composed by
-    :func:`points_state`, never the job's last.  Returns ``(rows, running)``,
-    the second whether any point not done is running."""
+    :func:`points_state`, never the job's last.  ``shown``, a view's
+    (:func:`points_shown`): each point's state is its index entry's, by the
+    job's one rule (`runpoints.rows_of`), its folder not opened -- but the
+    point started and not ended, and the first one that ran short of done,
+    each read whole -- and where such a point started from is said only
+    where the index has it.  Returns ``(rows, running)``, the second whether
+    any point not done is running."""
     from ..parse.dirs.job import FINAL_STATES
-    from ..parse.engines._run_ending import verdict_words
     from ..runpoints import (LEFT_OUT, PICK_FAILED, entry_of, index_at,
-                             taken_over_failed)
+                             rows_of, taken_over_failed)
     from ..runs import concluded
-    from ..runrecord import (CONTINUED_FROM, STARTED_FROM, RunRef,
-                             copied_of, own_start_said, point_source,
+    from ..runrecord import (RunRef, copied_of, point_source,
                              read_continued_from)
     from .points import points_of
     base, task = Path(calc.base), calc.task
@@ -1067,6 +1103,11 @@ def point_rows(calc, stage: str, run, names, *, index=None):
     if index is None:
         index = index_at(run, names) or {}
     pick_failed = (index.get("pick_ended") or {}).get("how") == PICK_FAILED
+    told = rows_of(index, run) if shown else []
+    short = next((r["rel"] for r in told if not r["done"]
+                  and r["state"] in ("finished", "failed")), None)
+    told = {r["rel"]: r for r in told if r["rel"] != short
+            and (r["ended"] or not r["started"])}
     pts, running = [], False
     for pdir, pt in declared.points_in(calc, stage, run):
         # ITS RUN'S STATE AND VERDICT, through the one door every reader of
@@ -1075,6 +1116,10 @@ def point_rows(calc, stage: str, run, names, *, index=None):
         # whether it is done read from the same state; a point done
         # finished; decided on these, never on the reason's words.
         opened = pdir.is_dir()
+        if pt.rel in told:
+            pts.append(_row_as_told(base, run, pdir, pt, told[pt.rel],
+                                    entry_of(index, pt.rel), opened))
+            continue
         st = (concluded(pdir, names, base=base, launched_in=run)
               if opened else None)
         ok, why = point_done(calc, stage, run, pdir, pt, names, st=st)
@@ -1098,8 +1143,6 @@ def point_rows(calc, stage: str, run, names, *, index=None):
             # ended, never done, never short of done -- the kind's reason
             # beside it (§ 1.3).
             state, why = LEFT_OUT, entry["left_out"]
-        verdict = st.verdict if st is not None else None
-        converged = verdict[1] if verdict is not None else None
         running = running or state == "running"
         unread = None
         try:
@@ -1118,67 +1161,141 @@ def point_rows(calc, stage: str, run, names, *, index=None):
         # from a point of this run, or continued from its own last run's.
         came = point_source(RunRef.at(base, pdir), src,
                             entry.get("taken_from"))
-        pts.append({**pt.to_wire(),
-                    # THE POINT IN ITS ONE WIRE FORM, whole -- what a view
-                    # names a row's point by (`runstatus.points_view`).
-                    "wire": pt.to_wire(),
-                    # THE JOB'S SHAPE (`runpoints.rows_of`): which point,
-                    # its words, phase, round and needs as launch listed it.
-                    "rel": pt.rel, "words": pt.words(),
-                    "phase": entry.get("phase"), "round": entry.get("round"),
-                    "needs": list(entry.get("needs") or ()),
-                    "ended": state in FINAL_STATES,
-                    "ran": state == "finished",
-                    # THE JOB'S OWN REASON where its pick failed (rule 8):
-                    # what `never_reached` says it by.
-                    "not_run": (entry.get("not_run") if pick_failed
-                                else None),
-                    "picked": entry.get("picked"),
-                    "left_out": entry.get("left_out"),
-                    "point": pt.words(),
-                    "folder": RunPlace.of(run).walked(pt.rel),
-                    "state": state, "done": ok, "why": why,
-                    # ITS RUN'S STATE IN THE STATUS DOOR'S WORDS.
-                    "detail": st.detail if st is not None else None,
-                    "opened": opened, "converged": converged,
-                    # WHETHER ITS RUN HOLDS AN ENGINE OUTPUT -- one that
-                    # speaks (`run_status`'s active source): what a view's
-                    # point at work is chosen by (`architecture.md` § 3.2).
-                    "output": st is not None and st.active_source is not None,
-                    # THE VERDICT IN ITS OWN WORDS -- `geometry NO` for a
-                    # relaxation, `SCF NO` for an SCF (`job-system.md`,
-                    # rule 4).
-                    "verdict_words": verdict_words(verdict),
-                    "started_from": (came[1] if came and came[0]
-                                     == STARTED_FROM else None),
-                    "continued_from": (came[1] if came and came[0]
-                                       == CONTINUED_FROM else None),
-                    "start_unread": unread,
-                    # WHAT LAUNCH TOOK IT OVER FROM, its run's own index
-                    # (`runpoints.taken_from`).
-                    "taken_from": entry.get("taken_from") or None,
-                    # WHERE IT CAME FROM, said: by the one composer, or,
-                    # opened with no record of its own, what it began from.
-                    "came_from": (" ".join(came) if came
-                                  else own_start_said(bool(gathered))
-                                  if opened and unread is None else None),
-                    "copied_from": copied, "took": took})
+        pts.append(_row(
+            run, pt, entry, state=state, done=ok, why=why,
+            ended=state in FINAL_STATES, ran=state == "finished",
+            # ITS RUN'S STATE IN THE STATUS DOOR'S WORDS.
+            detail=st.detail if st is not None else None,
+            # THE JOB'S OWN REASON where its pick failed (rule 8): what
+            # `never_reached` says it by.
+            not_run=entry.get("not_run") if pick_failed else None,
+            opened=opened, verdict=st.verdict if st is not None else None,
+            # WHETHER ITS RUN HOLDS AN ENGINE OUTPUT -- one that speaks
+            # (`run_status`'s active source): what a view's point at work is
+            # chosen by (`architecture.md` § 3.2).
+            output=st is not None and st.active_source is not None,
+            came=_came(came, own=bool(gathered)
+                       if opened and unread is None else None),
+            copied=copied, unread=unread, took=took))
     return pts, running
 
 
-def points_verdict(pts, summary: str, *, record, index
-                   ) -> "tuple[str, str]":
+def _row(run, pt, entry, *, state, done, why, ended, ran, detail, not_run,
+         opened, verdict, output, came, copied, unread, took) -> dict:
+    """ONE POINT'S ROW, whoever judged it -- its folder's reading
+    (:func:`point_rows`) or its run's index (:func:`_row_as_told`): the one
+    place a row's keys are written.  ``entry`` its index entry, ``verdict``
+    its run's ``(of, converged)`` and ``came`` where it came from
+    (:func:`_came`)."""
+    from ..parse.engines._run_ending import verdict_words
+    return {**pt.to_wire(),
+            # THE POINT IN ITS ONE WIRE FORM, whole -- what a view names a
+            # row's point by (`runstatus.points_view`).
+            "wire": pt.to_wire(),
+            # THE JOB'S SHAPE (`runpoints.rows_of`): which point, its words,
+            # phase, round and needs as launch listed it.
+            "rel": pt.rel, "words": pt.words(), "point": pt.words(),
+            "phase": entry.get("phase"), "round": entry.get("round"),
+            "needs": list(entry.get("needs") or ()),
+            "ended": ended, "ran": ran, "not_run": not_run,
+            "picked": entry.get("picked"), "left_out": entry.get("left_out"),
+            "folder": RunPlace.of(run).walked(pt.rel),
+            "state": state, "done": done, "why": why, "detail": detail,
+            "opened": opened, "output": output,
+            # THE VERDICT IN ITS OWN WORDS -- `geometry NO` for a
+            # relaxation, `SCF NO` for an SCF (`job-system.md`, rule 4).
+            "converged": verdict[1] if verdict is not None else None,
+            "verdict_words": verdict_words(verdict),
+            # WHAT LAUNCH TOOK IT OVER FROM, its run's own index
+            # (`runpoints.taken_from`).
+            "taken_from": entry.get("taken_from") or None,
+            **came, "start_unread": unread, "copied_from": copied,
+            "took": took}
+
+
+def _came(source, own: Optional[bool] = None) -> dict:
+    """WHERE A POINT CAME FROM, as its row says it: ``source`` the one
+    composer's answer (`runrecord.point_source`) -- or, with no record of
+    one, what it began from, its run having gathered files or not
+    (``own``, `runrecord.own_start_said`); ``None`` says nothing."""
+    from ..runrecord import CONTINUED_FROM, STARTED_FROM, own_start_said
+    relation, where_from = source if source else (None, None)
+    return {"started_from": where_from if relation == STARTED_FROM else None,
+            "continued_from": (where_from if relation == CONTINUED_FROM
+                               else None),
+            "came_from": (f"{relation} {where_from}" if source
+                          else own_start_said(own) if own is not None
+                          else None)}
+
+
+def _row_as_told(base, run, pdir, pt, told, entry, opened: bool) -> dict:
+    """A POINT'S ROW AS ITS RUN'S INDEX TELLS IT (:func:`point_rows`,
+    ``shown``) -- ``told`` the job's judgement of it (`runpoints.rows_of`),
+    ``entry`` its index entry.  A planned point started from the point that
+    planned it; of any other walked here, :func:`with_starts` says what its
+    own record does."""
+    from ..parse.dirs.job import ENDED_WELL
+    from ..runrecord import RunRef, copied_of, point_source
+    of = entry.get("verdict")
+    planner = entry.get("planned_by")
+    source = (RunRef.at(base, RunPlace.of(run).point(planner))
+              if planner and not entry.get("taken_from") else None)
+    copied = unread = None
+    if opened:
+        try:
+            copied = copied_of(base, pdir)
+        except LaunchRecordError as exc:
+            unread = str(exc)
+    state = told["state"] if opened or told["ended"] else "pending"
+    why = told["why"] or told["left_out"]
+    return _row(
+        run, pt, entry, state=state, done=told["done"],
+        why="done" if told["done"] else why or state,
+        ended=told["ended"], ran=told["ran"],
+        detail=ENDED_WELL if told["ran"] else why, not_run=told["not_run"],
+        opened=opened,
+        verdict=(of["of"], bool(of["converged"])) if of else None,
+        # A POINT THAT EXITED, whatever its exit, is taken to hold its
+        # output: no folder is opened to ask.
+        output=told["ran"] or told["exit"] is not None,
+        came=_came(point_source(RunRef.at(base, pdir), source,
+                                entry.get("taken_from"))),
+        copied=copied, unread=unread, took=[])
+
+
+def with_starts(calc, run, rows) -> list:
+    """``rows`` of a run as it is shown (:func:`points_shown`), each point
+    whose start its index does not hold given what its own record says --
+    the sentence `status` says of one stage's points (`job-system.md`
+    § 5.4): one small file read for each such point."""
+    from ..runrecord import RunRef, point_source, read_continued_from
+    base, place, out = Path(calc.base), RunPlace.of(run), []
+    gathered = gathered_lines(run)
+    for p in rows:
+        if p["opened"] and not p["came_from"] and not p["start_unread"]:
+            pdir = place.point(p["rel"])
+            p = dict(p, took=[g for g in gathered_lines(pdir)
+                              if g not in gathered])
+            try:
+                p.update(_came(point_source(RunRef.at(base, pdir),
+                                            read_continued_from(pdir), None),
+                               own=bool(gathered)))
+            except LaunchRecordError as exc:
+                p["start_unread"] = str(exc)
+        out.append(p)
+    return out
+
+
+def points_verdict(pts, summary: str, *, record) -> "tuple[str, str]":
     """A run of points' state once nothing in it runs -- the job's own rule
     (`runpoints.run_state`, `execution/runs-of-points.md` § 4.4) over
     `status`'s rows: by its kind's ``finished`` (``record``, the kind
-    table's), every point done or every point ran; a finish step that
-    exited non-zero (the run's ``index``), failed.  Its words after
+    table's), every point done or every point ran.  Its words after
     ``summary``, the count in the kind's words.  Asked by
     :func:`points_state`."""
     from ..runpoints import run_state
     state, why = run_state(pts, {"finished": record.finished,
-                                 "unit": record.unit,
-                                 "finish": (index or {}).get("finish")})
+                                 "unit": record.unit})
     return state, (f"{summary}; {why}" if why else summary)
 
 
@@ -1243,33 +1360,37 @@ def never_reached(pts) -> list:
     return out
 
 
-def points_state(calc, stage: str, run, names, *, launch
-                 ) -> "Tuple[str, str, list]":
+def points_state(calc, stage: str, run, names, *, launch,
+                 shown: bool = False) -> "Tuple[str, str, list]":
     """A LAUNCHED RUN OF POINTS' STATE -- ``(state, detail, rows)``, the one
     rule the status door and the gather ask (`engines/transport.md`
     § 2a.11), of ``run``, a run of ``calc``, the calculation whole:
-    ``running`` while a point runs, or between two points while a
-    job launched from this machine that holds the run is going
+    ``running`` while a point runs, or while the run's end is not through --
+    between two points, or a step after an engine at work: its index not
+    closed, or its job still keeping its summary (`run_plugins.keeper`) --
+    and a job launched from this machine that holds the run is going
     (`joblist.going_of`); ``queued`` while nothing the run walks itself has
     started (a run that walks none -- a run copied in whole -- is read by
-    its points; one that walks none yet, every point taken over, while the
-    job that holds it is going -- its finish, or its planner's step, still
-    to run: the walk not begun, `runpoints.walk_began`); else the points'
+    its points; one whose planner, taken over, is still to plan its points,
+    while the job that holds it is going); else the points'
     verdict (:func:`points_verdict`) --
     ``finished``, or ``failed`` naming the first point not done, a chain
     that stopped among them: a point the ended walk never began is *not
     run* (:func:`never_reached`), no point queued.
     A run the job the reader runs inside sent (:func:`_own_job_s`) is read
     by its points alone: its walk has returned, and the job, the reader's
-    own, is still going (`job-system.md` § 6.0, *A sequence of groups*)."""
+    own, is still going (`job-system.md` § 6.0, *A sequence of groups*).
+    ``shown``: its rows as a view reads them (:func:`point_rows`)."""
     from ..joblist import going_of
-    from ..runpoints import index_at, walk_began
+    from ..run_plugins import keeper
+    from ..runpoints import index_at, taken_over_unplanned
     from ..runs import ended_before_a_point
     from .points import points_of, record_of
     base, task = Path(calc.base), calc.task
     declared, record = points_of(task), record_of(task)
     index = index_at(run, names) or {}
-    pts, running = point_rows(calc, stage, run, names, index=index)
+    pts, running = point_rows(calc, stage, run, names, index=index,
+                              shown=shown)
     pts = _with_turns(calc, run, pts, index, ended=False)
     summary = count_of(task, pts, index)
     if running:
@@ -1290,33 +1411,37 @@ def points_state(calc, stage: str, run, names, *, launch
             return "queued", queued, pts
         pts = _with_turns(calc, run, never_reached(pts), index, ended=True)
         state, detail = points_verdict(pts, count_of(task, pts, index),
-                                       record=record, index=index)
+                                       record=record)
         return state, (detail + (" -- its walk ended before any point "
                                  "started" if own else
                                  " -- its job ended before any point "
                                  "started")), pts
-    if (any(not p["done"] for p in pts) and not _own_job_s(launch)
-            and going_of(base, run)[0] is True):
-        return "running", summary + " (between two points)", pts
+    planners = [c.planner.rel for c in declared.containers(calc, stage)]
+    closed = index.get("finish") is not None
+    unplanned = not closed and taken_over_unplanned(index, planners)
+    # THE RUN'S END IS THROUGH once its index is closed and its job has let
+    # go of its summary, its plugins done (`monitor-plugins.md` § 6): a
+    # result still being written is never read as the run's last.
+    going = ((not closed or keeper(run) is not None)
+             and not _own_job_s(launch)
+             and going_of(base, run)[0] is True)
+    if going and not (unplanned and all(p["done"] for p in pts)):
+        return "running", summary + (
+            " (its step after the engine at work)"
+            if all(p["ended"] for p in pts)
+            else " (between two points)"), pts
     # THE WALK HAS ENDED: a point it never began is *not run*.
     pts = _with_turns(calc, run, never_reached(pts), index, ended=True)
     summary = count_of(task, pts, index)
-    state, detail = points_verdict(pts, summary, record=record, index=index)
-    # WHAT THE RUN NEEDS BEYOND ITS POINTS, by its kind (`points.PointsOf.
-    # also_needs`): a vibration's finish, which writes the result after its
-    # last call (`engines/vibration-siesta-run.md` § 7) -- still running while
-    # the job that holds the run is going (its last call's record step, or the
-    # finish, at work).
-    if state == "finished":
-        why = declared.also_needs(calc, stage, run, index)
-        if why:
-            if not _own_job_s(launch) and going_of(base, run)[0] is True:
-                # ...ITS WALK NOT BEGUN: every point taken over, the job
-                # waits to run its finish or plan the points again.
-                if not walk_began(index):
-                    return "queued", queued, pts
-                return "running", summary + " (after its last point)", pts
-            return "failed", f"{detail}; {why}", pts
+    state, detail = points_verdict(pts, summary, record=record)
+    if state == "finished" and unplanned:
+        # EVERY POINT TAKEN OVER, AND ITS PLANNER'S STEP STILL TO PLAN THE
+        # REST (`runs-of-points.md` § 1.2, *A planner carried plans again*):
+        # waiting while the job that holds the run is going, else short.
+        if going:
+            return "queued", queued, pts
+        return "failed", (f"{detail}; it ended before its {record.unit}s "
+                          f"were planned"), pts
     return state, detail, pts
 
 
@@ -1419,17 +1544,35 @@ class PointsReading:
                 and all(p["converged"] is True for p in pts) else None)
 
 
-def read_points(calc, stage: str, run, names=None) -> PointsReading:
+def points_shown(calc, stage: str, run, names=None) -> PointsReading:
+    """THE RUN OF POINTS IN ``run`` AS A VIEW SHOWS IT
+    (`execution/monitor-plugins.md` § 7) -- :func:`read_points`' answer, each
+    point's state from the run's index and the folders of two points opened
+    at most: what `status`, the ladder, the Results tab, Task setup and the
+    Jobs tab ask.  What acts on a run asks :func:`read_points`.  A run copied
+    in from a finished calculation holds that calculation's index, so it is
+    shown from its points' own files."""
+    from ..runrecord import copied_of
+    try:
+        copied = copied_of(calc.base, run)
+    except LaunchRecordError:
+        copied = True
+    return read_points(calc, stage, run, names, shown=not copied)
+
+
+def read_points(calc, stage: str, run, names=None, *,
+                shown: bool = False) -> PointsReading:
     """THE RUN OF POINTS IN ``run``, a run of ``calc`` -- the calculation
-    whole, as the verb opened it (A16) -- READ ONCE: the one reading every
-    reader of a run of points asks (`status`, the views, the gather, the
+    whole, as the verb opened it (A16) -- READ ONCE, each point from its own
+    files: what every act on a run of points asks (launch, the gather, the
     transport record and its digest, a reuse): *pending* before its launch
     record, its points as prepared (:func:`pending_words`); once launched,
     its points' state (:func:`points_state`); a launch record, an index or
     a point's folder that does not read, a run an older molbuilder named
     (`runs.older_run`), or a stage its description no longer holds,
     *unreadable*, in its reader's words -- said, never raised.  ``names``
-    its stage's file names, read here when not handed in."""
+    its stage's file names, read here when not handed in; ``shown``, a
+    view's (:func:`points_shown`, which alone asks it)."""
     from ..runrecord import launch_record
     from ..runs import older_run
     from .errors import PrepError
@@ -1448,7 +1591,7 @@ def read_points(calc, stage: str, run, names=None) -> PointsReading:
             rows, _running = point_rows(calc, stage, run, names)
             return PointsReading("pending", pending_words(run), tuple(rows))
         state, detail, rows = points_state(calc, stage, run, names,
-                                           launch=launch)
+                                           launch=launch, shown=shown)
     except (LaunchRecordError, OSError) as exc:
         return PointsReading("unreadable", str(exc), launch=launch)
     return PointsReading(state, detail, tuple(rows), launch)
@@ -1473,7 +1616,8 @@ class StageRows:
 
 
 def stage_rows(calc, stage: str, *, run=None,
-               reading: Optional[PointsReading] = None) -> StageRows:
+               reading: Optional[PointsReading] = None,
+               source=None) -> StageRows:
     """THE ONE DOOR TO A STAGE'S POINTS (`engines/vibration-raman.md` § 3.2):
     its newest launched run (`materialize.newest_launched`) and that run's
     reading -- ``reading``, handed in by a caller that read ``run`` already,
@@ -1482,7 +1626,10 @@ def stage_rows(calc, stage: str, *, run=None,
     containers' planners over and lists no point they planned yet
     (`runpoints.taken_over_unplanned`; a job waiting to plan) -- a run that
     computes its planners itself, a *Refine Raman* launched cold, has none, its
-    points coming with them; nor has a run that does not read.  A kind that is
+    points coming with them; nor has a run that does not read.  ``source``,
+    handed on to ``to_come``: the stage it takes its planners from, as its
+    caller read it (its entry of `displacement_sweep.stage_results`), used
+    only where it is of the run the kind's rule names.  A kind that is
     no run of points has none: its newest run alone, unread.  Asked by `status`
     (its ``to_come``), `postprocess.raman_queue` and the weights the Spectra
     page is served (`spectra.raman_stages.weights_of`)."""
@@ -1495,10 +1642,11 @@ def stage_rows(calc, stage: str, *, run=None,
     if declared is None:
         return StageRows(newest, None)
     if newest is None:
-        return StageRows(None, None, tuple(declared.to_come(calc, stage)))
+        return StageRows(None, None, tuple(declared.to_come(
+            calc, stage, source=source)))
     if reading is None or run is None or \
             Path(run).resolve() != Path(newest).resolve():
-        reading = read_points(calc, stage, newest, home.names)
+        reading = points_shown(calc, stage, newest, home.names)
     planners = {c.planner.rel for c in declared.containers(calc, stage)}
     if not planners or reading.state == "unreadable":
         return StageRows(newest, reading)
@@ -1508,4 +1656,5 @@ def stage_rows(calc, stage: str, *, run=None,
     if not taken_over_unplanned(index_at(newest, home.names) or {},
                                 planners):
         return StageRows(newest, reading)
-    return StageRows(newest, reading, tuple(declared.to_come(calc, stage)))
+    return StageRows(newest, reading, tuple(declared.to_come(
+        calc, stage, source=source)))

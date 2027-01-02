@@ -859,7 +859,7 @@ def test_the_shipped_monitor_resolves_it_with_no_molbuilder_installed(
 #: WHAT EACH BUNDLE'S ENVIRONMENT CARRIES FOR IT AT LOAD, beyond the
 #: standard library, as `execution/architecture.md` § 3.3 states it: the monitor
 #: nothing -- "it is the instrument that reports a broken environment, so it
-#: cannot need one" -- and a SIESTA vibration's finish and the PySCF
+#: cannot need one" -- and a SIESTA vibration's steps and the PySCF
 #: script's imports numpy and netCDF4.
 CHAPTER_PACKAGES = {"mb_monitor.pyz": (),
                     "mb_vibration.pyz": ("numpy", "netCDF4"),
@@ -872,7 +872,7 @@ def test_each_bundle_loads_on_the_packages_its_row_allows_alone(tmp_path,
     """`execution/architecture.md` § 3.3, *What ships beside a job*: a bundle runs beside the job on the job's
     own python, which on a cluster is a bare interpreter plus what its env
     carries for it -- the packages its row names (`runwrap.Bundle.packages`:
-    none for the monitor, numpy and netCDF4 for a vibration's finish and
+    none for the monitor, numpy and netCDF4 for a vibration's steps and
     the PySCF script's imports), never molbuilder.  Every member loads from
     the bundle alone on an isolated python (``-I``) that may import the
     standard library, those packages -- with whatever they bring -- and the
@@ -968,8 +968,8 @@ def test_a_data_file_written_beside_a_job_names_its_engine_in_the_tables_words(
     computed it in the engine table's words -- and a bundle that writes one
     beside a job carries that table (`engine_table.TRAVELS_DATA`), read
     through the zip's loader on the job's python with molbuilder absent,
-    the bundle on the path as typed: bare, or `./<bundle>`, the look-alike
-    of `engines/vibration.md` § 5.5's finish by hand.
+    the bundle on the path as typed: bare, or `./<bundle>`, as the run
+    script names it in a call's folder (`runwrap._programs_line`).
 
     MUTATIONS THIS MUST FAIL AGAINST: the table left out of the bundle (no
     engine's words beside a job); the zip read under a path normalised away
@@ -991,17 +991,17 @@ def test_a_data_file_written_beside_a_job_names_its_engine_in_the_tables_words(
         proc.stdout)
 
 
-def test_the_shipped_vibration_finish_loads_its_readers_from_the_bundle_alone(
+def test_the_shipped_vibration_steps_load_their_readers_from_the_bundle_alone(
         tmp_path):
-    """`engines/vibration.md` I23: the finish travels as one declared set
+    """`engines/vibration.md` I23: the job's steps travel as one declared set
     (`runwrap.members`) that imports only what the job env carries -- and
     what its own modules import of each other must be in the set.  The
     SIESTA reader it ships reads the output's ending and,
     since 2.21.0, composes where a run is (`parse/engines/transiesta.py`):
     a module the reader imports and the set did not ship made every
-    finish die at import on the real-junction e2e (2026-10-19).  The
+    step die at import on the real-junction e2e (2026-10-19).  The
     readers are imported from the bundle on a python with no molbuilder
-    on its path; numpy is left as the job env has it (the finish needs
+    on its path; numpy is left as the job env has it (the steps need
     it, I23).  And the job builds the result there, which checks its
     charges as it is made (`results.checked_partial_charges`): a check
     making a relative import inside itself (`from ..persist`) stopped
@@ -1031,14 +1031,14 @@ def test_the_shipped_vibration_finish_loads_its_readers_from_the_bundle_alone(
         bundle=VIBRATION_BUNDLE, cwd=ship,
         env={"XDG_CONFIG_HOME": str(tmp_path / "scratch")}, timeout=60)
     assert proc.returncode == 0 and "loaded" in proc.stdout, (
-        f"the shipped finish cannot import its readers, or run its charges "
+        f"the shipped steps cannot import their readers, or run the charges "
         f"check, from the bundle alone:\n{proc.stderr[-2000:]}")
 
 
-def test_the_finish_entry_answers_loads_and_says_what_it_needs_when_not(
+def test_the_steps_entry_answers_loads_and_says_what_it_needs_when_not(
         tmp_path):
     """`engines/vibration.md` § 5.5: before the engine starts, the run script
-    asks the finish's entry ``loads`` on the job's python -- 0 when its
+    asks the steps' entry ``loads`` on the job's python -- 0 when its
     members load; on a python without numpy, 1, and the session log's line
     naming the bundle and its imports -- the standard library, numpy and
     netCDF4 -- so the job stops before any run is lost."""
@@ -1186,9 +1186,9 @@ def test_a_kind_step_runs_its_bundle_isolated_from_the_environment(
     report step runs its kind's own step on the job's python with ``-I``,
     so a ``PYTHONPATH`` the person's environment carries -- here one
     holding a `numpy` that cannot load, ahead of the env's own -- never
-    reaches the bundle, and the finish's ``loads`` answers 0.  On 2.77.20
+    reaches the bundle, and the steps' ``loads`` answers 0.  On 2.77.20
     the step ran the bundle without it: the decoy took numpy's place and
-    ``loads`` answered 1, a job that could finish refused as one that
+    ``loads`` answered 1, a job that could run refused as one that
     cannot."""
     from molbuilder import monitor, runwrap
     from molbuilder.runfiles import VIBRATION_BUNDLE

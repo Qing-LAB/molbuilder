@@ -679,7 +679,7 @@ name no refusal.
 | **R-L12** | `--from` or `--cold` at the first launch of a vibration stage that continues from none — it builds on the calculation's structure ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | launch it; `--cold` is a launch again's ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6) | `continuation.cannot_be_named` |
 | **R-L13** | `--from` on a transport stage, or `--cold` at its first launch — but a stage of points of a calculation that reuses a finished one, where `--cold` takes none of its points over ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 6) | `--gather` or `--cold`, launched again | `continuation.cannot_be_named`, `ready.first_launch_takes` |
 | **R-L14** | `--gather` at a first launch, on a stage that is not a transport stage, on a stage that gathers nothing (the seed, a lead), or with `--from`; `--from` with `--cold` | the flag that does it, or none | `submit._plan_member`, `continuation.cannot_be_named` |
-| **R-L18** | a run of points launched again warm with every point done and nothing more needed (a vibration's finish done too) — or, its kind picking, finished with nothing left to pick (a vibration with no mode on left: its words say to raise a weight in the stage's `raman-order`); or, at its first launch over a reused finished calculation, nothing left to walk | warm: `--cold`, or the kind's words; over a finished calculation: its group prepared again, which copies it in, or `--cold` | `submit._points_walk` (`_all_done`, `PointsOf.also_needs`; [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3) |
+| **R-L18** | a run of points launched again warm with every point done — or, its kind picking, finished with nothing left to pick (a vibration with no mode on left: its words say to raise a weight in the stage's `raman-order`); or, at its first launch over a reused finished calculation, nothing left to walk | warm: `--cold`, or the kind's words; over a finished calculation: its group prepared again, which copies it in, or `--cold` | `submit._points_walk` (`_none_left`; [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3) |
 | **R-L21** | a record the plan reads does not read, or a job of the plan no file can be named for (below) | the record's own words; a run of points' index, `--cold` beside them (a cold launch reads none) | each reader (`runrecord.LaunchRecordError`, `naming.NamingError`, `warmfiles.WarmFilesError`), refused once by `submit.plan_launch` (`_refusal_kinds`); a run of points' index, by `submit._points_walk` |
 | **R-L22** | at the send, the folder is not what it was when planned — the plan made again from it now differs, or is refused; from the Jobs tab, the plan made at Send is not the plan shown (§ 6.0, *From the Jobs tab*) | launch again, to see the new plan | `submit.send_launch` (`_same_folder`) |
 | **R-L23** | at the send, nobody to ask and no `--yes` | `--yes` | `submit.send_launch` |
@@ -1010,7 +1010,7 @@ that launch reads, never an order the plan keeps.
 | `resources` | the job's launch values — queue (`domain`), time limit, memory, ranks (`mpi_np`), cores per rank (`cpus_per_task`), GPUs (`gres`), and the run's own riders — the seven fields that become no scheduler flag (`max_memory_mb`, `wall_slack`, `use_gpu`, the four `notify_*`) — each `null` when **unstated**, which nothing fills in. The names are the scheduler's vocabulary ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.2) |
 | `warm` · `traits` | what this job would take **from whatever run it is continued from** — never from a named job. Each `warm` entry is a file name; `requires_same` names a trait both runs must agree on for the file to mean anything, compared as opaque strings against `traits` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) |
 | `point` | a benchmark trial's coordinate, as data (`{}` for a stage): `summarize` reads it, never the folder name |
-| `finish` | the bundle a run of points' report steps run around the engine when the engine alone leaves no result — a SIESTA vibration's `mb_vibration.pyz` ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.1); `null` otherwise |
+| `finish` | the bundle of the kind's steps and its plugin — a SIESTA vibration's `mb_vibration.pyz`, its steps run around each engine by the run's report steps ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.1); `null` otherwise |
 | `resumes` | whether a launch again continues from what the last run left — the kind's `resumes` in its engine's `warm-files.toml`; the run script reads it to say what a launch again will do ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.5) |
 | `scratch_dir` | the folder in the run that holds its engine's scratch — a transport device's `tsgf` — emptied by its walk; `null` otherwise |
 | `placement` | where prep placed a job prepared for a queue: the queue, bound on the record (`domain`, `partition`, `qos`), and where each value came from, per field (`from`: `flag` — a prep flag; `run card`; `bench card` — the benchmark's own; `allocation` — the job request's) — what its header renders and launch sends to (§ 6.0); `null` with no queue |
@@ -1020,6 +1020,7 @@ that launch reads, never an order the plan keeps.
 | `carried` | the phases its run takes over from the stage it continues from, by name, as its prep resolved them — a SIESTA vibration's later stage the relaxation, a *Refine Raman* stage the force constants too ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 2); `null` for a stage of no run in phases |
 | `point_folders` | **a transport stage's points**, by their folders (`f001/v0.2`), in the listing order — frames outer, each frame's voltages as its prep listed them: what launch opens and walks, and every reader of its runs' points reads — never the description's frames and voltages again ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11); `null` for a stage that runs once and every other kind's stage |
 | `program` | the binary that runs the deck, when not the engine's own — a stage's own program: a transport ladder's transmission is `tbtrans`; `null` for the engine's |
+| `prepared_by` | **the release of molbuilder that prepared this job**, stamped in its row by the prep that wrote the row (`persist.release`, the release the plan's `written_by` states) and kept as it was by a prep of another group, as the row is. A row where it is absent or `null` — a kept older row is written with it `null` — was prepared before 2.120.0: its reading is the row of [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b's table of keys, never a key declared in `added`. What says whether a job's copied code is older than a rule its launch needs (`calculation.Calculation.older_prep`, [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) — never the plan's `written_by`, which every prep rewrites. **Two records say which molbuilder prepared a job, each for its own reader**: this key, read only by its presence, by `older_prep`; and the deck's `generator-version` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.2), which `status`'s *prepared by* words read (`ready._prepared_by_another`, `Readiness.prepared_by`). Neither is compared with a release: versions are never ordered ([`process/conventions.md`](?doc=process/conventions.md) § 2a) |
 | `beside_deck` | **the files that travel beside its deck**, by name, as its prep listed them (`runfiles.beside_the_deck`: the catalogue's travelling rows by the stage's names — the bundles, a charged SIESTA deck's post-run script, the run script, the header, a call's coordinates file — then its `finish`): what every launch copies into a run with the deck (`materialize.bring_files`), never worked out again |
 | `continues_from` | **the stage whose run its first launch continues from by default**, as its prep resolved the description: an independent stage's stage before it, unless it starts clean; a displacement sweep's later stage and a *Refine Raman* stage, its first (§ 5.4). What that launch, and every page that says what it will take, reads — never the description again (`continuation.source_stage`). `null` when it builds on no stage's run: the first stage, one set `restart: clean`, a linked stage that continues from none, a stage whose inputs its kind gathers, a benchmark's trial |
 
@@ -1073,6 +1074,7 @@ calculation; formatting compacted):
 ```json
 {
   "schema": "molbuilder/job-set@2",
+  "written_by": "2.120.0",
   "name": "h2_siesta", "engine": "siesta", "kind": "ladder",
   "shared": ["pseudos/H.psml"],
   "jobs": [{
@@ -1090,8 +1092,8 @@ calculation; formatting compacted):
     "placement": {"domain": "cpu", "partition": "cpu", "qos": "public",
                   "from": {"domain": "flag", "time": "flag", "mem": "flag",
                            "mpi_np": "flag", "cpus_per_task": "flag"}},
-    "group": 1, "members": null, "phases": null, "program": null,
-    "continues_from": null,
+    "group": 1, "members": null, "phases": null, "carried": null,
+    "prepared_by": "2.120.0", "program": null, "continues_from": null,
     "beside_deck": ["h2_siesta_01_coarse.run.sh",
                     "h2_siesta_01_coarse.sbatch", "mb_monitor.pyz",
                     "makov_payne_correction.py"],
@@ -1614,6 +1616,7 @@ molbuilder jobset prep task    [--group N ...]  [options]   # the groups picked;
 molbuilder jobset launch task  [--group N]      [options]   # one group; nothing named, the one that can go
 molbuilder jobset launch task  --group N --group M ...      # several: ONE job launching each in turn (§ 6.0)
 molbuilder jobset launch task  --stage NAME     [options]   # one stage: launched again alone, or a group of one
+molbuilder jobset consolidate    [--stage NAME]   [options]   # no kind, as `status`: one stage's newest run, or every stage's, its result brought in line with its files
 molbuilder jobset <verb> bench <stage> [<trial>]  [options]
                     │      │       │        │
                     │      │       │        └─ launch bench only: which trial, by its
@@ -1661,6 +1664,7 @@ molbuilder jobset <verb> bench <stage> [<trial>]  [options]
 | `jobset launch task` | one group; several as one job launching each in turn; or one stage again | `--group N`, `--stage NAME`, `--mode direct\|submit\|ask`, `--from`, `--cold`, `--gather`, `--foreground`, `--time`, `--yes`, `--dry-run` | at a group's first launch, a saved state; each run filled; `run.json`; the job's address; the ledger | § 6.0, § 5.4 |
 | `jobset launch bench <stage> [<trial>]` | under `submit`, the trials not yet launched as one job per shelf; under `direct`, each here in turn, in one walk; a named trial alone | `--mode`, `--only cpu\|gpu`, `--trial-timeout`, `--time`, `--yes`, `--dry-run` | each trial's `run.json`; the walk's script and log | § 6.0, § 7 |
 | `jobset summarize task` | a transport calculation's bias points into `<label>.transport.json` ([`engines/transport-results.md`](?doc=engines/transport-results.md)); a SIESTA vibration's force-constant stages into `<label>.fc-sweep.json` ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9), and with `--excitation-nm` its Raman across its *Refine Raman* stages into `<label>.raman-stages.json` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7); an option refused where the calculation has nothing it applies to; any other calculation refused — its outputs *are* its results | `--tolerance-cm1`, `--excitation-nm` — the summary's own options (`summarize.SumOption`) | that record, or those two | *The next step* |
+| `jobset consolidate` | the stage's newest run's results and summary made again from the run's own files, by its plugins — a launched run no going job keeps; no `--stage`, every stage's newest run, one line each (below) | `--stage NAME`; `--force`, though a job still going keeps the run's summary | each run's result files and summary, at its root, and only a run's ending, once, in its launch record, when it finds the run ended (§ 6.0a) — no ledger line: it decides nothing | below |
 | `jobset summarize bench <stage>` | the trials' measurements, the winner, and the report — printed | — | `bench/bench-result.json` | § 7.1 |
 | `jobset status [<stage>]` | every stage, where it stands, and each group's next step; with a stage, that stage in full | — | only a run's ending, once, in its launch record, when it finds the run ended (§ 6.0a) | below |
 | `jobset scratch` | an engine's scratch the runs hold, listed; with `--empty`, the files no run still going keeps, removed after one question | `--empty`, `--yes` | the ledger, when it removes | below |
@@ -1669,6 +1673,66 @@ molbuilder jobset <verb> bench <stage> [<trial>]  [options]
 | `jobset machines` | the machine records prep can target, each with where it lives | — | nothing | [`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md) |
 | `molbuilder jobs status` · `log <id>` · `notify <id> off\|on` · `stop <id>` · `forget <id>` · `clean <before>` | the jobs launched from this machine, each member's state and a queue job's files; its files' last lines; its messages off or on; stop one; remove one's address, or every one's launched before a date, on your word | `--lines`, `--out`, `--err`, `--yes` | the ledger, for a notify, a stop, a forget, a clean; `notify-off` set or taken away in each of the job's runs; the job's address removed | § 6.0a |
 | `molbuilder checkpoint save · list · restore · tag · init · config` | the folder's saved states; `config` says which files go where | `-p`, `-m` | the folder's history | [`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 5 |
+
+**`consolidate` — a run's result brought in line with its own files**
+*(the person, 2027-01-01: "i am not going to launch again if there is no
+need. i need a definite answer to fix any situation"; "it's not finish,
+rather it's a consolidate"; "this should be reserved for all kinds of shit
+hole clean up in the future")*. `molbuilder jobset consolidate --stage
+freq --bundle P/spectrum/CO2` takes the stage's newest run and
+writes its result and summary from the run's own files on disk,
+with this release's code in molbuilder's own process —
+never the job's copied bundle. It launches nothing and computes nothing,
+and it never changes, moves or deletes a call's or the engine's own files.
+It serves a launched run; where the run holds nothing a result can be
+written from, it says so. **What it
+does is the run's plugins'**: it raises the event `asked`, and they make the
+run's results and its summary again from the run's own files
+([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 2, § 3). Launch
+raises `filled` for each run it fills (§ 6.0, step 4), so a run that took its
+force constants over shows its modes through every day it waits in a queue.
+**One writer at a time**: a job that keeps its run's summary holds that run's
+lock. `consolidate` goes on where that job has ended, stops where it is
+still going and names it, and with `--force` rebuilds all the same
+([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 6). **What the verb says**, one line
+for each stage it took — with no `--stage`, every stage's newest run in
+turn: the stage, its state and its line — whichever of the pair the one
+composer sets, the composer the ladder's row and the stage's view ask too
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2, *a stage's line*;
+[`web/results.md`](?doc=web/results.md) § 2.4), from the files just written; nothing written where the stage's newest run is
+not launched — a stage with no run yet says its state, a pending run its
+`no_result` sentence; for a write that failed, or a run that does not read, *FAILED* first and the failure's words. Every kind's
+run has a summary, so there is always something to make again; a run
+prepared before the summary existed gets its result alone. **It takes no kind**, as `status`, `scratch`
+and `export` take none: it acts on a calculation's runs as they are, the
+calculation named by `--bundle`. **It exits 0 where nothing failed, 1 where a
+write failed, a run does not read or a job still going stopped it** — the shape of `launch`'s lines for its members (§ 6.0,
+*A run here, waited on*: *FAILED* first, exit 1 when any failed). What an ended run may
+still receive is [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.5's list.
+
+**The definite rule — what a run needs before its result can be read**:
+
+- **A run whose job writes its result at every point** — a job prepared
+  with the release that brings the writing to its kind
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, the older-prep row), today a
+  SIESTA vibration's from 2.120.0:
+  nothing — but where a write failed, as its summary says, and
+  no later event mended it, `consolidate`, which mends it for good: the run's
+  state never depends on it. However it stops — finished, at its
+  time limit, killed — its result is current to its last call.
+- **A run whose job was prepared before that release** — an older run,
+  while it is its stage's newest — queued, running or ended:
+  `consolidate`, run once, writes its result from the calls done. Its job
+  writes it at most twice, after its force constants and at its end, so
+  run it again for the calls done since, and once after the job has ended.
+- **Launching again is for computing more, never for reading a result.**
+  When an older job is continued, launch refuses it and names its group's
+  prep ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+  § 6.1b, *Refused at acting*); prepared again and launched warm, the new
+  run takes every done call over, and launch writes its result as it fills
+  it.
+
+A worked case is [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5.
 
 **The summary's options.** `summarize task` reads the options its
 calculation's summary declares (`summarize.SumOption`: its name, its help,
@@ -2130,7 +2194,7 @@ they are.
   `continues_at`). A point walked from its start is recorded, and said, as a
   first run's walk does it
   ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3). A run of points with
-  every point done and nothing more needed (R-L18) is refused warm, naming
+  every point done (R-L18) is refused warm, naming
   `--cold`. Nothing else about how a run ended is refused, or asked about.
 
 #### An explicit choice, and what launch prints
@@ -2257,7 +2321,7 @@ below).
 | 1 | **the plan** — nothing is written | the machine, the work, its submissions and each member, planned (below); the exact lines and scripts to send. Every refusal is a row of the refusal table |
 | 2 | **show** | the exact command of every submission and every value of the header it sends, a time limit `--time` restates marked as this launch's (`Submission.request`); what each member takes, and from which run — [`execution/submission.md`](?doc=execution/submission.md) S4 |
 | 3 | **ask** | one question for the whole plan, a run here asked as a submission is *(user, 2026-10-05)*. `--yes` answers it in advance; with nobody to ask nothing goes and the launch is refused (R-L23). On the Jobs tab, Send on the plan shown is the answer (*From the Jobs tab*). `--dry-run` stops here and writes nothing, the ledger included. `--mode ask` puts the plan's lines to the scheduler instead and writes down what it asked — what it asks and how its answer reads are [`execution/submission.md`](?doc=execution/submission.md) S4's, *Asking without sending* |
-| 4 | **send** — nothing is decided | the folder checked against the plan (below); **a group's first launch saves the folder's state** ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 9); the plan's writes carried out — a write that fails stops the launch with nothing sent, said as prep says it (§ 5.0, prep's checkpoint 6), the state saved here named where there is one; each submission sent through one function |
+| 4 | **send** — nothing is decided | the folder checked against the plan (below); **a group's first launch saves the folder's state** ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 9); the plan's writes carried out — a write that fails stops the launch with nothing sent, said as prep says it (§ 5.0, prep's checkpoint 6), the state saved here named where there is one; each run filled; then the event `filled` raised on each, its plugins' failure said and the send going on (below); each submission sent through one function |
 | 5 | **the ledger** (`jobset-decisions.log`) | every refusal; the questions and their answers; the save before a group's first launch (`saved`); what each member took (`continues`, `gathers`, `starts-cold`; a run of points', `walks`, every point it takes over and from which run); each submission sent and its job id, a run here with its pid, and the job's address (`job`, § 6.0a) |
 
 **1 — the plan.**
@@ -2298,7 +2362,17 @@ launch. Then each run is opened or filled through the one opener, a pending run
 emptied whole first ([`execution/project-layout.md`](?doc=execution/project-layout.md)
 § 1.6.2–§ 1.6.3), with its points' `.continued-from` and its `.gathered-from` (§ 5.4); a
 submission with several members gets its walk script; every script is on disk
-before anything goes. Each submission goes out — `sbatch`, or the process here
+before anything goes. **The event `filled` is then raised on each run filled**
+([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 2), once the
+plan is carried out and before the send: the run's summary begins, and its
+pair's plugin writes the run's result wherever the run already holds what it writes
+from — a SIESTA vibration's run that took its force constants over
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8) — and nothing otherwise. **It is not one of
+the plan's writes**: it reads the run as the plan left it on disk, and its
+failure stops nothing — the send goes anyway, as at a point (molbuilder's
+stance). A failure is said in launch's own words (`submit.launch_results`)
+on the terminal and on the Jobs tab's Send, its way on `jobset
+consolidate`. Each submission goes out — `sbatch`, or the process here
 — through one function (`submit._go`), each member's `run.json` written by the
 one writer.
 
@@ -2376,7 +2450,7 @@ flowchart TD
     SF -- no --> R22["R-L22"]
     SF -- yes --> SV["a group's first launch: the folder's state saved, and said —<br/>… · before launch task group 2 (device)"]
     SV -- "a refusal" --> R24["R-L24"]
-    SV --> WR["the questions recorded; the plan written:<br/>each run filled, its points' .continued-from, its .gathered-from"]
+    SV --> WR["the questions recorded; the plan written:<br/>each run filled, its points' .continued-from, its .gathered-from;<br/>then the event filled on each run — a plugin's failure said, the send going on"]
     WR --> SEND["sbatch, or the process here — one job"]
     SEND -- refused --> R25["R-L25 · R-L35 — each run stays pending"]
     SEND -- went --> REC["each member's run.json — launched;<br/>the job's address (§ 6.0a)"]
@@ -3178,7 +3252,7 @@ flowchart TB
 | member planner | one member — what it is, what it takes, its checks, its run — planned with nothing written | `prep.plan_stage`: inputs, resolved, launch values stated and placed, the steps planned (`prep_calculation`) | `submit._plan_member`: `_first_launch` (from the ready door) or `_launch_again` (from `materialize.newest_launched`); a trial, `_plan_trial` |
 | run filler | fill the member's run | `prep_calculation` opens the stage's first run with the stage's own files (`materialize.prepare_attempt`, `open_sweep_run`) | the same openers, then prep's own files back (`_prep_files_back`) and what it takes, each one hand-over (`materialize.hand_over`): a continuation, a gather (`materialize.gather_into`), or the inputs its last run was given (`_carry_the_gather`); a run of points' take-overs and starts (`_points_walk`) |
 | submission builder | how the members are sent | — prep sends nothing; every job's header is planned with its members (`prep.walk_header_of`) | `_plan_stage` (a run of points to `_points_walk`), `_plan_group`, `_plan_shelves`, `_plan_bench_here`, `_plan_sequence` |
-| save, write, send, record | only once the plan is whole | `checkpoint.save_before`, `Plan.carry_out`, `_record_prepared` | `send_launch`: the folder as planned, the save at a group's first launch, `Plan.carry_out`, `_go`, each member's `run.json` |
+| save, write, send, record | only once the plan is whole | `checkpoint.save_before`, `Plan.carry_out`, `_record_prepared` | `send_launch`: the folder as planned, the save at a group's first launch, `Plan.carry_out`, `filled` raised on each filled run (`run_plugins.raise_event`; § 6.0, step 4), `_go`, each member's `run.json` |
 
 **One `prep task`, through the layers** — two groups picked:
 
@@ -3238,7 +3312,7 @@ sequenceDiagram
     B-->>E: the LaunchPlan — one submission
     E-->>S: LaunchPlan — shown, asked once
     S->>X: send_launch(plan, said=…)
-    X->>X: the folder as planned (the plan made again) — save — carry_out — sbatch — run.json each
+    X->>X: the folder as planned (the plan made again) — save — carry_out — `filled` raised on each run — sbatch — run.json each
 ```
 
 ### 9.2 Where each responsibility lives

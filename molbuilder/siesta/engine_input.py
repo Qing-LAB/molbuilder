@@ -134,7 +134,7 @@ def engine_input_differences(ran: str, now: str) -> List[str]:
 #: vibration's block (`deck_record.extract_vibration_record`): Raman for,
 #: which decides the modes that get optical calls, and the Raman step, which
 #: decides how far each is pushed (``raman`` holds both); the thermochemistry's
-#: temperature, which the finish sums at; whether the structure is stated
+#: temperature, which the result writer sums at; whether the structure is stated
 #: relaxed; and the force the reference geometry is relaxed to
 #: (`engines/vibration-siesta-run.md` § 3).  Each changes what the run
 #: computes, so each is part of the same calculation *(the user, 2026-11-15:

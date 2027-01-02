@@ -1376,7 +1376,7 @@ class SiestaReader:
         output grow.  Commits nothing and judges nothing.
 
         ``{phase, cycle, energy, dDmax, dHmax, dq, residuals, step,
-        step_kind, steps_done, step_moves, max_force, max_force_all,
+        step_kind, steps_done, step_moves, relaxed, max_force, max_force_all,
         stress_voigt_kbar,
         forces_not_computed, criteria, targets, tbtrans, done_pct, eta_s,
         doing, part, scf_converged}``,
@@ -1387,7 +1387,8 @@ class SiestaReader:
         ``{name: (value, tolerance or None, unit)}``; the step SIESTA last
         began, its number and its words for what a step is, and so how many
         steps are done, and whether that kind of step moves the geometry
-        (`siesta_grammar.MOVES_GEOMETRY`); the latest largest force on the
+        (`siesta_grammar.MOVES_GEOMETRY`); a relaxation's outcome, once it
+        prints the geometry it ends on; the latest largest force on the
         free atoms
         and over every atom, and the latest stress -- or, for a run that
         computes no forces, the sentence in their place -- and what each
@@ -1413,6 +1414,8 @@ class SiestaReader:
             out["steps_done"] = self.step_begun[1]
             out["step_moves"] = bool(
                 _G.MOVES_GEOMETRY.search(self.step_begun[0]))
+        if self.relaxed is not None:
+            out["relaxed"] = self.relaxed
         out.update(self._forces_now())
         crit = self.criteria()
         if crit:
@@ -1611,6 +1614,13 @@ def read_output(path, *, warn: Optional[Callable[[int, str, str, str], None]]
         for line_no, raw in enumerate(fh, start=1):
             reader.feed(raw.rstrip("\n"), line_no)
     return reader
+
+
+def read_whole(path) -> Dict[str, Any]:
+    """THE OUTPUT'S ONE READING PASS, finished -- what its catalogue row
+    names for ``data`` (`runfiles.WRITTEN`), the door a monitor plugin
+    reads it through (`parse.by_role`)."""
+    return read_output(path).finish()
 
 
 def live_pass(stage: "Optional[str]" = None) -> SiestaReader:

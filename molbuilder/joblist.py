@@ -622,7 +622,7 @@ def going_of(base, run, asked: "Optional[Asked]" = None
     ``job`` then ``None``.  The run door asks it of a run here that reads
     live (`runs.concluded`) and of a point its walk never started,
     `status` of a walk between two points, `jobset scratch` of the scratch
-    a run keeps -- each its own reading of the answer."""
+    a run keeps, `jobset consolidate` of a job that keeps its result -- each its own reading of the answer."""
     asked = asked if asked is not None else Asked()
     unsure = over = None
     for job in holding(base, run):

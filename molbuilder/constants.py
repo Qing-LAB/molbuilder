@@ -6,7 +6,8 @@ USED-BY the parsers, the emitters, the transport composer — anywhere a
         conversion between atomic units and the units a file speaks happens
 TRAVELS in all three bundles beside a job -- the monitor's
         (`runwrap.members`: the molwatch grammar converts a
-        residual with it), a SIESTA finish's and a PySCF script's -- so it
+        residual with it), a SIESTA vibration's steps' and a PySCF
+        script's -- so it
         stays stdlib-only (`execution/architecture.md` § 3.3's rule, *its
         bundle's packages AND travels*: the monitor's, the standard library
         alone)

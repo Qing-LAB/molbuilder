@@ -163,7 +163,7 @@ each *(user, 2026-10-04)*. A row says:
 | `output` | whether it is evidence of how a run went ([`model/parse.md`](?doc=model/parse.md) § 5.5) |
 | `cut_from` | the output the run script cuts this file from, by its role (the SCF-timing log's: a SIESTA-family `.out`); the row's engine is that output's |
 | `fields` · `listed_by` · `counted_by` · `travels` | a templated name's fields; which atom index a file lists by; an engine input's numbering; whether it travels beside a deck into every folder the deck runs in |
-| `reads` · `stderr_apart` | for a file a reader of ours reads by its role, the reader that answers each question about it, `module:NAME` — how a run ended, its stops, its live reading pass, its loop's words, its SCF rows, its timing, the stamped rows its timing is taken over, the engine's log of what it read, the run record's fields, a deck's recorded settings (the questions, `runfiles.READ_QUESTIONS`); for a run output, whether its engine's stderr stays apart ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.5) |
+| `reads` · `stderr_apart` | for a file a reader of ours reads by its role, the reader that answers each question about it, `module:NAME` — how a run ended, its stops, its live reading pass, its loop's words, its SCF rows, its timing, the stamped rows its timing is taken over, the engine's log of what it read, the run record's fields, a deck's recorded settings, the data of an engine file a plugin reads (the questions, `runfiles.READ_QUESTIONS`); for a run output, whether its engine's stderr stays apart ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.5) |
 
 A fixed name's owner takes its name from the catalogue — `task.json`'s from
 the row `task.py` reads — so a name is spelled once; **a role is spelled once
@@ -403,12 +403,9 @@ a different question with its own answer — the benchmark summary
 
 When the Results tab is handed a folder instead of a file, the run door
 answers which one file opens (`runs.openable`, `runs.folder_answer`), by what
-the folder is
-([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a): a run of
-ours opens at the first role its calculation produces in which it has a file;
-a container opens its calculation's product, or nothing; a folder no
-calculation claims tries the catalogue's roles, newest file first, and reads
-no label off a deck. The rule is
+the folder is — at a run of points' root and at a stage's folder, the
+view's `opens` (`runstatus.views_of`,
+[`execution/architecture.md`](?doc=execution/architecture.md) § 3.2); the rule is
 [`model/parse.md`](?doc=model/parse.md) § 5.1–§ 5.2. The search's trail is the
 body of the refusal when nothing matched; a path that is a file is loaded
 directly. `molbuilder watch` reads one file and refuses a folder, asking for
@@ -640,13 +637,14 @@ would name a tree that may not exist there.
 
 | verb | option | address |
 |---|---|---|
-| `molbuilder describe`; `jobset status`, `prep`, `launch`, `summarize`, `export`, `scratch` | `--bundle` | tree address, fenced to the root |
+| `molbuilder describe`; `jobset status`, `prep`, `launch`, `summarize`, `consolidate`, `export`, `scratch` | `--bundle` | tree address, fenced to the root |
 | `molbuilder describe` | `--structure` | tree address — a structure lives in `<project>/structure/` |
 | `molbuilder describe` | `--psml-lib` | § 2.5a's rule |
 | `jobset launch` | `--from NN_STAGE/run-N` | inside-calculation address |
 
 **Every verb names a calculation through one declaration**: `--bundle` is
-one `click` option shared by all seven verbs (`_cli._bundle_option`), so the
+one `click` option shared by every verb that names a calculation
+(`_cli._bundle_option`), so the
 rule, the fence and the refusal text exist once. `describe` differs in one
 parameter of it — its calculation may not exist yet, because describing
 creates it. `describe` is not a `jobset` verb
@@ -830,7 +828,7 @@ be read is refused.** Fences that are not a pair, no JSON object between them,
 or JSON that does not parse: the reader raises
 `deck_record.DeckRecordUnreadable`, the run door (`runs.declared`) names the
 deck, and every surface says so — a route as a 400, the command line and prep
-as their error, a job's finish as its own. The blocks are records nobody
+as their error, a run's result writer as its own. The blocks are records nobody
 edits, so the way out is the folder's saved state (`molbuilder checkpoint
 restore`) or the stage prepared again.
 
@@ -856,7 +854,7 @@ a change to a block lands in every engine at once.
 `deck_record.extract_vibration_record`): the stationarity criterion, your
 statement, the thermochemistry's temperature, every atom's mass, *Raman
 for*, and the structure's title, identity columns and notes, which the job's
-record step and finish read
+record step and the run's result writer read
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.3; [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 4).
 ² A transmission point that shares energies with a finished calculation's
 point: the energies it computes and the point it shares with, inside its
@@ -1076,8 +1074,8 @@ structure module ([`model/structure.md`](?doc=model/structure.md) § 0.1):
   the writer `script_emit.emit_atom_metadata`).
 - **One reader**, `deck_record.extract_atom_metadata` with the structure
   module's read of the order record, `structure.order_record_in`, used by
-  `runs.declared`, the vibration finish
-  beside the job and prep's run script,
+  `runs.declared`, a SIESTA vibration's run's result writer wherever it
+  runs ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8), and prep's run script,
   which states the atoms the deck holds on its banner (`runwrap._held_words`). **It applies no
   version gate**: a block is read as written, nothing retired is translated.
   Each piece refuses what it owns — the block reader a block that does not
@@ -1703,7 +1701,9 @@ writer takes the plan (`write_json(…, plan=…)`, `write_bytes(…, plan=…)`
 which holds the same bytes until it is carried out, and the plan reads as the
 disk's reader does (`Plan.read_object`, `Plan.read_text`: what has been
 written into it so far, otherwise the file, its bytes decoded by
-`persist.text_of`).
+`persist.text_of`) — but the run's summary and result, which its plugins
+write once the plan is carried out
+([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, step 4), which fails nothing.
 
 **A run's status is not a file.** `run_status(run_dir, basename, launch=…)`
 answers it in memory (`parse/dirs/job.py`, asked through the run door's
@@ -1958,6 +1958,7 @@ those files are not read.
 | plan | `jobs[].group`, a list; `jobs[].resources.program` | @2 | a job's members (before 2.7.0); its program (before 2.27.0) | its `members`; its `program` |
 | plan | `jobs[].members`, `scratch_dir`, `phases`, `program`, absent | @2 | a job prepared alone (before 2026-10-07); no scratch folder (before 2.22.0); no run in phases (before 2.42.0); no program of its own (before 2.27.0) | none, each |
 | plan | `jobs[].carried`, absent, in a plan run in phases | molbuilder 2.110.0 — the plan's writer | a later stage took over the relaxation alone, the one phase carried before *Refine Raman* | the relaxation alone; in any other plan, none, unsaid |
+| plan | `jobs[].prepared_by`, absent or `null` | — (the row's own key, never the plan's writer: every prep rewrites `written_by`, and keeps another group's row as it was) | a job prepared before 2.120.0 | none, unsaid — only the older-prep row below acts on it; not declared in `added` |
 | prepared-with | `stages.<s>.flags`, absent | — | a stage prepared before 2.101.0 recorded no command-line values | none recorded |
 | vibration result | `atom_index_map`, absent | `.spectra.json` v10 (2.32.0) | none stated: the result was in the user order | listed by user index, its engine index its stages' deck's — as 2.32.0's reader made it |
 | vibration result | `relaxation.record.run_state`, in a record with no `file_ending` | — (`file_ending` added beside it) | the relax call's output file's own ending ([`model/parse.md`](?doc=model/parse.md) § 2b) | read as its `file_ending`; the run's state not stated, said |
@@ -2095,8 +2096,30 @@ meant:
   `--cold`: its group prepared again, said as the two jobs above are
   (`calculation.Calculation.older_prep`); what its runs did is kept, and the
   next launch takes its done points over;
+- a job of a pair that declares a monitor plugin, its row holding no
+  `prepared_by` — the release that prepared that job
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 3; its row in the table of keys above), read on
+  the row as `resumes` and `beside_deck` are, never on the plan's
+  `written_by`; today's one such pair the SIESTA vibration — whose job
+  code, copied from its prep into every run, writes its result as older
+  code does
+  ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)
+  § 8, *A run whose job still runs older code*) — at its launch, first or again,
+  warm or `--cold`: its group prepared again, said as the jobs above are
+  (`calculation.Calculation.older_prep`); what its runs did is kept, and
+  what each needs before its result can be read is
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 5.3's, *The definite rule*;
 - the rows above that say so: the structure pair's `vacuum` before v5
   holding a padding; the composition record @1.
+
+The older-prep row of a pair that declares a plugin is pinned by a
+third row of
+`tests/test_a_file_that_does_not_read.py::test_a_launched_stage_an_older_molbuilder_prepared_waits_for_its_prep`
+(`vibration-not-writing-its-result`, `_launched_2_119_1`: `prepared_by`
+popped, `written_by` *2.119.1*), refused at launch, beside the 2.115.4
+row (`vibration-not-continuing`), which keeps pinning the `resumes` rule:
+its plan holds no `prepared_by` either, and `older_prep` asks `resumes`
+first, so it says its own sentence.
 
 **The item history** — `molbuilder/data/item_history.toml`: every template
 item a release renamed or retired, with when and why, the values that run as

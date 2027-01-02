@@ -65,12 +65,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
+from pathlib import Path
+from types import SimpleNamespace
 from typing import (Any, Dict, List, Mapping, NamedTuple, Optional, Sequence,
                     Tuple)
 
 import numpy as np
 
-# TWO WAYS, because this module travels beside the SIESTA finish and the PySCF
+# TWO WAYS, because this module travels beside the SIESTA vibration's steps
+# and the PySCF
 # script (`runwrap.members`).
 try:                                        # inside molbuilder
     from .derived import (DERIVED_MODE_KEYS, THERMAL_KEY, disagreements,
@@ -101,7 +104,8 @@ try:                                        # inside molbuilder
     from ..parse.engines.siesta_grammar import (CHARGE_PARTITIONS,
                                                 FC_STEP_PATTERN,
                                                 fc_step_count)
-    from ..parse.engines._run_ending import FAILED, LEFT_OUT, NOT_RUN
+    from ..parse.engines._run_ending import (DONE, FAILED, LEFT_OUT,
+                                             NOT_DONE, NOT_RUN)
     from ..runfiles import ROLE_SPECTRA
 except ImportError:                         # beside a job, in a bundle
     from derived import (  # type: ignore[no-redef]
@@ -132,7 +136,7 @@ except ImportError:                         # beside a job, in a bundle
     from siesta_grammar import (  # type: ignore[no-redef]
         CHARGE_PARTITIONS, FC_STEP_PATTERN, fc_step_count)
     from _run_ending import (  # type: ignore[no-redef]
-        FAILED, LEFT_OUT, NOT_RUN)
+        DONE, FAILED, LEFT_OUT, NOT_DONE, NOT_RUN)
     from runfiles import ROLE_SPECTRA  # type: ignore[no-redef]
 
 
@@ -301,8 +305,9 @@ PHASE_STEPS = (("relaxation",), ("frequencies",), ("raman", "ir"), ("es",))
 
 #: WHERE A PHASE STANDS (:func:`phases_of`): its flag `complete` or `not
 #: requested`; its run running, the first step the result does not hold
-#: yet; its run running, a step after that one; or not held, its run not
-#: running -- stopped or ended short of it, or no run's state handed.
+#: yet; its run running, a step after that one -- or its run queued, every
+#: phase it does not hold; or not held, its run neither -- stopped or ended
+#: short of it, or no run's state handed.
 HELD, UNDERWAY, TO_COME, NOT_HELD = "held", "underway", "to come", "not held"
 
 #: A PHASE UNDERWAY, AS A PAGE SAYS IT -- its dot, its summary row.
@@ -374,7 +379,10 @@ def phases_of(result, run_state: Optional[str]) -> Phases:
     other word not held; while ``run_state`` -- the run's state as its door
     answers it, ``None`` none handed -- is `running`, the first step of
     :data:`PHASE_STEPS` the result does not hold is underway and the
-    unheld phases after it still to come; a run in any other state has none
+    unheld phases after it still to come; while it is `queued` -- its result
+    written by its launch before its job started
+    (`engines/vibration-siesta-run.md` § 8) -- none underway, each phase it
+    does not hold still to come; a run in any other state has none
     underway, each phase it does not hold *not held*."""
     running = run_state == "running"
     each, open_step = [], None
@@ -383,6 +391,8 @@ def phases_of(result, run_state: Optional[str]) -> Phases:
             flag = str(getattr(result, f"phase_{phase}"))
             if flag in (PHASE_COMPLETE, PHASE_NOT_REQUESTED):
                 standing = HELD
+            elif run_state == "queued":
+                standing = TO_COME
             elif not running:
                 standing = NOT_HELD
             else:
@@ -390,6 +400,31 @@ def phases_of(result, run_state: Optional[str]) -> Phases:
                 standing = UNDERWAY if open_step == n else TO_COME
             each.append(PhaseStanding(phase, standing, flag))
     return Phases(tuple(each))
+
+
+def result_facts(run, names, reading) -> Optional[Dict[str, Any]]:
+    """A VIBRATION RUN'S RESULT'S FACTS -- both pairs' ``result_facts`` part
+    (the kind table; `execution/monitor-plugins.md` § 5; `web/results.md`
+    § 2.4): how many modes the result at ``run``'s root holds, and whether it
+    holds its infrared and its Raman (:func:`phases_of`) -- ``None`` while
+    there is no result, or none with a mode.  As the file states them
+    (`sidecars.spectra.stated_result`), computed by nothing.  ``reading``, the run's output
+    as the monitor reads it, is never asked: the result has a file."""
+    path = Path(run) / names.name(ROLE_SPECTRA)
+    if not path.is_file():
+        return None
+    try:                                    # inside molbuilder
+        from ..sidecars.spectra import stated_result
+    except ImportError:                     # beside a job, in a bundle
+        from spectra_sidecar import (  # type: ignore[no-redef]
+            stated_result)
+    result = stated_result(path)
+    if not result["modes"]:
+        return None
+    held = {p.phase for p in phases_of(SimpleNamespace(**result), None).each
+            if p.standing == HELD and p.flag == PHASE_COMPLETE}
+    return {"modes": len(result["modes"]), "ir": "ir" in held,
+            "raman": "raman" in held}
 
 
 #: HOW A RESULT'S STRENGTHS WERE OBTAINED, for the run as a whole
@@ -467,6 +502,8 @@ def _no_equality(self, other):  # noqa: ARG001
 #: its run; a side *not done* stays computed, computing while its run
 #: goes.
 _NOT_COMPUTED = (LEFT_OUT, FAILED, NOT_RUN)
+#: ...AND THOSE OF A SIDE THAT HAS RUN.
+_HAS_RUN = (DONE, NOT_DONE)
 
 
 def _side_words(optical: Mapping[str, Any], states) -> List[tuple]:
@@ -479,16 +516,21 @@ def _side_words(optical: Mapping[str, Any], states) -> List[tuple]:
             for r in optical.get("modes") or []]
 
 
-def modes_computed(optical: Mapping[str, Any], states) -> List[int]:
+def modes_computed(optical: Mapping[str, Any], states, *,
+                   kept: bool = False) -> List[int]:
     """THE MODES AN OPTICAL CITATION COMPUTED -- or computes, while its run
     goes: each mode it cites none of whose sides is *left out*, *failed* or
     *not run* as the run's calls answer them (``states``,
     `siesta.vibration_phases.side_states`; `engines/vibration-raman.md`
     § 3.2) -- a mode with a side never run has no strength.  Every word about
     the modes pushed names these, never a mode left out or never run: the
-    step's words, the Methods sentence."""
+    step's words, the Methods sentence.  ``kept``, for a sentence the
+    result's file keeps: only the modes whose both sides have run -- a job
+    stopped before the rest writes nothing more, and the file says of none
+    of them that it was pushed."""
     return [m for m, sides in _side_words(optical, states)
-            if not any(w in _NOT_COMPUTED for w in sides)]
+            if (all(w in _HAS_RUN for w in sides) if kept else
+                not any(w in _NOT_COMPUTED for w in sides))]
 
 
 def modes_left_out(optical: Mapping[str, Any], states) -> List[int]:
@@ -1071,7 +1113,7 @@ def judged_force(forces, n_atoms: int, free_atom_idxs: Sequence[int],
     atom keeps the force that holds it; with ``criterion``, in the same
     unit, whether the free atoms' is within it.  ``forces`` ``None`` -- none
     read -- judges nothing.  A table that is not ``n_atoms`` rows of three is
-    refused (:class:`ValueError`).  Asked by the SIESTA finish's analysis
+    refused (:class:`ValueError`).  Asked by the SIESTA run's analysis
     (`vibrational_analysis`, its reference step's forces in eV/Å) and by the
     PySCF script, imported from ``mb_pyscf.pyz`` (its relaxation's steps and
     verdict, and its gradient check, in Eh/Bohr)."""
@@ -1091,7 +1133,7 @@ def judged_force(forces, n_atoms: int, free_atom_idxs: Sequence[int],
 
 def hessian_scope_of(held: Sequence[int]) -> str:
     """WHAT A VIBRATION'S HESSIAN COVERS (`engines/vibration.md` § 4.4,
-    § 6.2) -- the one decider the SIESTA finish's analysis
+    § 6.2) -- the one decider the SIESTA run's analysis
     (`vibrational_analysis`), the PySCF script, imported from
     ``mb_pyscf.pyz``, and the reader's check ask: ``"free"``, second
     derivatives for the free atoms alone, where any atom is ``held``;
@@ -1103,7 +1145,8 @@ def every_atom_held_words(n_atoms: int) -> str:
     """WHY A VIBRATION HOLDING EVERY ATOM IS REFUSED -- the one sentence
     (`engines/vibration.md` § 3.3, § 5.8): nothing moves, so no mode would
     be reported.  Said by prep's one check, both engines'
-    (`validation.spectra`), and by the SIESTA finish's own guard beside the
+    (`validation.spectra`), and by the SIESTA run's analysis's own guard
+    beside the
     job (`vibrational_analysis`), where that check does not travel."""
     return (f"every atom is held: a vibration needs at least one free atom "
             f"-- with all {int(n_atoms)} held, nothing moves and no mode "
@@ -1120,7 +1163,7 @@ NOT_STATIONARY_CONSEQUENCE = ("the frequencies are the curvature at this "
 
 def not_stationary_words(largest: str, criterion: str) -> str:
     """THE WARNING A GEOMETRY ABOVE ITS CRITERION CARRIES, both routes' --
-    the SIESTA finish's (`vibrational_analysis`) and the PySCF script's
+    the SIESTA run's analysis's (`vibrational_analysis`) and the PySCF script's
     gradient check, imported from ``mb_pyscf.pyz`` (`engines/vibration.md`
     § 4.3, § 5.5): the largest force on the free atoms (:func:`judged_force`)
     and the criterion it is above, each in its route's own unit and words
@@ -1180,7 +1223,7 @@ def result_modes(hessian, masses_amu, positions_ang, held, axis_kind,
                  species) -> ResultModes:
     """THE ONE ASSEMBLY OF A RESULT'S MODES (`engines/vibration.md` § 4.5),
     which both routes call: the PySCF script's Phase 2, imported from
-    ``mb_pyscf.pyz``, and the SIESTA finish's analysis
+    ``mb_pyscf.pyz``, and the SIESTA run's analysis
     (`spectra.vibrational_analysis`), each storing what
     :class:`ResultModes` says that route stores of it.
 
@@ -2130,7 +2173,7 @@ class SpectraResults:
 __all__ = [
     "SCHEMA_VERSION", "FAMILY", "computed_on",
     "PHASE_STEPS", "HELD", "UNDERWAY", "TO_COME", "NOT_HELD",
-    "PhaseStanding", "Phases", "phases_of",
+    "PhaseStanding", "Phases", "phases_of", "result_facts",
     "modes_computed", "modes_left_out", "none_on",
     "checked_optical", "equilibrium_block", "relaxation_block",
     "JudgedForce", "judged_force", "NOT_STATIONARY_CONSEQUENCE",

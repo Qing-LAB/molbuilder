@@ -208,21 +208,15 @@ class Run:
     def deck(self) -> Optional[Path]:
         """The deck this run read, the one its engine runs
         (`runfiles.deck_roles`) -- in its own folder."""
-        for role in _rf.deck_roles(self.place.task.engine):
-            got = self.file(role)
-            if got is not None:
-                return got
-        return None
+        return _first_of(self.folder, self.names,
+                         _rf.deck_roles(self.place.task.engine))
 
     @property
     def stdout(self) -> Optional[Path]:
         """The engine's own output of this run -- its stdout role
         (`runfiles.stdout_roles`) -- or ``None``."""
-        for role in _rf.stdout_roles(self.place.task.engine):
-            got = self.file(role)
-            if got is not None:
-                return got
-        return None
+        return _first_of(self.folder, self.names,
+                         _rf.stdout_roles(self.place.task.engine))
 
     @property
     def session_log(self) -> Optional[Path]:
@@ -254,12 +248,8 @@ class Run:
         deck = self.deck
         if at.what != calcdirs.POINT or deck is None:
             return place.stage_dir
-        levels = Path(at.point).parts
-        for n in range(len(levels), 0, -1):
-            here = place.prepared("/".join(levels[:n]))
-            if (here / deck.name).is_file():
-                return here
-        return place.stage_dir
+        level = _prepared_at(place, at.point, deck.name)
+        return place.prepared(level) if level else place.stage_dir
 
     @property
     def _stage_deck(self) -> Optional[Path]:
@@ -284,20 +274,9 @@ class Run:
         nothing to compare: no deck, none prep wrote, or the run's deck is that
         one file (a benchmark trial's)."""
         deck, prepared = self.deck, self._stage_deck
-        if (deck is None or prepared is None or not prepared.is_file()
-                or prepared.resolve() == deck.resolve()):
+        if deck is None or prepared is None:
             return None
-        from molbuilder.deck_record import same_calculation
-        from molbuilder.engine_table import read_deck
-        engine = self.place.task.engine
-        # THE STAGE'S DECK READ BESIDE THIS RUN'S: a block it reads from a
-        # file beside it is the run's file (`engine_table.read_deck`).
-        stage_text = read_deck(
-            engine, deck,
-            read=lambda p: (prepared if p == deck else p).read_text(
-                encoding="utf-8-sig", errors="replace"))
-        return not same_calculation(engine, read_deck(engine, deck),
-                                    stage_text)
+        return _as_prepared(self.place.task.engine, deck, prepared)
 
     @property
     def report(self) -> Optional[Path]:
@@ -306,13 +285,100 @@ class Run:
         `.validation.txt` prep writes beside it, in :attr:`prepared`
         (`runfiles.WRITTEN`) -- or ``None``: also when prep has written
         another calculation's deck there since this run's (a re-prep,
-        :attr:`current`), whose report the file now is.  The first by name,
-        as :meth:`file`."""
-        if self.deck is None or self.current is False:
-            return None
-        hits = _rf.find(self.prepared, self.label, role=_rf.ROLE_VALIDATION,
-                        stage=self.stage)
-        return hits[0][0] if hits else None
+        :attr:`current`), whose report the file now is
+        (:func:`_report_on`)."""
+        deck = self.deck
+        return (_report_on(self.place.task.engine, self.names, deck,
+                           self.prepared) if deck is not None else None)
+
+
+def _first_of(folder: Path, names: "_rf.RunNames", roles) -> Optional[Path]:
+    """THE FIRST OF ``roles`` ``folder`` HOLDS, each named by its rule
+    (`runfiles.RunNames.name`): a run's deck, its engine's output."""
+    return next((here for role in roles
+                 if (here := folder / names.name(role)).is_file()), None)
+
+
+def _prepared_at(place, point: str, deck_name: str) -> Optional[str]:
+    """The place, below the stage's folder, of the folder prep wrote the
+    deck ``deck_name`` of ``point`` in -- the nearest at the point's own
+    place or above it that holds one: a planned point's, its container's --
+    or ``None``: the stage's own folder."""
+    levels = Path(point).parts
+    for n in range(len(levels), 0, -1):
+        level = "/".join(levels[:n])
+        if (place.prepared(level) / deck_name).is_file():
+            return level
+    return None
+
+
+def _as_prepared(engine: str, deck: Path, prepared: Path) -> Optional[bool]:
+    """Whether ``deck``, a run's, is the same calculation as ``prepared``, the
+    deck prep wrote it from (`deck_record.same_calculation`) -- that one READ
+    BESIDE THE RUN'S: a block it reads from a file beside it is the run's file
+    (`engine_table.read_deck`).  ``None`` with nothing to compare: prep's is
+    not there, or the run's is that one file (a benchmark trial's)."""
+    from molbuilder.deck_record import same_calculation
+    from molbuilder.engine_table import read_deck
+    if not prepared.is_file() or prepared.resolve() == deck.resolve():
+        return None
+    return not same_calculation(
+        engine, read_deck(engine, deck),
+        read_deck(engine, deck,
+                  read=lambda p: (prepared if p == deck else p).read_text(
+                      encoding="utf-8-sig", errors="replace")))
+
+
+def _report_on(engine: str, names: "_rf.RunNames", deck: Path,
+               prepared: Path) -> Optional[Path]:
+    """PREP'S CHECK REPORT ON ``deck``, a run's, in ``prepared``, the folder
+    prep wrote it in -- ``None`` where there is none, or where prep has
+    written another calculation's deck there since (:func:`_as_prepared`),
+    whose report the file now is."""
+    said = prepared / names.name(_rf.ROLE_VALIDATION)
+    return (said if said.is_file() and _as_prepared(
+        engine, deck, prepared / deck.name) is not False else None)
+
+
+@dataclass(frozen=True)
+class PointFiles:
+    """What one point's folder holds for a view (:func:`points_files`):
+    what it ``opens``, its ``deck``, and prep's check ``report`` of it."""
+    opens: Optional[str]
+    deck: Optional[Path]
+    report: Optional[Path]
+
+
+def points_files(run, points) -> Dict[str, PointFiles]:
+    """WHAT EACH OF A RUN'S ``points`` OPENS, ITS DECK AND ITS CHECK REPORT
+    (`web/results.md` § 2.4), by each one's folder below ``run`` -- by the
+    rules one folder is asked by (:func:`_opens`, :func:`_first_of`,
+    :func:`_report_on`), the run placed once for all of them, and the decks
+    compared once for each folder prep wrote
+    (`execution/monitor-plugins.md` § 7): the run's own copy of the deck
+    there against prep's."""
+    place = place_of(run)
+    label, stage, _trial = _position(place)
+    names, at = _rf.RunNames(label, stage), calcdirs.RunPlace.of(run)
+    engine = place.task.engine
+    reports: Dict[Optional[str], Optional[Path]] = {}
+
+    def report(rel: str, deck: Path) -> Optional[Path]:
+        level = _prepared_at(at, rel, deck.name)
+        if level not in reports:
+            own = at.point(level) / deck.name if level else deck
+            reports[level] = _report_on(
+                engine, names, own if own.is_file() else deck,
+                at.prepared(level) if level else at.stage_dir)
+        return reports[level]
+    out = {}
+    for rel in points:
+        folder = at.point(rel)
+        deck = _first_of(folder, names, _rf.deck_roles(engine))
+        out[rel] = PointFiles(
+            _opens(folder, place)[0], deck,
+            report(rel, deck) if deck is not None else None)
+    return out
 
 
 def points_index_of(folder) -> Optional[Path]:
@@ -1861,7 +1927,7 @@ __all__ = ["Place", "place_of", "Run", "run_of", "points_index_of",
            "OrderUnstated", "atom_index_map_of", "RunView",
            "view_of",
            "RunSteps", "RunStepsError", "steps_at", "steps_of", "about", "file_row",
-           "openable", "engine_at", "folder_answer", "concluded", "older_run",
+           "openable", "PointFiles", "points_files", "engine_at", "folder_answer", "concluded", "older_run",
            "ended_before_a_point",
            "state_of",
            "record_of", "on_label_at", "catalogue_row", "structure_path"]

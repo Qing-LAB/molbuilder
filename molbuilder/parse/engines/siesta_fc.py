@@ -35,16 +35,16 @@ from typing import Sequence
 
 import numpy as np
 
-# TWO WAYS: the SIESTA vibration's finish reads the file beside the job
+# TWO WAYS: the SIESTA vibration's steps read the file beside the job
 # (`runwrap.members`), where the package is not installed.
 try:                                        # inside molbuilder
     from ...constants import EV_PER_ANG2_TO_HARTREE_PER_BOHR2
-    from ..errors import FileUnreadable
+    from ..errors import FileCutShort, FileUnreadable
     from .siesta_grammar import FC_STEP_PATTERN, fortran_number
 except ImportError:                         # beside a job, in mb_vibration.pyz
     from constants import (  # type: ignore[no-redef]
         EV_PER_ANG2_TO_HARTREE_PER_BOHR2)
-    from errors import FileUnreadable
+    from errors import FileCutShort, FileUnreadable
     from siesta_grammar import (  # type: ignore[no-redef]
         FC_STEP_PATTERN, fortran_number)
 
@@ -104,7 +104,7 @@ def read_fc(path) -> ForceConstantFile:
             f"{p.name}: force rows must carry three "
             f"components; got shape {rows.shape}")
     if n_atoms <= 0 or rows.shape[0] % n_atoms:
-        raise FileUnreadable(
+        raise FileCutShort(
             f"{p.name}: {rows.shape[0]} force rows is not a whole number "
             f"of movements of {n_atoms} atoms -- the file is cut inside a "
             f"movement or is not an FC file for this structure")
@@ -194,7 +194,8 @@ def reference_frame_of(reading, *, name: str = "the output"):
     where the parser is not.
 
     SIESTA evaluates the reference geometry before the first nudge, so it is
-    the first step carrying forces.  The finish takes both halves from it:
+    the first step carrying forces.  The run's analysis takes both halves
+    from it:
     the coordinates are the geometry the force constants belong to -- the
     relaxed one after the run's `relax` phase, the input one when the structure was
     stated relaxed -- and the forces are what stationarity is judged by (R5

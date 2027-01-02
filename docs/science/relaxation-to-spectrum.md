@@ -348,8 +348,8 @@ F_i(\mathbf R \pm \delta\,\mathbf e_j)
 $$
 
 The central difference — the two sides of each nudge SIESTA writes,
-averaged by the job's last step
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5;
+averaged by the run's result writer
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5;
 `parse/engines/siesta_fc.py`) — is
 
 $$

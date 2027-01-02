@@ -18,7 +18,7 @@ from ..jobset.rung import Rung, structure_for
 def _vibration_block(stage: str, cfg, *, criterion, criterion_from: str,
                      struct) -> dict:
     """A SIESTA force-constant deck's `vibration` block, format v7: the
-    facts the run's finish reads and no SIESTA keyword states
+    facts the run's steps and result writer read and no SIESTA keyword states
     (`engines/vibration.md` § 5.3, `engines/vibration-siesta-run.md` § 4),
     built here because only `prep` holds all of them -- the stage, its resolved
     config, the molbuilder rendering the deck -- and *Raman for*, the modes on
@@ -29,7 +29,7 @@ def _vibration_block(stage: str, cfg, *, criterion, criterion_from: str,
     -- the force the reference geometry is relaxed to, and judged by.
     ``struct`` is the structure the deck is written from, whose atoms'
     masses the block states (`chemistry.atomic_mass`, I3).  The relaxation
-    record is the `relax` call's, read from the run's index at the finish
+    record is the `relax` call's, read from the run's index by the writer
     (`engines/vibration-siesta-run.md` § 3), never written here.  The
     structure's notes go in with the earlier run's records left behind
     (`info_without_run_records`)."""
@@ -82,7 +82,7 @@ def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
     written for its part by the one deck writer
     (`engines/vibration-siesta-run.md` § 4) from the structure as given -- the
     atoms in the order the force-constant run needs, the held ones first, on a
-    COPY whose order record its deck states and the job's finish inverts
+    COPY whose order record its deck states and the run's result writer inverts
     (`model/atom-index.md` § 4.2, I5); the user order never reaches the engine
     and the sorted order never reaches a person.  Every phase's deck is written
     at the structure's coordinates; what a call computes at is its own
@@ -135,7 +135,7 @@ def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
     points = tuple((calcdirs.prepared_folder(stage_dir, c.prepared), c)
                    for c in (Call(p.name, p.name) for p in on))
     log.step("the run's phases: " + ", ".join(p.name for p in on))
-    # THE FINISH'S FORCE CRITERION is the relaxation phase's own tolerance
+    # THE FORCE CRITERION is the relaxation phase's own tolerance
     # (`engines/vibration.md` § 5.5): the one yardstick the run relaxes to
     # and judges the reference geometry by -- said with where it came from.
     criterion = getattr(cfg0, "relax_force_tol", None)
@@ -146,7 +146,7 @@ def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
         # the force constants' (a trial measures the one call that costs).
         part = point.phase if point is not None else FC
         return {"part": part,
-                # The finish's facts ride the force-constant deck alone --
+                # The result writer's facts ride the force-constant deck alone --
                 # never a benchmark trial's: a spectrum of capped SCFs is a
                 # spectrum of nothing (§ 5.5).
                 **({"vibration": _vibration_block(

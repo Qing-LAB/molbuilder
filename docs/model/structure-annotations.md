@@ -59,7 +59,7 @@ rule, the atoms a calculation holds**: `Structure.held_atoms(for_spectrum=…)`,
 `holds_for_spectrum` in the kind table — `frozen_for_spectrum`'s too, ascending,
 an atom in both counted once. Every door that holds atoms asks it, handing it the
 kind's fact: both engines' decks, the progress log seeded before the run, the run
-script's banner, the checks before the run, the finish, the result, the data
+script's banner, the checks before the run, the run's result writer, the result, the data
 files.
 
 **A second reserved label, held by the vibration alone: `frozen_for_spectrum`**
@@ -76,8 +76,8 @@ holds its set; a transport calculation, relaxing nothing, asks its leads held
 by it ([`engines/overview.md`](?doc=engines/overview.md) § 3); neither sees
 `frozen_for_spectrum`. Its name is spelled once
 (`structure.FROZEN_FOR_SPECTRUM_LABEL`), in the structure model with
-`frozen_atoms`' — not in the kind table — because the vibration's finish reads
-it beside the job, where the table is not. **What each held label does, in the
+`frozen_atoms`' — not in the kind table — because a SIESTA vibration's run's
+result writer reads it beside the job, where the table is not. **What each held label does, in the
 words its chip shows**, lives beside its name there too (`structure._HELD_LABELS`),
 served with every structure as the kind's labels are
 (`web/blueprints/_shared.structure_answer`), so no page types it.

@@ -1548,8 +1548,7 @@ alone — `mode6` offered for mode 6 — written as `<name>.xyz` and
 writes nothing itself: it asks `POST /api/spectra/frameset` (§ 6), which
 writes through the toolkit's one function for a mode's set
 (`vibration_frames.frameset_from_result`: it reads the result shown in its
-run — through the run's folder for a result at its root, through the file
-for one finished by hand in a call's folder,
+run, through the run's folder,
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1 —
 and writes the pair by the toolkit's one writer), the state's value beside the mode, the frame
 count and the pair. It shows the answer: each frame, named from 1 as every
@@ -1720,15 +1719,11 @@ On `/spectrum-calculation` the page is a short vertical workflow:
    machine that runs it
    ([`execution/script-preparation.md`](?doc=execution/script-preparation.md)).
 
-When the job runs it writes a `.spectra.json`; picking that on the Results
-tab is what fills the chart, and a run still going is followed there (§ 7).
-On SIESTA molbuilder's own Python steps around the SIESTA calls do the
-rest: the step after the force-constant call derives the modes, plans the
-optical calls and writes the result files; each optical call's step adds
-its spectrum to the optical calls' file; and a finish step writes them all
-final — so the launch is the last step a person takes on both engines
-(which step writes what:
-[`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3).
+When the job runs it writes a `.spectra.json`; opening the stage's folder
+on the Results tab opens it and fills the chart, and a run still going is
+followed there (§ 7). On SIESTA the run's result writer writes it as the
+run stands ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8) — so the launch is the last step a
+person takes on both engines.
 
 ## 6. The routes
 
@@ -1805,10 +1800,9 @@ The file is the one picked in the Results tab's dropdown — the only route; a
 second way to name a file would be a second answer to which file is shown
 *(the user, 2026-09-28)*. It is read in its run, by the one door every
 reader of a result by its file asks
-([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1): a
-result file in no run — a copy in a folder no calculation claims, one in a
-stage's or the calculation's folder — is refused by name, its way on said
-(`parse_error`). If you pick a spectrum whose calculation
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1): any result file but one at its
+run's root (`vibration_frames.result_in_its_run`) is refused by name, its
+way on said (`parse_error`). If you pick a spectrum whose calculation
 is still running, the viewer **follows it by itself — it polls
 `/api/spectra/load` every 2 seconds** and redraws as new modes arrive — weights
 typed and not written kept over each redraw, and the follow going on while any
@@ -1830,6 +1824,24 @@ draws it: the phase dots, the status line's phase underway (§ 3.1); a run
 that stopped says so on the status line, in the run's own words.
 A phase flag never stops the poll: a run killed mid-phase states no
 completion, and only the run's state says it has ended.
+
+**How far a run is, and each call's state, come from its index**
+([`execution/monitor-plugins.md`](?doc=execution/monitor-plugins.md) § 7), and no walk
+through the calls' folders is made to show them. **What a load does read, it reads once** *(the person, 2026-12-31, of a load on
+Sol that took more than 45 seconds; [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)
+§ 6, each run's points read once per answer)*. A load — and each poll, the
+same ask — reads the shown run once: its one reading
+(`runstatus.run_reading`, from `continuation.points_shown`), its result and its Raman view. What it serves
+beside them takes those, never reads them again: the load asks each
+stage's newest result once (`displacement_sweep.stage_results`), and the
+table across the stages (`raman_stages`, § 3.3) and the weights of the
+calls (§ 3.4, `raman_stages.weights_of`) both take that one answer. Which
+run each reads, and where the load's handed reading is used, is
+[`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.2, notes 2 and 4, and § 5, note 2: the
+stage's result its newest run ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2,
+`latest_attempt`), a stage's calls its newest launched run
+(`stage_rows`), the handed reading where the two are one run. No stage's
+run is walked twice in one answer.
 
 **Coming back to the tab asks the file on screen once more**, as a poll asks
 it, live run or not — so a phase written while you were away is drawn, and the
@@ -2189,16 +2201,6 @@ named):
   refused at the load route (a 400 `kind` `ask`, `ask` `frameset_state`)
   and the write route alike, each box named by the label the load serves
   the dialog, nothing written;
-- `tests/spectra/test_blueprint.py::test_a_result_finished_by_hand_says_each_call_as_its_run_answers_it`
-  — § 7, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5 step 3:
-  a result finished by hand in the carried CO₂'s `fc` folder, one optical
-  call short of its spectrum, read as its run's at the load and by a
-  script — that call *not done*, the run *failed*;
-  `::test_a_frame_set_of_a_result_finished_by_hand_is_written_said_so` —
-  § 4.3, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
-  § 1: *Write frame set…* on the carried CO₂'s result moved into its `fc`
-  folder, its run's root holding none — the set written from the file,
-  said naming no run, the way on the stage launched again warm;
 - `tests/spectra/test_blueprint.py::test_the_sweep_page_is_served_each_rows_words_as_the_record_prints_them`
   — § 6: the sweep route serves a stage without a result with the words
   the record's printed table gives it, on the carried CO₂ with a second

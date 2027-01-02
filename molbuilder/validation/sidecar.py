@@ -360,7 +360,7 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
     """
     from ..template import setting_label
     # THE one remedy for a structure stated relaxed that is not stationary
-    # here -- the text the finish and the PySCF deck write too
+    # here -- the text the SIESTA result's writer and the PySCF deck write too
     # (`vibrational_analysis.nonstationary_remedy`).
     from ..spectra.vibrational_analysis import nonstationary_remedy
     _remedy = nonstationary_remedy(None)

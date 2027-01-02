@@ -1,7 +1,7 @@
 """The vibration calculation's deck on SIESTA — the force-constant run.
 
 Contract: `engines/vibration.md` § 5 (the deck, the sorted copy, the
-job's own finish) and `science/normal-modes.md` § 3; the seam this
+run's result writer) and `science/normal-modes.md` § 3; the seam this
 serves is `script-preparation.md` § 4, and the shape is the one
 `transport/deck.py` and `pyscf/vibration_deck.py` share: the KIND is a
 render argument, the seam stays ONE per engine, and the kind's own module
@@ -136,7 +136,7 @@ def fc_facts(struct: Structure, cfg) -> Optional[dict]:
     held = struct.held_atoms(for_spectrum=True)
     # THE FREE ATOMS by the one rule (`atom_permutation.free_atoms`,
     # `engines/vibration.md` § 4.5): the held-first copy's tail, the atoms
-    # the run nudges and the ones the finish diagonalises over.
+    # the run nudges and the ones its analysis diagonalises over.
     free = free_atoms(n, held)
     if not free:
         return None
@@ -196,12 +196,12 @@ def fc_block(struct: Structure, cfg, derived: dict) -> str:
             "§ 5.4).  No atom is",
             "# relaxed here: the coordinates are taken as the stationary point",
             "# -- the ones the run's relax call reached, or the input's when the",
-            f"# form's {setting_label('already_relaxed')} was on -- and the record",
-            "# step after this call judges them with the forces of FC step 0,",
-            f"# then writes {compose(cfg.system_label, ROLE_SPECTRA)} at the "
-            "run's root",
+            f"# form's {setting_label('already_relaxed')} was on -- and",
+            "# molbuilder, once this call has ended, judges them with the",
+            "# forces of FC step 0 and writes "
+            f"{compose(cfg.system_label, ROLE_SPECTRA)} at the run's root",
             "# (engines/vibration.md § 5.5; "
-            "engines/vibration-siesta-run.md § 3).",
+            "engines/vibration-siesta-run.md § 8).",
             f"# The range is the {f['n_free']} FREE atom(s); the {f['n_held']} held",
             "# atom(s) come first in this deck's numbering because the structure",
             f"# was sorted with the {SORT_HELD_FIRST!r} key -- the order record",

@@ -620,3 +620,34 @@ def test_an_unreadable_card_layout_stops_only_a_run_that_sends_reports(
         go()
     log = watched.path(".monitor.log").read_text()
     assert ("[MONITOR] the card's layout is refused" in log) is stops, log
+
+
+def test_a_relaxation_killed_at_its_time_limit_keeps_how_far_it_got(
+        real_h2_layered, tmp_path):
+    """A relaxation killed at its time limit must keep its last step count in
+    its summary, or its stage says nothing of days of work
+    (`execution/monitor-plugins.md` § 2: "A job killed at its time limit
+    raises nothing more. Its records stand as its last event left them").
+    An optimization's run as it stood in its first geometry, grown on into
+    its second and its third, the monitor waking every two minutes, the run's
+    lock taken; then nothing more, no end raised.  Its summary holds the
+    steps done as the output then stood, the newer count winning, and the
+    force aimed at, as the output states the deck's.  *Break:* the monitor not raising `step_finished`."""
+    from molbuilder import run_plugins
+    run = real_h2_layered.attempt("coarse")
+    o = Output(run)
+    assert len(o.moves) >= 3, "the optimization made fewer than three moves"
+    _there, watched, grow = replay(run, tmp_path, o.end_of_move(0))
+    facts, chunks = [], iter([o.end_of_move(1), o.end_of_move(2)])
+
+    def wake(_):
+        facts.append(run_plugins.read_summary(watched.run_folder).facts)
+        grow(next(chunks))
+    run_plugins.take(watched.run_folder)
+    monitor.run_monitor(watched, interval=1, watch_pid=0, max_ticks=2,
+                        notify=NotifyPolicy(), sleep=wake,
+                        clock=_fake_clock([120.0 * i for i in range(9)]))
+    facts.append(run_plugins.read_summary(watched.run_folder).facts)
+    assert [f and f["steps"] for f in facts] == [None, 1, 2], facts
+    assert facts[-1]["force_ev_ang"] == pytest.approx(
+        o.criterion("Max atomic force|Force")), facts
